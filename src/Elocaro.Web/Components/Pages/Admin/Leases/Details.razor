@@ -195,7 +195,7 @@ else
         <DepositSection LeaseId="Id" />
     </MudTabPanel>
     <MudTabPanel Text="Nachträge">
-        <AmendmentSection LeaseId="Id" />
+        <AmendmentSection LeaseId="Id" PropertyId="lease.PropertyId" />
     </MudTabPanel>
     <MudTabPanel Text="Angaben">
 <section>
@@ -259,6 +259,7 @@ else
 
     </MudTabPanel>
     <MudTabPanel Text="Verlauf">
+<AmendmentHistory LeaseId="Id" />
 <ChangeHistory EntityType="@nameof(Lease)" EntityId="Id" />
     </MudTabPanel>
 </MudTabs>

@@ -184,6 +184,35 @@ public class LettersTests(PostgresFixture postgres, GotenbergFixture gotenberg) 
         Assert.Contains("Baustein", refused.Errors.Single(), StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task Letter_for_an_amendment_contains_its_subject_and_is_filed_as_lease_document()
+    {
+        var amendment = Validate(await WithAsync<ILeaseAmendments, Result>(a => a.AddAsync(leases[0], new LeaseAmendmentInput { EffectiveOn = new DateOnly(2027, 1, 1), Subject = "Neue Kaltmiete 520 Euro", Description = "Gilt für alle Folgemonate." }, Ct)));
+        var template = (await WithAsync<IDocumentTemplates, IReadOnlyList<TemplateRow>>(t => t.ListAsync(Ct))).Single(t => t.Name == "Nachtrag zum Mietvertrag").Id;
+
+        var run = await WithAsync<ILetters, LetterRunResult>(l => l.CreateAsync(new LetterRequest { TemplateId = template, PropertyId = house, LeaseIds = [leases[0]], AmendmentId = amendment }, Ct));
+
+        var outcome = run.Outcomes.Single();
+        Assert.True(outcome.Succeeded, outcome.Message);
+        await using var scope = environment.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ElocaroDbContext>();
+        var document = await db.Set<Document>().SingleAsync(d => d.Id == outcome.DocumentId, Ct);
+        Assert.Equal(DocumentCategory.Lease, document.Category);
+        var text = await PdfTextAsync(document.FileId);
+        Assert.Contains("Neue Kaltmiete 520 Euro", text, StringComparison.Ordinal);
+        Assert.Contains("01.01.2027", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Letter_for_an_amendment_of_another_lease_is_refused()
+    {
+        var amendment = Validate(await WithAsync<ILeaseAmendments, Result>(a => a.AddAsync(leases[1], new LeaseAmendmentInput { EffectiveOn = new DateOnly(2027, 1, 1), Subject = "X" }, Ct)));
+
+        var run = await WithAsync<ILetters, LetterRunResult>(l => l.CreateAsync(new LetterRequest { TemplateId = templateId, PropertyId = house, LeaseIds = [leases[0]], AmendmentId = amendment }, Ct));
+
+        Assert.False(run.Outcomes.Single().Succeeded);
+    }
+
     private static Guid Validate(Result result)
     {
         Assert.True(result.Succeeded, string.Join(", ", result.Errors));

@@ -1,0 +1,17 @@
+{{# Nachtrag (Änderungsvereinbarung) zum Mietvertrag; Gegenstand und Beschreibung kommen aus dem erfassten Nachtrag. Zur Wirksamkeit unterschreiben beide Seiten. }}
+<p>{{ salutation }}</p>
+<p>zu dem Mietvertrag über die Wohnung ({{ rental_unit }}) vom {{ date lease_start }} vereinbaren wir mit Wirkung zum <strong>{{ date amendment_effective_on }}</strong> folgende Änderung:</p>
+<p><strong>{{ amendment_subject }}</strong></p>
+{{~ if amendment_description ~}}
+<p>{{ text_to_html amendment_description }}</p>
+{{~ end ~}}
+<p>Alle übrigen Vereinbarungen des Mietvertrags bleiben unverändert bestehen.</p>
+<p>Bitte bestätigen Sie die Vereinbarung durch Ihre Unterschrift und senden Sie uns ein Exemplar zurück.</p>
+
+{{ include 'Grußformel' }}
+
+<table>
+  <tbody>
+    <tr><td>Ort, Datum, Unterschrift Vermieter</td><td>Ort, Datum, Unterschrift Mieter</td></tr>
+  </tbody>
+</table>

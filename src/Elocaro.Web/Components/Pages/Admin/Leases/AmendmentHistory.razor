@@ -1,0 +1,28 @@
+@inject ILeaseAmendments Amendments
+@* Read-only list of the amendments (Nachträge) of a lease for the history tab; nothing is shown without any. *@
+@if (rows is { Count: > 0 })
+{
+    <section id="amendment-history">
+        <h2>Nachträge</h2>
+        <ol class="history-list">
+            @foreach (var row in rows)
+            {
+                <li>
+                    <div class="history-header">
+                        <time>@Format.Date(row.EffectiveOn)</time>
+                        <span class="history-action">@row.Subject</span>
+                    </div>
+                </li>
+            }
+        </ol>
+    </section>
+}
+
+@code {
+    private IReadOnlyList<LeaseAmendmentRow>? rows;
+
+    [Parameter, EditorRequired]
+    public Guid LeaseId { get; set; }
+
+    protected override async Task OnInitializedAsync() => rows = await Amendments.ListAsync(LeaseId);
+}

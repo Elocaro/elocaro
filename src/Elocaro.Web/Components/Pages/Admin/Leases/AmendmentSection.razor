@@ -1,5 +1,9 @@
 @using MudBlazor
+@using Elocaro.Application.Documents
+@using Elocaro.Domain.Documents
 @inject ILeaseAmendments Amendments
+@inject ILetters Letters
+@inject IDocumentTemplates Templates
 @inject Notifier Notify
 @inject Confirmations Confirm
 @inject IDialogService Dialogs
@@ -28,6 +32,7 @@
                             <td>@Format.Date(row.EffectiveOn)</td>
                             <td>@row.Subject@if (row.Description is not null) {<span class="small row-detail">@row.Description</span>}</td>
                             <td>
+                                <MudButton Variant="Variant.Text" Size="Size.Small" OnClick="() => CreateLetterAsync(row)" aria-label="@($"Schreiben zum Nachtrag {row.Subject} erzeugen")">Schreiben erzeugen</MudButton>
                                 <MudIconButton Icon="@Icons.Material.Outlined.Edit" OnClick="() => EditAsync(row)" aria-label="@($"Nachtrag {row.Subject} bearbeiten")" title="Bearbeiten" />
                                 <MudButton Variant="Variant.Text" Size="Size.Small" OnClick="() => DeleteAsync(row)" aria-label="@($"Nachtrag {row.Subject} löschen")">Löschen</MudButton>
                             </td>
@@ -37,6 +42,10 @@
             </table>
         </div>
     }
+    @if (createdDocument is { } document)
+    {
+        <Notice Level="NoticeLevel.Info">Das Schreiben liegt bei den <a href="/verwaltung/dokumente/@document">Dokumenten</a>.</Notice>
+    }
     <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="AddAsync">Nachtrag erfassen</MudButton>
 </section>
 
@@ -44,8 +53,62 @@
     private IReadOnlyList<LeaseAmendmentRow>? rows;
     private IReadOnlyList<string>? errors;
 
+    private Guid? createdDocument;
+
     [Parameter, EditorRequired]
     public Guid LeaseId { get; set; }
+
+    /// <summary>Property of the lease; the letter service files letters per property.</summary>
+    [Parameter, EditorRequired]
+    public Guid PropertyId { get; set; }
+
+    private sealed class LetterInput
+    {
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Bitte eine Vorlage wählen.")]
+        public Guid? TemplateId { get; set; }
+
+        public bool ShareWithTenants { get; set; }
+    }
+
+    // The letter is created from a template of the kind "Schreiben" (the bundled "Nachtrag zum Mietvertrag" knows the amendment_* placeholders).
+    private async Task CreateLetterAsync(LeaseAmendmentRow row)
+    {
+        var templates = (await Templates.ListAsync()).Where(t => t.Kind == TemplateKind.Letter).OrderByDescending(t => t.Name.Contains("Nachtrag")).ThenBy(t => t.Name).ToList();
+        if (templates.Count == 0)
+        {
+            errors = ["Es gibt noch keine Vorlage der Art „Schreiben“ (Einstellungen → Vorlagen)."];
+            return;
+        }
+
+        var input = new LetterInput { TemplateId = templates[0].Id };
+        RenderFragment fields = @<text>
+            <AppSelect T="Guid?" @bind-Value="input.TemplateId" Label="Vorlage" Required="true" Items="templates.Select(t => (Guid?)t.Id).ToList()" Text="@(id => templates.FirstOrDefault(t => t.Id == id)?.Name ?? "")" Hint="Die Vorlage „Nachtrag zum Mietvertrag“ setzt Gegenstand und Datum des Nachtrags ein." />
+            <AppCheckBox @bind-Value="input.ShareWithTenants" Label="Im Mieterportal freigeben" />
+        </text>;
+        async Task<Elocaro.Application.Common.Result> SaveAsync()
+        {
+            var run = await Letters.CreateAsync(new LetterRequest { TemplateId = input.TemplateId ?? Guid.Empty, PropertyId = PropertyId, LeaseIds = [LeaseId], ShareWithTenants = input.ShareWithTenants, AmendmentId = row.Id });
+            if (run.Errors.Count > 0)
+            {
+                return Elocaro.Application.Common.Result.Failed([.. run.Errors]);
+            }
+
+            var outcome = run.Outcomes.Single();
+            if (!outcome.Succeeded)
+            {
+                return Elocaro.Application.Common.Result.Failed(outcome.Message ?? "Das Schreiben konnte nicht erzeugt werden.");
+            }
+
+            createdDocument = outcome.DocumentId;
+            return Elocaro.Application.Common.Result.Ok(outcome.DocumentId);
+        }
+
+        if (await Dialogs.ShowFormAsync("Schreiben zum Nachtrag erzeugen", input, fields, SaveAsync, "Erzeugen"))
+        {
+            errors = null;
+            Notify.Success("Das Schreiben wurde erzeugt und bei den Dokumenten abgelegt.");
+        }
+    }
 
     protected override async Task OnInitializedAsync() => rows = await Amendments.ListAsync(LeaseId);
 

@@ -40,6 +40,7 @@ internal static class TemplateDefaults
         new("Kündigung Eigenbedarf (§ 573 BGB)", TemplateKind.Letter, "Ordentliche Kündigung wegen Eigenbedarfs mit Begründung der Bedarfsperson, Angebot einer Alternativwohnung und Widerspruchshinweis. Prüfliste im Kommentar, vor dem Einsatz rechtlich prüfen", "Kündigung wegen Eigenbedarfs {{ rental_unit }}", Read("letter-termination-own-use")),
         new("Erinnerung Nachzahlung Betriebskosten", TemplateKind.Letter, "Freundliche Zahlungserinnerung zu einer offenen Nachzahlung aus der Betriebskostenabrechnung; Zeitraum, Betrag und Fristen ergänzen", "Erinnerung Nachzahlung Betriebskosten {{ rental_unit }}", Read("letter-additional-payment-reminder")),
         new("Vorabankündigung Lastschrift", TemplateKind.Letter, "Kündigt dem Mieter den Einzug der Miete per SEPA-Basislastschrift an (Gläubiger-ID, Mandatsreferenz, Betrag); Termine ergänzen", "Ankündigung der Lastschrift {{ rental_unit }}", Read("letter-direct-debit-notice")),
+        new("Nachtrag zum Mietvertrag", TemplateKind.Letter, "Änderungsvereinbarung zu einem erfassten Nachtrag (Reiter „Nachträge“ am Vertrag): Gegenstand, Wirksamkeitsdatum und Unterschriftenfelder", "Nachtrag zum Mietvertrag {{ rental_unit }}", Read("letter-amendment")),
         new("Allgemeines Schreiben", TemplateKind.Letter, "Leerer Brief mit Anrede und Grußformel", "Mitteilung zu Ihrem Mietverhältnis", Read("letter-general")),
     ];
 

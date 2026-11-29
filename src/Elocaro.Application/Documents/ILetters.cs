@@ -11,6 +11,9 @@ public interface ILetters
     /// <summary>The letter for one lease as PDF with its real data; stores nothing.</summary>
     Task<TemplatePreview> PreviewAsync(Guid templateId, Guid leaseId, CancellationToken cancellationToken = default);
 
+    /// <summary>The letter for the lease of an amendment (Nachtrag) with its data in the placeholders <c>amendment_*</c>; stores nothing.</summary>
+    Task<TemplatePreview> PreviewAmendmentAsync(Guid templateId, Guid amendmentId, CancellationToken cancellationToken = default);
+
     /// <summary>
     /// Creates one PDF per lease and files it as document (with the template version); optionally also sends it by email.
     /// Each letter stands on its own: a failure for one lease does not stop the others.
@@ -33,6 +36,9 @@ public sealed class LetterRequest
 
     /// <summary>Make the document visible in the tenant portal.</summary>
     public bool ShareWithTenants { get; set; }
+
+    /// <summary>Letter about an amendment of the (single) lease: its data are available as <c>amendment_*</c>, the document is filed as lease document.</summary>
+    public Guid? AmendmentId { get; set; }
 }
 
 public sealed record LetterRecipient(Guid LeaseId, string Tenants, string RentalUnit, bool HasEmail);
