@@ -235,6 +235,18 @@ public abstract class BrowserTestBasis(PostgresFixture postgres) : IAsyncLifetim
         await Assertions.Expect(control.Locator("input").First).ToHaveValueAsync(shown);
     }
 
+    /// <summary>Chooses an entry in a searchable field (autocomplete): types the search text, clicks the entry, waits until the field shows it.</summary>
+    protected static async Task SearchSelectAsync(IPage page, string label, string search, ILocator? scope = null)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+        var input = (scope ?? page.Locator("body")).GetByLabel(label, new() { Exact = true }).First;
+        await input.ClickAsync();
+        await input.FillAsync(search);
+        await page.Locator(".mud-popover-open .mud-list-item", new() { HasText = search }).First.ClickAsync();
+        await Assertions.Expect(page.Locator(".mud-popover-open")).ToHaveCountAsync(0);
+        await Assertions.Expect(input).ToHaveValueAsync(new System.Text.RegularExpressions.Regex(System.Text.RegularExpressions.Regex.Escape(search)));
+    }
+
     /// <summary>Adds a flat in the setup wizard: opens the dialog, fills it, confirms.</summary>
     protected static async Task AddSetupUnitAsync(IPage page, string name, string? area = null)
     {

@@ -55,8 +55,8 @@ public class LeasesBrowserTests(PostgresFixture postgres) : BrowserTestBasis(pos
             await next.ClickAsync();
             await Assertions.Expect(page.Locator("main")).ToContainTextAsync("Bitte den Mieter wählen.");
 
-            await SelectAsync(page, "Mieter", "Anna Schmidt");
-            await SelectAsync(page, "Weiterer Mieter", "Ben Weber");
+            await SearchSelectAsync(page, "Mieter", "Anna Schmidt");
+            await SearchSelectAsync(page, "Weiterer Mieter", "Ben Weber");
             await next.ClickAsync();
             await next.ClickAsync();
             await Assertions.Expect(page.Locator("main")).ToContainTextAsync("Bitte die Kaltmiete angeben.");
@@ -103,7 +103,7 @@ public class LeasesBrowserTests(PostgresFixture postgres) : BrowserTestBasis(pos
             await Assertions.Expect(page.Locator("button[aria-label$='entfernen']")).ToHaveCountAsync(0);
             await OpenTabAsync(page, "Parteien & Haushalt");
             await page.GetByRole(AriaRole.Button, new() { Name = "Mieter oder Bürgen hinzufügen" }).ClickAsync();
-            await SelectAsync(page, "Person", "Ben Weber");
+            await SearchSelectAsync(page, "Person", "Ben Weber");
             await SelectAsync(page, "Rolle", "Bürge");
             await page.Locator(".mud-dialog").GetByRole(AriaRole.Button, new() { Name = "Hinzufügen", Exact = true }).ClickAsync();
             await Assertions.Expect(page.Locator("main")).ToContainTextAsync("Bürge");

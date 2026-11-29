@@ -83,13 +83,13 @@ public class FirstHourBrowserTests(PostgresFixture postgres) : BrowserTestBasis(
 
             // 3. Next step: the first lease, typed the way people type dates.
             await GotoInteractiveAsync(page, "/verwaltung/vertraege/neu");
-            await SelectAsync(page, "Mietobjekt", "Wohnung 1", exact: false);
+            await SearchSelectAsync(page, "Mietobjekt", "Wohnung 1");
             var start = page.GetByLabel("Mietbeginn");
             await start.FillAsync(firstOfLastMonth.ToString("ddMMyyyy", CultureInfo.InvariantCulture));
             await start.PressAsync("Tab");
             await Assertions.Expect(start).ToHaveValueAsync(German(firstOfLastMonth));
             await page.Locator("#wizard-next").ClickAsync();
-            await SelectAsync(page, "Mieter", "Anna Beispiel");
+            await SearchSelectAsync(page, "Mieter", "Anna Beispiel");
             await page.Locator("#wizard-next").ClickAsync();
             await page.GetByLabel("Kaltmiete").FillAsync("650");
             await page.Locator("#wizard-next").ClickAsync();

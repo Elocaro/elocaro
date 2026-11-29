@@ -1,11 +1,13 @@
 @using System.Linq.Expressions
-@* Selection of a person (name and city to tell apart people with the same name); "nothing" is allowed. *@
-<AppSelect T="Guid?" Value="Value" ValueChanged="ValueChanged" ValueExpression="ValueExpression" Label="@Label" Hint="@Hint" Required="Required"
-           Items="items" Text="TextOf" EmptyText="– keine –" />
+@using MudBlazor
+@* Searchable choice of a person (name and city to tell apart people with the same name); "nothing" is allowed. *@
+<MudAutocomplete T="Guid?" Value="Value" ValueChanged="ValueChanged" For="ValueExpression" Label="@Label" HelperText="@Hint" Required="Required"
+                 SearchFunc="SearchAsync" ToStringFunc="TextOf" Variant="Variant.Outlined" ShrinkLabel="true" CoerceText="false" CoerceValue="false"
+                 ResetValueOnEmptyText="true" Clearable="true" MaxItems="50" OpenOnFocus="true" Placeholder="Name oder Ort eingeben …">
+    <NoItemsTemplate>Keine passende Person gefunden.</NoItemsTemplate>
+</MudAutocomplete>
 
 @code {
-    private IReadOnlyList<Guid?> items = [];
-
     [Parameter]
     public Guid? Value { get; set; }
 
@@ -27,8 +29,14 @@
     [Parameter]
     public bool Required { get; set; }
 
-    protected override void OnParametersSet() => items = People.Select(p => (Guid?)p.Id).ToList();
-
     private string TextOf(Guid? id) =>
         People.FirstOrDefault(p => p.Id == id) is { } person ? person.DisplayName + (person.City is null ? "" : $" ({person.City})") : "";
+
+    private Task<IEnumerable<Guid?>> SearchAsync(string? text, CancellationToken cancellationToken)
+    {
+        var words = (text ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        return Task.FromResult(People
+            .Where(p => words.All(w => TextOf(p.Id).Contains(w, StringComparison.CurrentCultureIgnoreCase)))
+            .OrderBy(p => p.DisplayName).Select(p => (Guid?)p.Id).AsEnumerable());
+    }
 }
