@@ -24,17 +24,23 @@
     }
     else if (rows is not null)
     {
-        <MudTable T="TemplateRow" Class="inline-cards" Items="rows" Hover="true" Breakpoint="Breakpoint.Sm" Elevation="0" Outlined="true" RowsPerPage="25">
-            <HeaderContent>
-                <MudTh>Name</MudTh><MudTh>Art</MudTh><MudTh>Fassung</MudTh><MudTh>Geändert</MudTh>
-            </HeaderContent>
-            <RowTemplate>
-                <MudTd><div><a href="/verwaltung/einstellungen/vorlagen/@context.Id">@context.Name</a>@if (context.Description is not null) {<span class="small row-detail">@context.Description</span>}</div></MudTd>
-                <MudTd DataLabel="Art">@Labels.From(context.Kind)</MudTd>
-                <MudTd DataLabel="Fassung">@context.Revision</MudTd>
-                <MudTd DataLabel="Geändert">@(context.ChangedAt is { } at ? Format.Timestamp(at) : "–")</MudTd>
-            </RowTemplate>
-        </MudTable>
+        @foreach (var group in rows.GroupBy(r => r.Kind).OrderBy(g => g.Key))
+        {
+            <section>
+                <h2>@Labels.From(group.Key) <span class="small">(@group.Count())</span></h2>
+                <p class="small">@UsageOf(group.Key)</p>
+                <MudTable T="TemplateRow" Class="inline-cards" Items="group.OrderBy(r => r.Name).ToList()" Hover="true" Breakpoint="Breakpoint.Sm" Elevation="0" Outlined="true" RowsPerPage="25">
+                    <HeaderContent>
+                        <MudTh>Name</MudTh><MudTh>Fassung</MudTh><MudTh>Geändert</MudTh>
+                    </HeaderContent>
+                    <RowTemplate>
+                        <MudTd><div><a href="/verwaltung/einstellungen/vorlagen/@context.Id">@context.Name</a>@if (context.Description is not null) {<span class="small row-detail">@context.Description</span>}</div></MudTd>
+                        <MudTd DataLabel="Fassung">@context.Revision</MudTd>
+                        <MudTd DataLabel="Geändert">@(context.ChangedAt is { } at ? Format.Timestamp(at) : "–")</MudTd>
+                    </RowTemplate>
+                </MudTable>
+            </section>
+        }
     }
 
     <section>
@@ -47,6 +53,14 @@
 @code {
     private IReadOnlyList<TemplateRow>? rows;
     private IReadOnlyList<string>? errors;
+
+    private static string UsageOf(TemplateKind kind) => kind switch
+    {
+        TemplateKind.Contract => "Mietvertrag und Zimmervertrag; wird im Vertrag unter „Vertragsdokument“ ausgewählt.",
+        TemplateKind.RentIncrease => "Mieterhöhungsschreiben; wird bei der Mieterhöhung ausgewählt.",
+        TemplateKind.Snippet => "Wiederverwendbare Bausteine (Briefkopf, Grußformel), die andere Vorlagen mit {{ include 'Name' }} einbinden.",
+        _ => "Freie Schreiben an einen oder alle Mieter eines Objekts.",
+    };
 
     protected override async Task OnInitializedAsync() => rows = await Library.ListAsync();
 

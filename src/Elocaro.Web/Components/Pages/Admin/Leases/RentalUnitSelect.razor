@@ -1,0 +1,60 @@
+@using System.Linq.Expressions
+@using MudBlazor
+@* Searchable choice of a rental unit (property and name are searched); vacant units come first. Replaces a plain dropdown that gets
+   unwieldy with many units. *@
+<MudAutocomplete T="Guid?" Value="Value" ValueChanged="ValueChanged" For="ValueExpression" Label="@Label" HelperText="@Hint" Required="Required"
+                 SearchFunc="SearchAsync" ToStringFunc="TextOf" Variant="Variant.Outlined" ShrinkLabel="true" CoerceText="false" CoerceValue="false"
+                 ResetValueOnEmptyText="true" MaxItems="50" OpenOnFocus="true" Placeholder="Straße, Objekt oder Einheit eingeben …">
+    <ItemTemplate Context="id">
+        @if (Find(id) is { } unit)
+        {
+            <div class="unit-option">
+                <span>@unit.Property – @unit.Name</span>
+                <span class="small">@StateOf(unit)</span>
+            </div>
+        }
+    </ItemTemplate>
+    <NoItemsTemplate>Keine passende Einheit gefunden.</NoItemsTemplate>
+</MudAutocomplete>
+
+@code {
+    [Parameter]
+    public Guid? Value { get; set; }
+
+    [Parameter]
+    public EventCallback<Guid?> ValueChanged { get; set; }
+
+    [Parameter]
+    public Expression<Func<Guid?>>? ValueExpression { get; set; }
+
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = "";
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<RentalUnitOption> Units { get; set; } = [];
+
+    [Parameter]
+    public string? Hint { get; set; }
+
+    [Parameter]
+    public bool Required { get; set; }
+
+    private RentalUnitOption? Find(Guid? id) => Units.FirstOrDefault(u => u.Id == id);
+
+    private static string StateOf(RentalUnitOption unit) =>
+        unit.CurrentlyOccupied is { } occupied ? "vermietet" + (occupied.To is { } to ? " bis " + Format.Date(to) : "") : "frei";
+
+    private string TextOf(Guid? id) => Find(id) is { } unit ? $"{unit.Property} – {unit.Name} ({StateOf(unit)})" : "";
+
+    private Task<IEnumerable<Guid?>> SearchAsync(string? text, CancellationToken cancellationToken)
+    {
+        var query = Units.AsEnumerable();
+        if (!string.IsNullOrWhiteSpace(text))
+        {
+            var words = text.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            query = query.Where(u => words.All(w => $"{u.Property} {u.Name}".Contains(w, StringComparison.CurrentCultureIgnoreCase)));
+        }
+
+        return Task.FromResult(query.OrderBy(u => u.CurrentlyOccupied is not null).ThenBy(u => u.Property).ThenBy(u => u.Name).Select(u => (Guid?)u.Id));
+    }
+}

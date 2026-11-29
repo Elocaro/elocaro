@@ -989,10 +989,11 @@ p.small:has(+ :is(.empty-state, .table-wrapper, .mud-table, .group, .explain)) {
 .wizard-jump button:disabled { cursor: default; opacity: 0.6; }
 .wizard-jump .is-done button { color: var(--md-on-surface); }
 .wizard-jump .is-current button { background: var(--md-secondary-container); color: var(--md-on-secondary-container); font-weight: 600; }
-.wizard-card { padding: 1.25rem; background: var(--md-surface-container-low); border: 1px solid var(--md-outline-variant); border-radius: var(--shape-xl); }
+.wizard-card { min-height: 24rem; padding: 1.25rem; background: var(--md-surface-container-low); border: 1px solid var(--md-outline-variant); border-radius: var(--shape-xl); }
 .wizard-card > h2 { margin: 0 0 0.5rem; font-size: 1.4rem; outline: none; }
 .wizard-card > h2:focus-visible { outline: 2px solid var(--md-focus); outline-offset: 4px; border-radius: var(--shape-sm); }
 .wizard-card section:last-child, .wizard-card > :last-child { margin-bottom: 0; }
+.unit-option { display: flex; flex-direction: column; }
 .wizard-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; margin-top: 1.25rem; }
 .wizard-spacer { flex: 1 1 0; }
 .content .wizard-actions .mud-button-root + .mud-button-root:not(.mud-icon-button) { margin-left: 0; }

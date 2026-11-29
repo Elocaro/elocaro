@@ -16,7 +16,7 @@
 
 <ErrorList Errors="errors" />
 
-@if (rentalUnits.Count == 0 || people.Count == 0)
+@if (loaded && (rentalUnits.Count == 0 || people.Count == 0))
 {
     <Notice Level="NoticeLevel.Info">
         Für einen Vertrag braucht es ein vermietbares <a href="/verwaltung/objekte">Objekt</a> und mindestens eine <a href="/verwaltung/personen/neu">Person</a>.
@@ -27,7 +27,7 @@
     @if (step == 0)
     {
         <div class="form-grid">
-            <AppSelect T="Guid?" @bind-Value="form.RentalUnitId" Label="Mietobjekt" Required="true" Items="rentalUnits.Select(m => (Guid?)m.Id).ToList()" Text="RentalUnitText" EmptyText="– bitte wählen –" />
+            <RentalUnitSelect @bind-Value="form.RentalUnitId" Label="Mietobjekt" Required="true" Units="rentalUnits" Hint="Nach Objekt oder Einheit suchen; freie Einheiten stehen oben." />
             <AppDateField @bind-Value="form.Start" Label="Mietbeginn" Required="true" />
             <AppDateField @bind-Value="form.FixedTermUntil" Label="Befristet bis" Hint="Nur bei Zeitmietverträgen (§ 575 BGB)." />
         </div>
@@ -115,6 +115,7 @@
 
     private LeaseForm form = new();
     private int step;
+    private bool loaded;
     private string? rentBrake;
 
     private static readonly IReadOnlyList<WizardStepInfo> WizardSteps =
@@ -176,6 +177,7 @@
         }
         rentalUnits = await Admin.RentalUnitsAsync();
         people = await People.OptionsAsync();
+        loaded = true;
     }
 
     // New person without leaving the form: the person is added to the choices and taken over as tenant.

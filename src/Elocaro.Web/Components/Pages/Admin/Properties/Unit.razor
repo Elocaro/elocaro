@@ -31,6 +31,7 @@ else
         <MudButton Variant="Variant.Outlined" OnClick="EditAsync" StartIcon="@Icons.Material.Outlined.Edit">Bearbeiten</MudButton>
         @if (!unit.IsSharedFlat)
         {
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" Href="@NewLeaseHref">@(unit.Occupancy is null ? "Vertrag anlegen" : "Folgevertrag anlegen")</MudButton>
             <MudMenu Icon="@Icons.Material.Filled.MoreVert" AriaLabel="Weitere Aktionen" Dense="true">
                 <MudMenuItem OnClick="DeleteAsync">Einheit löschen</MudMenuItem>
             </MudMenu>
@@ -158,6 +159,10 @@ else
 </InteractiveShell>
 
 @code {
+    private string NewLeaseHref => unit?.Occupancy?.End is { } end
+        ? $"/verwaltung/vertraege/neu?mietobjekt={Id}&beginn={end.AddDays(1).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)}"
+        : $"/verwaltung/vertraege/neu?mietobjekt={Id}";
+
     private UnitDetails? unit;
     private PropertyFigures? figures;
     private int meterCount;
