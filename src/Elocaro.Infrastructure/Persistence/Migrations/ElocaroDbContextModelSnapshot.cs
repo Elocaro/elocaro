@@ -17,7 +17,7 @@ partial class ElocaroDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261123140557_ViewingSlots";
+    public override string LastMigrationId => "20261129170112_LeaseAmendments";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -3196,6 +3196,68 @@ partial class ElocaroDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_leases_unit_id");
 
                 b.ToTable("leases");
+            });
+
+        modelBuilder.Entity("Elocaro.Domain.Leases.LeaseAmendment", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("CreatedBy")
+                    .HasMaxLength(256)
+                    .HasColumnType("character varying(256)")
+                    .HasColumnName("created_by");
+
+                b.Property<bool>("Deleted")
+                    .HasColumnType("boolean")
+                    .HasColumnName("deleted");
+
+                b.Property<string>("Description")
+                    .HasMaxLength(2000)
+                    .HasColumnType("character varying(2000)")
+                    .HasColumnName("description");
+
+                b.Property<DateOnly>("EffectiveOn")
+                    .HasColumnType("date")
+                    .HasColumnName("effective_on");
+
+                b.Property<Guid>("LeaseId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("lease_id");
+
+                b.Property<DateTimeOffset?>("ModifiedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("modified_at");
+
+                b.Property<string>("ModifiedBy")
+                    .HasMaxLength(256)
+                    .HasColumnType("character varying(256)")
+                    .HasColumnName("modified_by");
+
+                b.Property<string>("Subject")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("subject");
+
+                b.Property<uint>("Version")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
+
+                b.HasKey("Id")
+                    .HasName("pk_lease_amendments");
+
+                b.HasIndex("LeaseId", "EffectiveOn")
+                    .HasDatabaseName("ix_lease_amendments_lease_id_effective_on");
+
+                b.ToTable("lease_amendments");
             });
 
         modelBuilder.Entity("Elocaro.Domain.Leases.LeaseContract", b =>
@@ -10093,6 +10155,16 @@ partial class ElocaroDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired()
                     .HasConstraintName("fk_leases_unit_unit_id");
+            });
+
+        modelBuilder.Entity("Elocaro.Domain.Leases.LeaseAmendment", b =>
+            {
+                b.HasOne("Elocaro.Domain.Leases.Lease", null)
+                    .WithMany()
+                    .HasForeignKey("LeaseId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_lease_amendments_lease_lease_id");
             });
 
         modelBuilder.Entity("Elocaro.Domain.Leases.LeaseContract", b =>

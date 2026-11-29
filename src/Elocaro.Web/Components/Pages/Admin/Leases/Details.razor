@@ -194,6 +194,9 @@ else
     <MudTabPanel Text="Kaution" Visible="@(State.IsVisible(AppOption.LeaseDeposit) || lease.Data.Deposit is not null)">
         <DepositSection LeaseId="Id" />
     </MudTabPanel>
+    <MudTabPanel Text="Nachträge">
+        <AmendmentSection LeaseId="Id" />
+    </MudTabPanel>
     <MudTabPanel Text="Angaben">
 <section>
     <h2>Angaben</h2>

@@ -1,0 +1,99 @@
+@using MudBlazor
+@inject ILeaseAmendments Amendments
+@inject Notifier Notify
+@inject Confirmations Confirm
+@inject IDialogService Dialogs
+@* Amendments (Nachträge) of a lease: records what was agreed to change after signing and from when. *@
+<section id="amendments">
+    <h2>Nachträge</h2>
+    <p class="small">Hier halten Sie fest, was nach Vertragsabschluss vereinbart wurde (z. B. Mieterwechsel im Vertrag, neue Miete, verlängerte Laufzeit). Die Zahlen selbst ändern Sie wie gewohnt in den Reitern Miete, Parteien oder Angaben; den unterschriebenen Nachtrag laden Sie unter <a href="/verwaltung/dokumente/neu?vertrag=@LeaseId&kategorie=Lease">Dokumente</a> hoch.</p>
+    <ErrorList Errors="errors" />
+    @if (rows is null)
+    {
+        <p class="loading" role="status">Wird geladen …</p>
+    }
+    else if (rows.Count == 0)
+    {
+        <EmptyState Compact="true" Text="Noch kein Nachtrag erfasst." />
+    }
+    else
+    {
+        <div class="table-wrapper">
+            <table class="data-table">
+                <thead><tr><th>Gilt ab</th><th>Änderung</th><th><span class="visually-hidden">Aktion</span></th></tr></thead>
+                <tbody>
+                    @foreach (var row in rows)
+                    {
+                        <tr>
+                            <td>@Format.Date(row.EffectiveOn)</td>
+                            <td>@row.Subject@if (row.Description is not null) {<span class="small row-detail">@row.Description</span>}</td>
+                            <td>
+                                <MudIconButton Icon="@Icons.Material.Outlined.Edit" OnClick="() => EditAsync(row)" aria-label="@($"Nachtrag {row.Subject} bearbeiten")" title="Bearbeiten" />
+                                <MudButton Variant="Variant.Text" Size="Size.Small" OnClick="() => DeleteAsync(row)" aria-label="@($"Nachtrag {row.Subject} löschen")">Löschen</MudButton>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+    <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="AddAsync">Nachtrag erfassen</MudButton>
+</section>
+
+@code {
+    private IReadOnlyList<LeaseAmendmentRow>? rows;
+    private IReadOnlyList<string>? errors;
+
+    [Parameter, EditorRequired]
+    public Guid LeaseId { get; set; }
+
+    protected override async Task OnInitializedAsync() => rows = await Amendments.ListAsync(LeaseId);
+
+    private async Task AddAsync()
+    {
+        var input = new LeaseAmendmentInput();
+        RenderFragment fields = @<text>
+            <AppDateField @bind-Value="input.EffectiveOn" Label="Gilt ab" Required="true" />
+            <AppTextField @bind-Value="input.Subject" Label="Was wurde geändert?" Required="true" Hint="z. B. „Neuer Mieter Anna Muster“" />
+            <AppTextField @bind-Value="input.Description" Label="Beschreibung" Lines="3" />
+        </text>;
+        if (await Dialogs.ShowFormAsync("Nachtrag erfassen", input, fields, () => Amendments.AddAsync(LeaseId, input), "Speichern"))
+        {
+            errors = null;
+            Notify.Success("Der Nachtrag wurde gespeichert.");
+            rows = await Amendments.ListAsync(LeaseId);
+        }
+    }
+
+    private async Task EditAsync(LeaseAmendmentRow row)
+    {
+        var input = new LeaseAmendmentInput { EffectiveOn = row.EffectiveOn, Subject = row.Subject, Description = row.Description };
+        RenderFragment fields = @<text>
+            <AppDateField @bind-Value="input.EffectiveOn" Label="Gilt ab" Required="true" />
+            <AppTextField @bind-Value="input.Subject" Label="Was wurde geändert?" Required="true" />
+            <AppTextField @bind-Value="input.Description" Label="Beschreibung" Lines="3" />
+        </text>;
+        if (await Dialogs.ShowFormAsync("Nachtrag bearbeiten", input, fields, () => Amendments.UpdateAsync(row.Id, input), "Speichern"))
+        {
+            errors = null;
+            Notify.Success("Der Nachtrag wurde gespeichert.");
+            rows = await Amendments.ListAsync(LeaseId);
+        }
+    }
+
+    private async Task DeleteAsync(LeaseAmendmentRow row)
+    {
+        if (!await Confirm.AskAsync("Nachtrag löschen", $"Nachtrag „{row.Subject}“ löschen?", "Ja, löschen"))
+        {
+            return;
+        }
+
+        var result = await Amendments.DeleteAsync(row.Id);
+        errors = result.Succeeded ? null : result.Errors;
+        if (result.Succeeded)
+        {
+            Notify.Success("Der Nachtrag wurde gelöscht.");
+            rows = await Amendments.ListAsync(LeaseId);
+        }
+    }
+}

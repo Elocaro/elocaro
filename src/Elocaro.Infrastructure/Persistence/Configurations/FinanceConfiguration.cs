@@ -120,3 +120,15 @@ internal sealed class DepositEntryConfiguration : IEntityTypeConfiguration<Eloca
         builder.HasIndex(e => new { e.LeaseId, e.Date });
     }
 }
+
+internal sealed class LeaseAmendmentConfiguration : IEntityTypeConfiguration<Elocaro.Domain.Leases.LeaseAmendment>
+{
+    public void Configure(EntityTypeBuilder<Elocaro.Domain.Leases.LeaseAmendment> builder)
+    {
+        builder.ToTable("lease_amendments");
+        builder.Property(a => a.Subject).HasMaxLength(Elocaro.Domain.Leases.LeaseAmendment.MaxSubjectLength);
+        builder.Property(a => a.Description).HasMaxLength(Elocaro.Domain.Leases.LeaseAmendment.MaxDescriptionLength);
+        builder.HasOne<Lease>().WithMany().HasForeignKey(a => a.LeaseId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(a => new { a.LeaseId, a.EffectiveOn });
+    }
+}
