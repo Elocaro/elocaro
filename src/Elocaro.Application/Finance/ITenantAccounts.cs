@@ -16,6 +16,12 @@ public interface ITenantAccounts
     /// </summary>
     Task<int> GenerateChargesAsync(Guid? leaseId = null, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Counts the monthly rents that would be removed if accounting started at <paramref name="newStart"/> (its month): those
+    /// of earlier months, and how many of them are (partly) settled by payments.
+    /// </summary>
+    Task<AccountingStartImpact> PreviewAccountingStartAsync(DateOnly newStart, CancellationToken cancellationToken = default);
+
     Task<Result> CreateChargeAsync(Guid leaseId, ChargeInput input, CancellationToken cancellationToken = default);
 
     /// <summary>Only manually created charges; monthly rents result from the lease.</summary>
@@ -150,6 +156,9 @@ public sealed record AccountEntry(
     Guid? SettlesChargeId = null);
 
 /// <summary>Per year and rent component: debit by service month, of which settled, and inflow by payment date (§ 11 EStG).</summary>
+/// <summary>Monthly rents before a new accounting start: all of them and those (partly) settled.</summary>
+public sealed record AccountingStartImpact(int RemovedCharges, int PaidCharges);
+
 public sealed record AnnualValue(int Year, RentComponentType Component, decimal Debit, decimal Settled, decimal Inflow);
 
 /// <param name="Balance">Positive = tenant's arrears, negative = credit.</param>

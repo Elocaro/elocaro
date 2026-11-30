@@ -95,6 +95,22 @@ public class TenantAccountsTests(PostgresFixture postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Preview_of_a_later_accounting_start_counts_removed_and_paid_monthly_rents()
+    {
+        await AccountingStartAsync(new DateOnly(2026, 3, 1));
+        Now(2026, 7, 10);
+        await WithAsync(k => k.GenerateChargesAsync(null, Ct));
+        await PaymentAsync(new DateOnly(2026, 3, 20), 100m); // settles part of March
+
+        // Months March to May (two components each; March is prorated, April and May full) fall away.
+        var impact = await WithAsync(k => k.PreviewAccountingStartAsync(new DateOnly(2026, 6, 17), Ct));
+
+        Assert.Equal(6, impact.RemovedCharges);
+        Assert.Equal(2, impact.PaidCharges); // the part payment is spread over both components of March
+        Assert.Equal(new AccountingStartImpact(0, 0), await WithAsync(k => k.PreviewAccountingStartAsync(new DateOnly(2026, 3, 1), Ct)));
+    }
+
+    [Fact]
     public async Task Without_accounting_start_no_monthly_rents_but_hint_on_dashboard()
     {
         Now(2026, 5, 10);

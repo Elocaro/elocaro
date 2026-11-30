@@ -6,6 +6,7 @@
 @inject IFinanceSettings Admin
 @inject ITenantAccounts Accounts
 @inject Notifier Notify
+@inject Confirmations Confirm
 
 <InteractiveShell>
     <PageHeader Title="Finanzeinstellungen" Subtitle="Buchhaltungsbeginn, Verrechnung von Zahlungen und Mahnwesen." />
@@ -75,12 +76,37 @@
         set => data!.AccountingStart = DateOnly.TryParseExact(value + "-01", "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var month) ? month : null;
     }
 
-    protected override async Task OnInitializedAsync() => data = await Admin.GetAsync();
+    private DateOnly? savedStart;
+
+    protected override async Task OnInitializedAsync()
+    {
+        data = await Admin.GetAsync();
+        savedStart = data.AccountingStart;
+    }
 
     private async Task SaveAsync()
     {
+        if (savedStart is { } previous && data!.AccountingStart is null
+            && !await Confirm.AskAsync("Buchhaltungsbeginn entfernen", $"Der Buchhaltungsbeginn {previous:MM.yyyy} wird entfernt (oder das Feld enthält keinen lesbaren Monat). Ohne Beginn entstehen keine Monatsmieten mehr.", "Ja, entfernen"))
+        {
+            return;
+        }
+
+        if (savedStart is { } before && data!.AccountingStart is { } start && new DateOnly(start.Year, start.Month, 1) > new DateOnly(before.Year, before.Month, 1))
+        {
+            var impact = await Accounts.PreviewAccountingStartAsync(start);
+            if (impact.RemovedCharges > 0
+                && !await Confirm.AskAsync("Buchhaltungsbeginn nach hinten verschieben",
+                    $"{impact.RemovedCharges} Monatsmieten vor dem {start:dd.MM.yyyy} werden entfernt, davon {impact.PaidCharges} (teilweise) bezahlt; die Zahlungen bleiben als Guthaben stehen. Rückstände aus der Zeit davor bitte als Saldovortrag erfassen.",
+                    "Ja, entfernen und speichern"))
+            {
+                return;
+            }
+        }
+
         await Admin.SaveAsync(data!);
         var count = await Accounts.GenerateChargesAsync();
+        savedStart = data!.AccountingStart;
         Notify.Success(count == 0 ? "Gespeichert." : $"Gespeichert. {count} Sollstellungen angelegt oder angeglichen.");
     }
 }

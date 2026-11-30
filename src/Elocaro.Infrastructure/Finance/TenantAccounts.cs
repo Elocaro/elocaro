@@ -122,6 +122,28 @@ internal sealed class TenantAccounts(ElocaroDbContext db, TimeProvider clock) : 
         return changes;
     }
 
+    public async Task<AccountingStartImpact> PreviewAccountingStartAsync(DateOnly newStart, CancellationToken cancellationToken = default)
+    {
+        var settings = await FinanceSettingsService.GetOrCreateAsync(db, cancellationToken);
+        var firstMonth = new DateOnly(newStart.Year, newStart.Month, 1);
+        var leaseIds = await db.Set<Charge>().AsNoTracking()
+            .Where(s => s.Kind == ChargeType.Rent && s.ServiceMonth < firstMonth).Select(s => s.LeaseId).Distinct().ToListAsync(cancellationToken);
+        var charges = (await db.Set<Charge>().AsNoTracking().Where(s => leaseIds.Contains(s.LeaseId)).ToListAsync(cancellationToken)).ToLookup(s => s.LeaseId);
+        var payments = (await db.Set<Payment>().AsNoTracking().Where(z => leaseIds.Contains(z.LeaseId)).ToListAsync(cancellationToken)).ToLookup(z => z.LeaseId);
+        int removed = 0, paid = 0;
+        foreach (var leaseId in leaseIds)
+        {
+            var result = Allocate(charges[leaseId].ToList(), payments[leaseId].ToList(), settings.Allocation);
+            foreach (var charge in charges[leaseId].Where(s => s.Kind == ChargeType.Rent && s.ServiceMonth < firstMonth))
+            {
+                removed++;
+                paid += result.Settled(charge.Id) > 0 ? 1 : 0;
+            }
+        }
+
+        return new AccountingStartImpact(removed, paid);
+    }
+
     /// <summary>One credit per month for each granted rent reduction (idempotent); credits of changed, disputed or removed reductions disappear.</summary>
     private int SyncReductions(Lease lease, DateOnly from, DateOnly toMonth, IEnumerable<RentReduction> reductions, IEnumerable<Charge> existingCredits)
     {
