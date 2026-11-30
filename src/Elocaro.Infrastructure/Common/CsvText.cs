@@ -6,7 +6,10 @@ namespace Elocaro.Infrastructure.Common;
 /// <summary>Generic CSV handling shared by the bank, receipt and loan imports.</summary>
 internal static class CsvText
 {
-    /// <summary>„-1.234,56“, „1234,56 €“, „+12,00“ or with a period as the decimal separator.</summary>
+    /// <summary>
+    /// „-1.234,56“, „1234,56 €“, „+12,00“, „12,30-“. A value in the other notation ("12.50" with a decimal comma, "12,50" with a decimal point: one separator,
+    /// one or two decimal places) is ambiguous and yields <c>null</c> instead of a wrong amount; thousands notation like "1.250" is read as 1250.
+    /// </summary>
     internal static decimal? Amount(string? text, char decimalSeparator)
     {
         if (string.IsNullOrWhiteSpace(text))
@@ -15,6 +18,18 @@ internal static class CsvText
         }
 
         var cleaned = new string(text.Where(c => char.IsAsciiDigit(c) || c is ',' or '.' or '-' or '+').ToArray());
+        if (cleaned.EndsWith('-') && cleaned.Count(c => c == '-') == 1)
+        {
+            cleaned = "-" + cleaned[..^1];
+        }
+
+        var other = decimalSeparator == ',' ? '.' : ',';
+        var at = cleaned.IndexOf(other, StringComparison.Ordinal);
+        if (at >= 0 && cleaned.Count(c => c == other) == 1 && !cleaned.Contains(decimalSeparator, StringComparison.Ordinal) && cleaned.Length - at - 1 is 1 or 2)
+        {
+            return null;
+        }
+
         cleaned = decimalSeparator == ','
             ? cleaned.Replace(".", "", StringComparison.Ordinal).Replace(',', '.')
             : cleaned.Replace(",", "", StringComparison.Ordinal);

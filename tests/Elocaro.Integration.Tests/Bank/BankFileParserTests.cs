@@ -122,7 +122,16 @@ public class BankFileParserTests
     [InlineData("770", ',', 770)]
     [InlineData("+12,5 €", ',', 12.5)]
     [InlineData("1,234.56", '.', 1234.56)]
+    [InlineData("1.250", ',', 1250)]
+    [InlineData("1.250,50", ',', 1250.5)]
+    [InlineData("12,30-", ',', -12.3)]
     public void Csv_amounts(string text, char decimalSeparator, double expected) => Assert.Equal(Dec.From(expected), CsvText.Amount(text, decimalSeparator));
+
+    [Theory]
+    [InlineData("12.50", ',')]
+    [InlineData("-12.5", ',')]
+    [InlineData("12,50", '.')]
+    public void Csv_amounts_in_the_other_notation_are_not_read_wrongly(string text, char decimalSeparator) => Assert.Null(CsvText.Amount(text, decimalSeparator));
 
     [Fact]
     public void Unknown_format_and_malformed_XML()
