@@ -16,7 +16,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Elocaro.Infrastructure.Receipts;
 
-internal sealed class ReceiptService(ElocaroDbContext db) : IReceiptService
+internal sealed class ReceiptService(ElocaroDbContext db, IReceiptTransactions transactions) : IReceiptService
 {
     public async Task<IReadOnlyList<ReceiptRow>> SearchAsync(ReceiptQuery search, CancellationToken cancellationToken = default)
     {
@@ -102,7 +102,8 @@ internal sealed class ReceiptService(ElocaroDbContext db) : IReceiptService
                 p.SubtypeId is { } t ? subtypes.GetValueOrDefault(t) : null, p.BillingPeriod, p.Allocable, p.Section35a, p.LaborCosts, p.Note, p.HeatingKind,
                 p.PropertyId, p.UnitId, p.SubtypeId)).ToList(),
             receipt.Allocated,
-            receipt.Gross - receipt.Allocated);
+            receipt.Gross - receipt.Allocated,
+            await transactions.ForReceiptAsync(id, cancellationToken));
     }
 
     public Task<Result> CreateAsync(ReceiptInput data, IReadOnlyList<Guid> fileIds, CostItemInput? position = null, CancellationToken cancellationToken = default) =>
@@ -196,7 +197,14 @@ internal sealed class ReceiptService(ElocaroDbContext db) : IReceiptService
             var receipt = await ReceiptAsync(id, cancellationToken);
             var existing = receipt.Items.FirstOrDefault(p => p.Id == positionId) ?? throw new NotFoundException();
             var (propertyId, period) = await ResolveCostItemAsync(receipt, input, cancellationToken);
-            var position = receipt.ChangeCostItem(positionId, input.CostType, input.Amount ?? existing.Amount, propertyId, period, input.Allocable);
+            var newAmount = input.Amount ?? existing.Amount;
+            var assigned = (await transactions.ForReceiptAsync(id, cancellationToken)).Where(l => l.CostItemId == positionId).ToList();
+            if (assigned.Count > 0 && Math.Abs(newAmount) < assigned.Sum(l => l.Amount))
+            {
+                throw new RuleViolationException($"Dieser Position {Assigned(assigned)} Der Betrag darf nicht unter {GermanText.Money(assigned.Sum(l => l.Amount))} sinken; bitte zuerst die Zuordnung unter Bank → Umsätze zurücknehmen.");
+            }
+
+            var position = receipt.ChangeCostItem(positionId, input.CostType, newAmount, propertyId, period, input.Allocable);
             ApplyCostItemDetails(position, input);
             await LearnAsync(receipt, input.CostType, cancellationToken);
             await db.SaveChangesAsync(cancellationToken);
@@ -207,6 +215,12 @@ internal sealed class ReceiptService(ElocaroDbContext db) : IReceiptService
         Command.ExecuteAsync(async () =>
         {
             var receipt = await ReceiptAsync(id, cancellationToken);
+            var assigned = (await transactions.ForReceiptAsync(id, cancellationToken)).Where(l => l.CostItemId == positionId).ToList();
+            if (assigned.Count > 0)
+            {
+                throw new RuleViolationException($"Dieser Position {Assigned(assigned)} Bitte zuerst die Zuordnung unter Bank → Umsätze zurücknehmen.");
+            }
+
             receipt.RemoveCostItem(positionId);
             await db.SaveChangesAsync(cancellationToken);
             return id;
@@ -216,6 +230,12 @@ internal sealed class ReceiptService(ElocaroDbContext db) : IReceiptService
         Command.ExecuteAsync(async () =>
         {
             var receipt = await ReceiptAsync(id, cancellationToken);
+            var assigned = await transactions.ForReceiptAsync(id, cancellationToken);
+            if (assigned.Count > 0)
+            {
+                throw new RuleViolationException($"Diesem Beleg {Assigned(assigned)} Bitte zuerst die Zuordnung unter Bank → Umsätze zurücknehmen.");
+            }
+
             db.Remove(receipt);
             await db.SaveChangesAsync(cancellationToken);
             return id;
@@ -373,6 +393,11 @@ internal sealed class ReceiptService(ElocaroDbContext db) : IReceiptService
         SupplierStatement = b.SupplierStatement,
         Note = b.Note,
     };
+
+    /// <summary>„ist ein Bankumsatz vom … über … zugeordnet.“ for one or several assigned transactions.</summary>
+    private static string Assigned(IReadOnlyList<ReceiptTransactionLink> links) => links.Count == 1
+        ? $"ist ein Bankumsatz vom {links[0].BookingDate:dd.MM.yyyy} über {GermanText.Money(links[0].Amount)} zugeordnet."
+        : $"sind {links.Count} Bankumsätze zugeordnet ({string.Join(", ", links.Select(l => $"{l.BookingDate:dd.MM.yyyy} über {GermanText.Money(l.Amount)}"))}).";
 
     private static string? TrimToNull(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }

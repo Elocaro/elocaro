@@ -270,6 +270,33 @@ public class PaymentAssignmentTests(PostgresFixture postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_receipt_or_item_with_an_assigned_transaction_cannot_be_deleted_or_reduced_until_the_assignment_is_undone()
+    {
+        var id = await TransactionAsync(new DateOnly(2026, 3, 5), -120m, "Gärtner Grün", null, "RE 2026-17");
+        Validate(await WithAsync<IPaymentAssignment, Result>(a => a.AssignAsync(id, [new AssignmentPartInput { CostType = "betrkv-10", PropertyId = house }], Ct)));
+        var link = (await WithAsync<IPaymentAssignment, IReadOnlyList<AssignmentView>>(a => a.AssignmentsAsync(id, Ct)))[0].Link!;
+        var receiptId = Guid.Parse(link[(link.LastIndexOf('/') + 1)..]);
+        var receipt = (await WithAsync<IReceiptService, ReceiptDetails?>(b => b.GetAsync(receiptId, Ct)))!;
+        var item = receipt.Items.Single();
+        var transaction = Assert.Single(receipt.Transactions);
+        Assert.Equal((id, new DateOnly(2026, 3, 5), 120m, item.Id), (transaction.TransactionId, transaction.BookingDate, transaction.Amount, transaction.CostItemId));
+
+        var delete = await WithAsync<IReceiptService, Result>(b => b.DeleteAsync(receiptId, Ct));
+        Assert.False(delete.Succeeded);
+        Assert.Contains("05.03.2026", delete.Errors.Single(), StringComparison.Ordinal);
+        Assert.Contains("Zuordnung", delete.Errors.Single(), StringComparison.Ordinal);
+        Assert.False((await WithAsync<IReceiptService, Result>(b => b.RemoveCostItemAsync(receiptId, item.Id, Ct))).Succeeded);
+
+        var input = new CostItemInput { CostType = "betrkv-10", PropertyId = house, Amount = 100m };
+        Assert.False((await WithAsync<IReceiptService, Result>(b => b.UpdateCostItemAsync(receiptId, item.Id, input, Ct))).Succeeded);
+        // Raising the amount or keeping it stays possible.
+        Assert.True((await WithAsync<IReceiptService, Result>(b => b.UpdateCostItemAsync(receiptId, item.Id, new CostItemInput { CostType = "betrkv-10", PropertyId = house }, Ct))).Succeeded);
+
+        Validate(await WithAsync<IPaymentAssignment, Result>(a => a.UnassignAsync(id, Ct)));
+        Assert.Empty(await WithAsync<IReceiptService, IReadOnlyList<ReceiptRow>>(b => b.SearchAsync(new ReceiptQuery(), Ct)));
+    }
+
+    [Fact]
     public async Task Expense_can_be_added_to_an_existing_receipt_and_the_rest_is_validated()
     {
         var receiptId = Validate(await WithAsync<IReceiptService, Result>(b => b.CreateAsync(new ReceiptInput

@@ -155,7 +155,8 @@ public sealed record ReceiptDetails(
     IReadOnlyList<ReceiptFileView> Files,
     IReadOnlyList<CostItemView> Items,
     decimal Allocated,
-    decimal Open);
+    decimal Open,
+    IReadOnlyList<ReceiptTransactionLink> Transactions);
 
 public sealed record ReceiptFileView(Guid FileId, string Name, string MimeType, int Page);
 
