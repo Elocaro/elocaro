@@ -86,7 +86,7 @@ public static class AnlageVCategories
             _ => AnlageVCategory.BaseRent,
         },
         ChargeType.AdditionalPayment => AnlageVCategory.AdditionalPayments,
-        ChargeType.Deposit or ChargeType.BalanceCarriedForward => null,
+        ChargeType.Deposit or ChargeType.BalanceCarriedForward or ChargeType.PrepaymentSettlement => null,
         _ => AnlageVCategory.OtherIncome,
     };
 

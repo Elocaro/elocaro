@@ -367,7 +367,7 @@ else
     {
         charge = new();
         RenderFragment fields = @<text>
-            <AppSelect @bind-Value="charge.Kind" Label="Art" Items="Enum.GetValues<ChargeType>().Where(a => a != ChargeType.Rent).ToList()" Text="@(v => Labels.From(v))" />
+            <AppSelect @bind-Value="charge.Kind" Label="Art" Items="Enum.GetValues<ChargeType>().Where(a => a is not (ChargeType.Rent or ChargeType.PrepaymentSettlement)).ToList()" Text="@(v => Labels.From(v))" />
             <AppDateField @bind-Value="charge.Due" Label="Fällig am" Required="true" />
             <AppNumberField T="decimal?" @bind-Value="charge.Amount" Label="Betrag" Suffix="€" Required="true" Hint="Immer positiv, eine Erstattung wird als Guthaben gebucht." />
             <AppTextField @bind-Value="charge.Name" Label="Bezeichnung" Hint="z. B. „Nachzahlung Betriebskosten 2025“" />

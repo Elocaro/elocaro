@@ -1,10 +1,11 @@
 {{# BASISVORLAGE Betriebskostenabrechnung: formelle Anforderungen nach BGH-Rechtsprechung (Zeitraum, Gesamtkosten je Kostenart, Verteilerschlüssel mit Erläuterung, Anteil, Vorauszahlungen, Saldo). Siehe docs/entwicklung.md, Abschnitt Abrechnungs-PDF. Der Text muss vor dem produktiven Einsatz rechtlich geprüft werden (keine Rechtsberatung). }}
 <p>{{ salutation }}</p>
-<p>Nachstehend erhalten Sie die Abrechnung der Betriebskosten{{ if has_heating }} und Heizkosten{{ end }} für Ihr Mietverhältnis ({{ rental_unit }}) für den Abrechnungszeitraum vom <strong>{{ date period_from }}</strong> bis zum <strong>{{ date period_to }}</strong>{{ if tenancy_from }} (Ihre Mietzeit in diesem Zeitraum: {{ date tenancy_from }} bis {{ date tenancy_to }}, {{ days }} Tage){{ end }}.</p>
+<p>Nachstehend erhalten Sie die Abrechnung der {{ if has_operating }}Betriebskosten{{ if has_heating }} und Heizkosten{{ end }}{{ else }}Heizkosten{{ end }} für Ihr Mietverhältnis ({{ rental_unit }}) für den Abrechnungszeitraum vom <strong>{{ date period_from }}</strong> bis zum <strong>{{ date period_to }}</strong>{{ if tenancy_from }} (Ihre Mietzeit in diesem Zeitraum: {{ date tenancy_from }} bis {{ date tenancy_to }}, {{ days }} Tage){{ end }}.</p>
 {{~ if correction ~}}
 <p><strong>Korrigierte Abrechnung (Fassung {{ correction.revision }}).</strong> Diese Abrechnung ersetzt die bisherige Fassung. Grund der Korrektur: {{ correction.reason }}</p>
 {{~ end ~}}
 
+{{~ if has_operating ~}}
 <h2>1. Betriebskosten</h2>
 <table>
   <thead><tr><th>Kostenart</th><th>Verteilerschlüssel</th><th class="number">Gesamtkosten</th><th>Ihr Anteil am Schlüssel</th><th class="number">Ihr Anteil</th></tr></thead>
@@ -23,9 +24,10 @@
   </tfoot>
 </table>
 <p class="small">Die Verteilerschlüssel sind in der Spalte „Verteilerschlüssel“ benannt; „Ihr Anteil am Schlüssel“ zeigt die auf Sie entfallende Bezugsgröße im Verhältnis zur Gesamtgröße, zeitanteilig bei Änderungen während des Zeitraums. Kosten, die nicht auf die Mieter umgelegt werden können (z. B. Leerstand), trägt der Vermieter.</p>
+{{~ end ~}}
 
 {{~ if heating ~}}
-<h2>2. Heiz- und Warmwasserkosten</h2>
+<h2>{{ heating_number }}. Heiz- und Warmwasserkosten</h2>
 <p>Die Heizkosten wurden nach der Heizkostenverordnung verteilt, die CO₂-Kosten nach dem Kohlendioxidkostenaufteilungsgesetz. Einzelheiten stehen in der Anlage „Heizkostenabrechnung“.</p>
 <table>
   <thead><tr><th>Kostenart</th><th>Verteilerschlüssel</th><th class="number">Gesamtkosten</th><th>Ihr Anteil am Schlüssel</th><th class="number">Ihr Anteil</th></tr></thead>
@@ -42,7 +44,7 @@
 </table>
 {{~ end ~}}
 
-<h2>{{ if has_heating }}3{{ else }}2{{ end }}. Ergebnis</h2>
+<h2>{{ result_number }}. Ergebnis</h2>
 <table>
   <tbody>
     <tr><td>Gesamtergebnis der Abrechnung</td><td class="number"><strong>{{ if balance >= 0 }}Nachzahlung {{ else }}Guthaben {{ end }}{{ money balance_abs }}</strong></td></tr>
@@ -52,6 +54,10 @@
     {{~ end ~}}
   </tbody>
 </table>
+
+{{~ if open_prepayments > 0 ~}}
+<p class="small">Offene Vorauszahlungen von {{ money open_prepayments }} sind in diesem Ergebnis bereits berücksichtigt und werden nicht zusätzlich gefordert.</p>
+{{~ end ~}}
 
 {{~ if claim_waived ~}}
 <p>Ein Nachzahlungsbetrag wird aus dieser Abrechnung nicht geltend gemacht.</p>

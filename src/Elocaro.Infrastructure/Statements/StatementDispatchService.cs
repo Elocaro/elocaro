@@ -147,6 +147,23 @@ internal sealed class StatementDispatchService(
                 chargeId = charge.Id;
             }
 
+            // The open prepayments of the period are settled with the result: afterwards only the result of the statement is owed.
+            var revisionText = prepared.Statement.Summary.Revision > 1 ? $" (Fassung {prepared.Statement.Summary.Revision})" : "";
+            foreach (var settlement in prepared.Settlements)
+            {
+                var settle = Charge.SettleOpenPrepayments(
+                    leaseId,
+                    settlement.Component,
+                    period.From,
+                    period.To!.Value,
+                    statementId,
+                    today,
+                    -settlement.Amount,
+                    $"Ausgleich offener Vorauszahlungen {settlement.Name} {Format(period)}{revisionText}");
+                settle.Note = $"Aus der Abrechnung vom {today:dd.MM.yyyy}: Die Abrechnung behandelt die offenen Vorauszahlungen als nicht gezahlt, sie werden deshalb nicht zusätzlich gefordert.";
+                db.Add(settle);
+            }
+
             Guid? mailId = null;
             if (input.Channel == DispatchChannel.Email)
             {
@@ -164,7 +181,7 @@ internal sealed class StatementDispatchService(
                 prepared.Tenant.Balance,
                 prepared.ToBook,
                 chargeId,
-                prepared.ClaimExcluded ? "Nachzahlung wegen abgelaufener Frist (§ 556 Abs. 3 BGB) nicht geltend gemacht." : null);
+                DispatchNote(prepared));
             db.Add(dispatch);
             foreach (var proposal in prepared.Proposals)
             {
@@ -222,6 +239,22 @@ internal sealed class StatementDispatchService(
         return raw > 0 && afterDeadline ? (0m, true) : (raw, false);
     }
 
+    private static string? DispatchNote(Prepared prepared)
+    {
+        var notes = new List<string>();
+        if (prepared.ClaimExcluded)
+        {
+            notes.Add("Nachzahlung wegen abgelaufener Frist (§ 556 Abs. 3 BGB) nicht geltend gemacht.");
+        }
+
+        if (prepared.Settlements.Count > 0)
+        {
+            notes.Add($"Offene Vorauszahlungen ausgeglichen: {string.Join(", ", prepared.Settlements.Select(c => $"{c.Name} {c.Amount.ToString("N2", System.Globalization.CultureInfo.GetCultureInfo("de-DE"))} €"))}.");
+        }
+
+        return notes.Count == 0 ? null : string.Join(' ', notes);
+    }
+
     private static string Format(Period period) =>
         period.From.Month == 1 && period.From.Day == 1 && period.To is { Month: 12, Day: 31 } ? period.From.Year.ToString(System.Globalization.CultureInfo.InvariantCulture) : $"{period.From:dd.MM.yyyy}–{period.To:dd.MM.yyyy}";
 
@@ -275,6 +308,31 @@ internal sealed class StatementDispatchService(
         var (toBook, excluded) = Amounts(tenant.Balance, earlier, today > deadline);
         var due = today.AddDays(options.Value.PaymentDays);
 
+        // Prepayments the statement treated as unpaid are not claimed on top of the result; a correction books only the difference.
+        var settlements = new List<Settlement>();
+        if (!excluded)
+        {
+            var settledEarlier = await db.Set<Charge>().AsNoTracking()
+                .Where(c => c.LeaseId == leaseId && c.Kind == ChargeType.PrepaymentSettlement && c.StatementId != null && earlierIds.Contains(c.StatementId.Value))
+                .GroupBy(c => c.Component)
+                .Select(g => new { Component = g.Key, Amount = -g.Sum(c => c.Amount) })
+                .ToListAsync(cancellationToken);
+            foreach (var (group, component, name) in new[]
+            {
+                (CostGroup.Operating, RentComponentType.OperatingCostPrepayment, "Betriebskosten"),
+                (CostGroup.Heating, RentComponentType.HeatingCostPrepayment, "Heizkosten"),
+            })
+            {
+                var balance = tenant.Groups.FirstOrDefault(g => g.Group == group && g.Calculated);
+                var open = balance is null ? 0m : Math.Max(0m, balance.PrepaymentsDue - balance.PrepaymentsPaid);
+                var difference = open - settledEarlier.Where(e => e.Component == component).Sum(e => e.Amount);
+                if (difference != 0)
+                {
+                    settlements.Add(new Settlement(component, name, difference));
+                }
+            }
+        }
+
         var safety = input.SafetyPercent ?? options.Value.PrepaymentSafetyPercent;
         var effective = input.PrepaymentFrom ?? PrepaymentCalculator.DefaultEffectiveDate(today);
         var proposals = new List<Proposed>();
@@ -301,7 +359,8 @@ internal sealed class StatementDispatchService(
         }
 
         var meters = await MeterRowsAsync(lease, period, cancellationToken);
-        var operating = tenant.Groups.First(g => g.Group == CostGroup.Operating);
+        // A lease with an operating cost flat rate receives only the heating statement: the group may be missing.
+        var operating = tenant.Groups.FirstOrDefault(g => g.Group == CostGroup.Operating);
         var heating = tenant.Groups.FirstOrDefault(g => g.Group == CostGroup.Heating && g.Calculated
             && (g.PrepaymentsDue != 0 || g.PrepaymentsPaid != 0 || tenant.Lines.Any(l => l.Group == CostGroup.Heating)));
         var summary = statement.Summary;
@@ -321,10 +380,13 @@ internal sealed class StatementDispatchService(
             TenancyTo = tenant.Term.Intersect(period)?.To,
             tenant.Days,
             Correction = summary.Revision > 1 ? new { summary.Revision, Reason = summary.Note ?? "" } : null,
+            HasOperating = operating is not null,
             HasHeating = heating is not null,
+            HeatingNumber = operating is null ? 1 : 2,
+            ResultNumber = (operating is null ? 0 : 1) + (heating is null ? 0 : 1) + 1,
             OperatingLines = Lines(tenant, CostGroup.Operating),
             HeatingLines = Lines(tenant, CostGroup.Heating),
-            Operating = Group(operating),
+            Operating = operating is null ? null : Group(operating),
             Heating = heating is null ? null : Group(heating),
             tenant.Balance,
             BalanceAbs = Math.Abs(tenant.Balance),
@@ -332,6 +394,7 @@ internal sealed class StatementDispatchService(
             ToBookRaw = tenant.Balance - earlier,
             ToBookAbs = Math.Abs(tenant.Balance - earlier),
             ToBook = toBook,
+            OpenPrepayments = settlements.Sum(c => c.Amount),
             ClaimWaived = excluded,
             Due = due,
             Proposals = proposals.Select(p => new { p.Name, p.Current, Proposed = p.NewAmount, p.EffectiveFrom }).ToList(),
@@ -348,7 +411,7 @@ internal sealed class StatementDispatchService(
         };
         var request = new PdfRequest("statement", $"Betriebskostenabrechnung {Format(period)}", model, new PostalAddress(new PostalAddress(LetterParts.AddressRowsOf(people, rentalUnit is null ? null : tenant.Rental, property, today)).Rows), Date: today, PropertyId: property?.Id);
         var isCurrent = summary.Current;
-        return new Prepared(statement, tenant, request, model, emails, toBook, excluded, due, proposals, isCurrent);
+        return new Prepared(statement, tenant, request, model, emails, toBook, excluded, due, proposals, settlements, isCurrent);
     }
 
     private static List<object> Lines(TenantStatement tenant, CostGroup group) =>
@@ -409,6 +472,9 @@ internal sealed class StatementDispatchService(
         _ => "Öltank",
     };
 
+    /// <summary>Open prepayments of a component to settle with the statement (the difference to what an earlier version settled).</summary>
+    private sealed record Settlement(RentComponentType Component, string Name, decimal Amount);
+
     private sealed record Proposed(RentComponentType Component, string Name, decimal Current, decimal NewAmount, DateOnly EffectiveFrom);
 
     private sealed record Prepared(
@@ -421,5 +487,6 @@ internal sealed class StatementDispatchService(
         bool ClaimExcluded,
         DateOnly Due,
         IReadOnlyList<Proposed> Proposals,
+        IReadOnlyList<Settlement> Settlements,
         bool IsCurrent);
 }

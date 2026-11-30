@@ -22,6 +22,9 @@ public enum ChargeType
 
     /// <summary>Credit for an acknowledged rent reduction, one per month (negative amount, automatic).</summary>
     RentReduction = 9,
+
+    /// <summary>Credit that settles the open prepayments of a billing period when the statement is booked (only the result of the statement is owed).</summary>
+    PrepaymentSettlement = 10,
     Miscellaneous = 99,
 }
 
@@ -46,9 +49,9 @@ public sealed class Charge : Entity
 
     public Charge(Guid leaseId, ChargeType kind, DateOnly due, decimal amount, string name)
     {
-        if (kind is ChargeType.Rent or ChargeType.RentReduction)
+        if (kind is ChargeType.Rent or ChargeType.RentReduction or ChargeType.PrepaymentSettlement)
         {
-            throw new ArgumentException("Monatsmieten und Mietminderungen entstehen über Monatsmiete() und Mietminderung().", nameof(kind));
+            throw new ArgumentException("Monatsmieten, Mietminderungen und der Ausgleich von Vorauszahlungen entstehen über ihre eigenen Methoden.", nameof(kind));
         }
 
         LeaseId = leaseId;
@@ -74,6 +77,15 @@ public sealed class Charge : Entity
     public decimal Amount { get; private set; }
 
     public string Name { get; private set; }
+
+    /// <summary>Only for the settlement of open prepayments: first day of the billing period.</summary>
+    public DateOnly? PeriodFrom { get; private set; }
+
+    /// <summary>Only for the settlement of open prepayments: last day of the billing period.</summary>
+    public DateOnly? PeriodTo { get; private set; }
+
+    /// <summary>Only for the settlement of open prepayments: the statement version that booked it.</summary>
+    public Guid? StatementId { get; private set; }
 
     /// <summary>Only for the credit of a rent reduction: the reduction it belongs to.</summary>
     public Guid? ReductionId { get; private set; }
@@ -109,6 +121,33 @@ public sealed class Charge : Entity
             Kind = ChargeType.Rent,
             Component = component,
             ServiceMonth = serviceMonth,
+            Due = due,
+            Amount = amount,
+            Name = name,
+        };
+        charge.Validate();
+        return charge;
+    }
+
+    /// <summary>
+    /// Settles the prepayments of a component that are still open for the billing period: <paramref name="amount"/> is negative for a credit
+    /// (positive when a corrected statement takes part of an earlier settlement back).
+    /// </summary>
+    public static Charge SettleOpenPrepayments(Guid leaseId, RentComponentType component, DateOnly periodFrom, DateOnly periodTo, Guid statementId, DateOnly due, decimal amount, string name)
+    {
+        if (component is not (RentComponentType.OperatingCostPrepayment or RentComponentType.HeatingCostPrepayment))
+        {
+            throw new ArgumentException("Nur Vorauszahlungen lassen sich ausgleichen.", nameof(component));
+        }
+
+        var charge = new Charge
+        {
+            LeaseId = leaseId,
+            Kind = ChargeType.PrepaymentSettlement,
+            Component = component,
+            PeriodFrom = periodFrom,
+            PeriodTo = periodTo,
+            StatementId = statementId,
             Due = due,
             Amount = amount,
             Name = name,
@@ -160,9 +199,9 @@ public sealed class Charge : Entity
 
     public void Update(ChargeType kind, DateOnly due, decimal amount, string name)
     {
-        if (Generated || kind is ChargeType.Rent or ChargeType.RentReduction)
+        if (Generated || Kind == ChargeType.PrepaymentSettlement || kind is ChargeType.Rent or ChargeType.RentReduction or ChargeType.PrepaymentSettlement)
         {
-            throw new RuleViolationException("Monatsmieten und Mietminderungen ergeben sich aus dem Vertrag und der Minderung; Korrekturen bitte als eigene Sollstellung.");
+            throw new RuleViolationException("Monatsmieten, Mietminderungen und der Ausgleich offener Vorauszahlungen ergeben sich aus Vertrag, Minderung und Abrechnung; Korrekturen bitte als eigene Sollstellung.");
         }
 
         Kind = kind;

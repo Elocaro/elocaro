@@ -15,6 +15,7 @@ internal sealed class ChargeConfiguration : IEntityTypeConfiguration<Charge>
         builder.Property(s => s.Component).HasConversion<string>().HasMaxLength(40);
         builder.Property(s => s.Name).HasMaxLength(200);
         builder.Property(s => s.Note).HasMaxLength(1000);
+        builder.HasIndex(s => s.StatementId);
         builder.HasOne<Lease>().WithMany().HasForeignKey(s => s.LeaseId).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(s => new { s.LeaseId, s.Due });
 

@@ -63,11 +63,13 @@ internal sealed class OperatingCostService(ElocaroDbContext db) : IOperatingCost
         foreach (var lease in leases.OrderBy(v => v.Term.From).ThenBy(v => v.Id))
         {
             var allocation = TenantAccounts.Allocate([.. charges[lease.Id]], [.. payments[lease.Id]], settings.Allocation);
+            // The settlement of open prepayments from an earlier statement is no payment: the statement must still treat that part as unpaid.
+            var settlementIds = charges[lease.Id].Where(s => s.Kind == ChargeType.PrepaymentSettlement).Select(s => s.Id).ToHashSet();
             var prepayments = charges[lease.Id]
                 .Where(s => s.Kind == ChargeType.Rent && s.Component is { } component && PrepaymentComponents.Contains(component)
                     && s.ServiceMonth is { } month && Period.Month(month.Year, month.Month).Overlaps(billingPeriod))
                 .OrderBy(s => s.ServiceMonth).ThenBy(s => s.Component)
-                .Select(s => new PrepaymentMonth(s.ServiceMonth!.Value, s.Component!.Value, s.Amount, allocation.Settled(s.Id)))
+                .Select(s => new PrepaymentMonth(s.ServiceMonth!.Value, s.Component!.Value, s.Amount, allocation.Settled(s.Id) - allocation.Shares.Where(a => a.ClaimId == s.Id && settlementIds.Contains(a.CreditId)).Sum(a => a.Amount)))
                 .ToList();
             billingLeases.Add(new BillingLease(
                 lease.Id,

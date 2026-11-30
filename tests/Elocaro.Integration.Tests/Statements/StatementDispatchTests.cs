@@ -362,6 +362,105 @@ public class StatementDispatchTests(PostgresFixture postgres, GotenbergFixture g
     }
 
     [Fact]
+    public async Task Open_prepayments_are_settled_with_the_statement_and_not_claimed_on_top_of_the_additional_payment()
+    {
+        await ReceiptAsync(1300m);
+        await StartAccountingAsync();
+        for (var month = 1; month <= 10; month++)
+        {
+            await PayAsync(month, 600m, null);
+        }
+
+        // Months 11 and 12: only the base rent is paid, the prepayment stays open (1,000.00 € of 1,200.00 € paid).
+        foreach (var month in new[] { 11, 12 })
+        {
+            await PayAsync(month, 500m, await ChargeIdAsync(RentComponentType.BaseRent, month));
+        }
+
+        environment.Clock.SetUtcNow(new DateTimeOffset(2027, 2, 10, 10, 0, 0, TimeSpan.Zero));
+        var statementId = await ReleaseAsync();
+        var overview = (await WithAsync<IStatementDispatch, DispatchOverview?>(s => s.OverviewAsync(statementId, Ct)))!.Tenancies.Single();
+        Assert.Equal(300m, overview.ToBook);
+        Assert.Equal(200m, (await WithAsync<ITenantAccounts, IReadOnlyList<OpenItem>>(s => s.OpenItemsForLeaseAsync(leaseAnna, Ct))).Where(i => i.Due.Year == 2026).Sum(i => i.Open));
+
+        Validate(await WithAsync<IStatementDispatch, Result>(s => s.DispatchAsync(statementId, leaseAnna, new DispatchInput { ProposePrepayments = false }, Ct)));
+
+        await using var scope = environment.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ElocaroDbContext>();
+        var settlement = await db.Set<Charge>().SingleAsync(c => c.Kind == ChargeType.PrepaymentSettlement, Ct);
+        Assert.Equal(-200m, settlement.Amount);
+        Assert.Equal(RentComponentType.OperatingCostPrepayment, settlement.Component);
+        Assert.Equal("Ausgleich offener Vorauszahlungen Betriebskosten 2026", settlement.Name);
+        Assert.Equal(300m, (await db.Set<Charge>().SingleAsync(c => c.Kind == ChargeType.AdditionalPayment, Ct)).Amount);
+        var accounts = scope.ServiceProvider.GetRequiredService<ITenantAccounts>();
+        Assert.Equal(300m + RentOf2027, (await accounts.GetAsync(leaseAnna, Ct))!.Balance); // not 500.00 € + rents: the open prepayments are not claimed in addition
+        Assert.DoesNotContain(await accounts.OpenItemsForLeaseAsync(leaseAnna, Ct), i => i.Due.Year == 2026);
+        var dispatch = await db.Set<StatementDispatch>().SingleAsync(Ct);
+        Assert.Contains("Offene Vorauszahlungen ausgeglichen", dispatch.Note, StringComparison.Ordinal);
+        Assert.Contains("nicht zusätzlich gefordert", await PdfTextAsync(dispatch.FileId), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Correction_settles_only_the_difference_of_the_open_prepayments()
+    {
+        await ReceiptAsync(1300m);
+        await StartAccountingAsync();
+        for (var month = 1; month <= 12; month++)
+        {
+            await PayAsync(month, month <= 11 ? 600m : 500m, month <= 11 ? null : await ChargeIdAsync(RentComponentType.BaseRent, month));
+        }
+
+        environment.Clock.SetUtcNow(new DateTimeOffset(2027, 2, 10, 10, 0, 0, TimeSpan.Zero));
+        var firstId = await ReleaseAsync();
+        Validate(await WithAsync<IStatementDispatch, Result>(s => s.DispatchAsync(firstId, leaseAnna, new DispatchInput { ProposePrepayments = false }, Ct)));
+
+        await ReceiptAsync(100m);
+        var secondId = Validate(await WithAsync<IStatements, Result>(s => s.ReleaseAsync(house, Year2026, true, "Nachträgliche Rechnung", Ct)));
+        Validate(await WithAsync<IStatementDispatch, Result>(s => s.DispatchAsync(secondId, leaseAnna, new DispatchInput { ProposePrepayments = false }, Ct)));
+
+        await using var scope = environment.Services.CreateAsyncScope();
+        var settlements = await scope.ServiceProvider.GetRequiredService<ElocaroDbContext>().Set<Charge>().Where(c => c.Kind == ChargeType.PrepaymentSettlement).ToListAsync(Ct);
+        Assert.Equal(-100m, Assert.Single(settlements).Amount); // the open 100.00 € are settled once; the correction books only the additional payment
+        Assert.Equal(300m + RentOf2027, (await scope.ServiceProvider.GetRequiredService<ITenantAccounts>().GetAsync(leaseAnna, Ct))!.Balance); // 1,400.00 € costs - 1,100.00 € paid
+    }
+
+    [Fact]
+    public async Task Flat_rate_lease_with_consumption_based_heating_gets_a_heating_only_statement()
+    {
+        await ReceiptAsync(1200m);
+        var unit = await WithAsync<IPropertyService, Guid>(async s => Validate(await s.CreateUnitAsync(house, new UnitInput { Name = "Wohnung 2" }, Ct)));
+        Validate(await WithAsync<IPropertyService, Result>(s => s.SetUnitAreaAsync(unit, new AreaInput { From = new DateOnly(2020, 1, 1), Area = 40m }, Ct)));
+        var ben = await WithAsync<IPersonService, Guid>(async s => Validate(await s.CreateAsync(new PersonInput { FirstName = "Ben", LastName = "Meier", Email = "ben@example.de" }, null, Ct)));
+        var leaseBen = Validate(await WithAsync<ILeaseService, Result>(s => s.CreateAsync(
+            new LeaseCreation { RentalUnitId = unit, Start = new DateOnly(2025, 1, 1), TenantIds = [ben], BillingType = BillingType.FlatRate, HeatingCostsConsumptionBased = true, BaseRent = 400m, OperatingCostFlatRate = 50m }, Ct)));
+        Validate(await WithAsync<IReceiptService, Result>(s => s.CreateAsync(
+            new ReceiptInput { SupplierName = "Stadtwerke", InvoiceNumber = "G-2026", InvoiceDate = new DateOnly(2026, 12, 15), Gross = 1200m, FuelQuantity = 12000m, FuelUnit = "kWh" },
+            [],
+            new CostItemInput { CostType = "betrkv-06", PropertyId = house, Amount = 1200m, HeatingKind = HeatingCostKind.Fuel, From = new DateOnly(2026, 1, 1), To = new DateOnly(2026, 12, 31) },
+            Ct)));
+        var circuit = await MeterAsync(null, MeterType.Heat, "WW-WMZ", 2400m);
+        await ReadingAsync(circuit, 4800m);
+        foreach (var (target, number, heat) in new[] { (apartment, "1", 1000m), (unit, "2", 3000m) })
+        {
+            await ReadingAsync(await MeterAsync(target, MeterType.Heat, $"WMZ-{number}", 0m), heat);
+            await ReadingAsync(await MeterAsync(target, MeterType.HotWater, $"WW-{number}", 0m), 15m);
+        }
+
+        Validate(await WithAsync<IHeatingSettings, Result>(s => s.SaveAsync(house, new HeatingSettingsInput { ConsumptionPercent = 60m, JointPlant = true, HotWaterHeatMeterId = circuit }, Ct)));
+        var statementId = await ReleaseAsync();
+
+        var preview = await WithAsync<IStatementDispatch, byte[]>(s => s.PreviewAsync(statementId, leaseBen, new DispatchInput(), Ct));
+        Assert.StartsWith("%PDF", System.Text.Encoding.ASCII.GetString(preview, 0, 4), StringComparison.Ordinal);
+        Validate(await WithAsync<IStatementDispatch, Result>(s => s.DispatchAsync(statementId, leaseBen, new DispatchInput { Channel = DispatchChannel.Post, ProposePrepayments = false }, Ct)));
+
+        var dispatch = (await WithAsync<IStatementDispatch, DispatchOverview?>(s => s.OverviewAsync(statementId, Ct)))!.Tenancies.Single(t => t.LeaseId == leaseBen).Dispatch!;
+        var text = await PdfTextAsync(dispatch.FileId);
+        Assert.Contains("1. Heiz- und Warmwasserkosten", text, StringComparison.Ordinal);
+        Assert.Contains("2. Ergebnis", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("Summe Ihrer Betriebskosten", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Amounts_book_the_difference_to_earlier_dispatches()
     {
         // Pure rule: balance minus earlier booked; claims after the deadline are dropped, credits are not.
@@ -387,6 +486,30 @@ public class StatementDispatchTests(PostgresFixture postgres, GotenbergFixture g
     {
         await using var scope = environment.Services.CreateAsyncScope();
         return await action(scope.ServiceProvider.GetRequiredService<TService>());
+    }
+
+    /// <summary>January and February 2027 (600.00 € each) are unpaid when the clock stands at 10 February 2027.</summary>
+    private const decimal RentOf2027 = 1200m;
+
+    private async Task StartAccountingAsync()
+    {
+        await WithAsync<IFinanceSettings, bool>(async s =>
+        {
+            await s.SaveAsync(new FinanceSettingsInput { AccountingStart = new DateOnly(2026, 1, 1) }, Ct);
+            return true;
+        });
+        await WithAsync<ITenantAccounts, int>(s => s.GenerateChargesAsync(null, Ct));
+    }
+
+    private async Task PayAsync(int month, decimal amount, Guid? designation) =>
+        Validate(await WithAsync<ITenantAccounts, Result>(s => s.RecordPaymentAsync(leaseAnna, new PaymentInput { Date = new DateOnly(2026, month, 5), Amount = amount, ChargeId = designation }, Ct)));
+
+    private async Task<Guid> ChargeIdAsync(RentComponentType component, int month)
+    {
+        await using var scope = environment.Services.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<ElocaroDbContext>().Set<Charge>()
+            .Where(c => c.LeaseId == leaseAnna && c.Kind == ChargeType.Rent && c.Component == component && c.ServiceMonth == new DateOnly(2026, month, 1))
+            .Select(c => c.Id).SingleAsync(Ct);
     }
 
     private async Task<Lease> LeaseAsync()

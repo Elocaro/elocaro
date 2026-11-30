@@ -17,7 +17,7 @@ partial class ElocaroDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261123140557_ViewingSlots";
+    public override string LastMigrationId => "20261130233525_PrepaymentSettlement";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -2098,6 +2098,14 @@ partial class ElocaroDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(1000)")
                     .HasColumnName("note");
 
+                b.Property<DateOnly?>("PeriodFrom")
+                    .HasColumnType("date")
+                    .HasColumnName("period_from");
+
+                b.Property<DateOnly?>("PeriodTo")
+                    .HasColumnType("date")
+                    .HasColumnName("period_to");
+
                 b.Property<Guid?>("ReductionId")
                     .HasColumnType("uuid")
                     .HasColumnName("reduction_id");
@@ -2105,6 +2113,10 @@ partial class ElocaroDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateOnly?>("ServiceMonth")
                     .HasColumnType("date")
                     .HasColumnName("service_month");
+
+                b.Property<Guid?>("StatementId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("statement_id");
 
                 b.Property<uint>("Version")
                     .IsConcurrencyToken()
@@ -2114,6 +2126,9 @@ partial class ElocaroDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Id")
                     .HasName("pk_charges");
+
+                b.HasIndex("StatementId")
+                    .HasDatabaseName("ix_charges_statement_id");
 
                 b.HasIndex("LeaseId", "Due")
                     .HasDatabaseName("ix_charges_lease_id_due");

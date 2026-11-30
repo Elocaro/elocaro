@@ -155,6 +155,7 @@ public static class Labels
         ChargeType.Damages => "Schadensersatz",
         ChargeType.Deposit => "Kaution",
         ChargeType.BalanceCarriedForward => "Saldovortrag",
+        ChargeType.PrepaymentSettlement => "Ausgleich offener Vorauszahlungen",
         _ => "Sonstige Forderung",
     };
 

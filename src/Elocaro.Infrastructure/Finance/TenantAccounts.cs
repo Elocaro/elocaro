@@ -200,9 +200,9 @@ internal sealed class TenantAccounts(ElocaroDbContext db, TimeProvider clock) : 
         {
             ArgumentNullException.ThrowIfNull(input);
             await ValidateLeaseAsync(leaseId, cancellationToken);
-            if (input.Kind is ChargeType.Rent or ChargeType.RentReduction)
+            if (input.Kind is ChargeType.Rent or ChargeType.RentReduction or ChargeType.PrepaymentSettlement)
             {
-                throw new RuleViolationException("Monatsmieten und Mietminderungen entstehen automatisch aus Vertrag und Minderungsvorgang.");
+                throw new RuleViolationException("Monatsmieten, Mietminderungen und der Ausgleich offener Vorauszahlungen entstehen automatisch aus Vertrag, Minderungsvorgang und Abrechnung.");
             }
 
             var amount = input.Amount ?? 0m;
@@ -363,7 +363,7 @@ internal sealed class TenantAccounts(ElocaroDbContext db, TimeProvider clock) : 
         var claims = charges.Where(s => s.Amount > 0).Select(s => new AllocationItem(s.Id, s.Due, s.Amount, s.Rank, s.Automatic))
             .Concat(payments.Where(z => z.Amount < 0).Select(z => new AllocationItem(z.Id, z.Date, -z.Amount)));
         var credit = payments.Where(z => z.Amount > 0).Select(z => new AllocationItem(z.Id, z.Date, z.Amount, Designation: z.ChargeId))
-            .Concat(charges.Where(s => s.Amount < 0).Select(s => new AllocationItem(s.Id, s.Due, -s.Amount, Designation: DesignatedRent(s, charges))));
+            .Concat(charges.Where(s => s.Amount < 0).Select(s => new AllocationItem(s.Id, s.Due, -s.Amount, Designation: DesignatedRent(s, charges), DesignatedClaims: DesignatedPrepayments(s, charges))));
         return Allocation.Distribute(claims, credit, order);
     }
 
@@ -372,6 +372,12 @@ internal sealed class TenantAccounts(ElocaroDbContext db, TimeProvider clock) : 
         credit.Kind != ChargeType.RentReduction ? null
             : charges.Where(s => s.Kind == ChargeType.Rent && s.Amount > 0 && s.ServiceMonth == credit.ServiceMonth)
                 .OrderByDescending(s => s.Amount).ThenBy(s => s.Id).Select(s => (Guid?)s.Id).FirstOrDefault();
+
+    /// <summary>The settlement of open prepayments settles the prepayments of its component in the billing period, oldest first, and not an older fee or arrears.</summary>
+    private static List<Guid>? DesignatedPrepayments(Charge credit, IReadOnlyCollection<Charge> charges) =>
+        credit.Kind != ChargeType.PrepaymentSettlement || credit.PeriodFrom is not { } from || credit.PeriodTo is not { } to ? null
+            : [.. charges.Where(s => s.Kind == ChargeType.Rent && s.Amount > 0 && s.Component == credit.Component && s.ServiceMonth >= from && s.ServiceMonth <= to)
+                .OrderBy(s => s.ServiceMonth).ThenBy(s => s.Id).Select(s => s.Id)];
 
     private static List<AnnualValue> AnnualValues(List<Charge> charges, List<Payment> payments, AllocationResult result)
     {
@@ -411,6 +417,7 @@ internal sealed class TenantAccounts(ElocaroDbContext db, TimeProvider clock) : 
         ChargeType.Damages => "Schadensersatz",
         ChargeType.Deposit => "Kaution",
         ChargeType.BalanceCarriedForward => "Saldovortrag",
+        ChargeType.PrepaymentSettlement => "Ausgleich offener Vorauszahlungen",
         ChargeType.Rent => "Miete",
         _ => "Sonstige Forderung",
     };

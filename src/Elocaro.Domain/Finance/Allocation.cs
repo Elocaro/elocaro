@@ -3,7 +3,8 @@ namespace Elocaro.Domain.Finance;
 /// <summary>A claim (debit) or credit for allocation; amount is always positive.</summary>
 /// <param name="IsRent">Monthly rent (for <see cref="AllocationOrder.RentFirst"/>).</param>
 /// <param name="Designation">Credits only: claim that should be settled first.</param>
-public sealed record AllocationItem(Guid Id, DateOnly Date, decimal Amount, AllocationRank Rank = AllocationRank.PrincipalClaim, bool IsRent = false, Guid? Designation = null);
+/// <param name="DesignatedClaims">Credits only: claims that should be settled next, in this order (after <paramref name="Designation"/>).</param>
+public sealed record AllocationItem(Guid Id, DateOnly Date, decimal Amount, AllocationRank Rank = AllocationRank.PrincipalClaim, bool IsRent = false, Guid? Designation = null, IReadOnlyList<Guid>? DesignatedClaims = null);
 
 /// <summary>Part of a credit that settles a claim; <see cref="Date"/> is the day of the credit (inflow).</summary>
 public sealed record AllocationShare(Guid CreditId, Guid ClaimId, decimal Amount, DateOnly Date);
@@ -58,6 +59,14 @@ public static class Allocation
                     if (items.Designation is { } specific && open.TryGetValue(specific, out var openDesignated) && openDesignated > 0)
                     {
                         Post(items, specific, Math.Min(rest[items.Id], openDesignated));
+                    }
+
+                    foreach (var claim in items.DesignatedClaims ?? [])
+                    {
+                        if (open.TryGetValue(claim, out var openClaim) && openClaim > 0)
+                        {
+                            Post(items, claim, Math.Min(rest[items.Id], openClaim));
+                        }
                     }
                 }
             }
