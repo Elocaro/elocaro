@@ -41,7 +41,7 @@
                 <CostTypeSelect @bind-Value="data.CostType" Label="Kostenart (Ausgabe)" EmptyText="–" />
                 <OptionSelect @bind-Value="data.PropertyId" Label="Objekt (Ausgabe)" Options="options.Properties.Select(o => (o.Id, o.Name)).ToList()" />
                 <OptionSelect @bind-Value="data.UnitId" Label="Nur Einheit (Ausgabe)" Options="options.Units.Select(o => (o.Id, o.Name)).ToList()" />
-                <AppSelect T="bool?" @bind-Value="data.Allocable" Label="Umlagefähig (Ausgabe)" Items="allocableChoices" Text="@(v => v == true ? "ja" : "nein")" EmptyText="nach Kostenart" />
+                <AppSelect T="bool?" @bind-Value="data.Allocable" Label="Umlagefähig (Ausgabe)" Items="allocableChoices" Text="@(v => v switch { true => "ja", false => "nein", _ => "nach Kostenart" })" EmptyText="nach Kostenart" />
                 <OptionSelect @bind-Value="data.LeaseId" Label="Mietverhältnis (Miete)" Options="options.Leases.Select(o => (o.Id, o.Text)).ToList()" />
             </div>
             <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary">Speichern</MudButton>

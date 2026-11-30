@@ -285,7 +285,7 @@ else if (options is not null)
                 <OptionSelect @bind-Value="part.UnitId" Label="Nur Einheit" Options="options.Units.Select(o => (o.Id, o.Name)).ToList()" />
                 <AppDateField @bind-Value="part.From" Label="Leistungszeitraum von" Hint="Leer = Kalenderjahr der Buchung" />
                 <AppDateField @bind-Value="part.To" Label="bis" />
-                <AppSelect T="bool?" @bind-Value="part.Allocable" Label="Umlagefähig" Items="allocableChoices" Text="@(v => v == true ? "ja" : "nein")" EmptyText="nach Kostenart" />
+                <AppSelect T="bool?" @bind-Value="part.Allocable" Label="Umlagefähig" Items="allocableChoices" Text="@(v => v switch { true => "ja", false => "nein", _ => "nach Kostenart" })" EmptyText="nach Kostenart" />
                 <AppSelect T="Guid?" @bind-Value="part.ReceiptId" Label="Beleg" Items="receiptIds" Text="ReceiptText" EmptyText="Neuen Beleg anlegen" />
             }
             <AppTextField @bind-Value="part.Note" Label="Notiz" />

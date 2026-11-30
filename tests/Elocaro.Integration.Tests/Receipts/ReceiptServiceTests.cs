@@ -201,6 +201,22 @@ public class ReceiptServiceTests(PostgresFixture postgres) : IAsyncLifetime
         Assert.Contains("150,00 €", task.Details, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task Changing_the_cost_type_of_an_item_takes_the_allocability_of_the_new_type()
+    {
+        var id = await ReceiptAsync("Verwaltung GmbH", new DateOnly(2026, 5, 1), 100m, "verwaltung", house);
+        var item = (await WithAsync(b => b.GetAsync(id, Ct)))!.Items.Single();
+        Assert.False(item.Allocable);
+
+        // The edit dialog sends the old value back with the new cost type.
+        Validate(await WithAsync(b => b.UpdateCostItemAsync(id, item.Id, new CostItemInput { CostType = "betrkv-01", PropertyId = house, Allocable = item.Allocable }, Ct)));
+        Assert.True((await WithAsync(b => b.GetAsync(id, Ct)))!.Items.Single().Allocable);
+
+        // An explicit different choice is kept.
+        Validate(await WithAsync(b => b.UpdateCostItemAsync(id, item.Id, new CostItemInput { CostType = "betrkv-02", PropertyId = house, Allocable = false }, Ct)));
+        Assert.False((await WithAsync(b => b.GetAsync(id, Ct)))!.Items.Single().Allocable);
+    }
+
     private async Task<List<Guid>> IdsAsync(ReceiptQuery query) => (await WithAsync(b => b.SearchAsync(query, Ct))).Select(z => z.Id).ToList();
 
     private async Task<Guid> ReceiptAsync(string supplier, DateOnly date, decimal amount, string? costType, Guid? property, DateOnly? paid = null) =>

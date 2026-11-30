@@ -204,7 +204,9 @@ internal sealed class ReceiptService(ElocaroDbContext db, IReceiptTransactions t
                 throw new RuleViolationException($"Dieser Position {Assigned(assigned)} Der Betrag darf nicht unter {GermanText.Money(assigned.Sum(l => l.Amount))} sinken; bitte zuerst die Zuordnung unter Bank → Umsätze zurücknehmen.");
             }
 
-            var position = receipt.ChangeCostItem(positionId, input.CostType, newAmount, propertyId, period, input.Allocable);
+            // A changed cost type brings its own default; the old value only stays if the caller chose a different one on purpose.
+            var allocable = input.CostType != existing.CostType && input.Allocable == existing.Allocable ? null : input.Allocable;
+            var position = receipt.ChangeCostItem(positionId, input.CostType, newAmount, propertyId, period, allocable);
             ApplyCostItemDetails(position, input);
             await LearnAsync(receipt, input.CostType, cancellationToken);
             await db.SaveChangesAsync(cancellationToken);
