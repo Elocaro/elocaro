@@ -31,7 +31,7 @@ public class ReceiptImportTests(PostgresFixture postgres) : IAsyncLifetime
     {
         var csv = Csv(
             "Datum;Gruppe;Empfänger;Betrag;Info",
-            "15.03.2025;Gebäudeversicherung;Allianz;-1.242,31;Jahresbeitrag",
+            "15.03.2025;Gebäudeversicherung;Allianz;1.242,31;Jahresbeitrag",
             "02.04.2025;Müllabfuhr;Landratsamt;173,08;Gebühren",
             "10.05.2025;Sonstiges Zeug;Baumarkt;49,90;Farbe",
             "kein Datum;Müllabfuhr;Landratsamt;10,00;");
@@ -55,6 +55,34 @@ public class ReceiptImportTests(PostgresFixture postgres) : IAsyncLifetime
         var again = await WithAsync<IReceiptImport, ReceiptImportPreview>(i => i.PreviewAsync(propertyId, csv, mapping, Ct));
         Assert.Equal(3, again.Rows.Count(r => r.Status == ReceiptRowStatus.Duplicate));
         Assert.False((await WithAsync<IReceiptImport, ReceiptImportOutcome>(i => i.ImportAsync(propertyId, csv, mapping, Ct))).Succeeded);
+    }
+
+    [Fact]
+    public async Task A_negative_amount_is_rejected_with_a_message_instead_of_losing_its_sign()
+    {
+        var csv = Csv("Datum;Gruppe;Empfänger;Betrag;Info", "15.03.2025;Müllabfuhr;Landratsamt;-173,08;Erstattung", "16.03.2025;Müllabfuhr;Landratsamt;20,00;");
+
+        var preview = await WithAsync<IReceiptImport, ReceiptImportPreview>(i => i.PreviewAsync(propertyId, csv, null, Ct));
+
+        Assert.Equal([ReceiptRowStatus.Invalid, ReceiptRowStatus.New], preview.Rows.Select(r => r.Status));
+        Assert.Contains("negativ", preview.Rows[0].Problem, StringComparison.Ordinal);
+        Assert.Equal(-173.08m, preview.Rows[0].Amount);
+        var outcome = await WithAsync<IReceiptImport, ReceiptImportOutcome>(i => i.ImportAsync(propertyId, csv, null, Ct));
+        Assert.Equal((1, 1), (outcome.Imported, outcome.Skipped));
+    }
+
+    [Fact]
+    public async Task Identical_rows_within_one_file_are_all_imported_but_rows_matching_existing_receipts_are_duplicates()
+    {
+        var csv = Csv("Datum;Gruppe;Empfänger;Betrag;Info", "02.04.2025;Müllabfuhr;Landratsamt;12,50;Tonne", "02.04.2025;Müllabfuhr;Landratsamt;12,50;Tonne");
+
+        var preview = await WithAsync<IReceiptImport, ReceiptImportPreview>(i => i.PreviewAsync(propertyId, csv, null, Ct));
+        Assert.Equal([ReceiptRowStatus.New, ReceiptRowStatus.New], preview.Rows.Select(r => r.Status));
+
+        var outcome = await WithAsync<IReceiptImport, ReceiptImportOutcome>(i => i.ImportAsync(propertyId, csv, null, Ct));
+        Assert.Equal(2, outcome.Imported);
+        var again = await WithAsync<IReceiptImport, ReceiptImportPreview>(i => i.PreviewAsync(propertyId, csv, null, Ct));
+        Assert.All(again.Rows, r => Assert.Equal(ReceiptRowStatus.Duplicate, r.Status));
     }
 
     [Fact]

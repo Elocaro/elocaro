@@ -60,6 +60,11 @@ internal sealed class ReceiptImport(ElocaroDbContext db, IReceiptService receipt
             }
         }
 
+        if (errors.Count > 0 && imported > 0)
+        {
+            errors.Insert(0, $"{imported} Belege wurden bereits angelegt, bei den übrigen Zeilen trat ein Fehler auf. Eine erneute Vorschau zeigt die angelegten Zeilen als „schon erfasst“.");
+        }
+
         return new ReceiptImportOutcome(errors.Count == 0, errors, imported, preview.Rows.Count - imported);
     }
 
@@ -96,7 +101,6 @@ internal sealed class ReceiptImport(ElocaroDbContext db, IReceiptService receipt
             .Select(r => ((DateOnly?)r.InvoiceDate, (r.SupplierName ?? "").Trim().ToLowerInvariant(), (decimal?)r.Gross)).ToHashSet();
 
         var parsed = new List<ReceiptImportRow>();
-        var seen = new HashSet<(DateOnly?, string, decimal?)>();
         foreach (var (row, index) in rows.Skip(headerAt + 1).Select((r, i) => (r, i)))
         {
             var line = headerAt + index + 2;
@@ -111,21 +115,17 @@ internal sealed class ReceiptImport(ElocaroDbContext db, IReceiptService receipt
             var datePart = dateText.Split(' ', 'T')[0];
             DateOnly? date = DateOnly.TryParseExact(datePart, Formats, CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d : null;
             var amount = CsvText.Amount(amountText, decimalSeparator);
-            if (amount is { } value)
-            {
-                amount = Math.Abs(value);
-            }
-
             var recipient = recipientColumn >= 0 ? Cell(row, recipientColumn) : "";
             var note = noteColumn >= 0 ? Cell(row, noteColumn) : null;
             var costType = ChosenCostType(group, groupCostTypes);
             string? problem = date is null ? $"Das Datum „{dateText}“ ist nicht lesbar."
                 : amount is null or 0m ? "Der Betrag ist nicht lesbar oder 0."
+                : amount < 0m ? "Der Betrag ist negativ. Ausgaben bitte positiv angeben; Gutschriften und Erstattungen einzeln als Beleg mit negativem Betrag erfassen."
                 : null;
             var key = (date, recipient.Trim().ToLowerInvariant(), amount);
             var status = problem is not null ? ReceiptRowStatus.Invalid
                 : costType is null ? ReceiptRowStatus.NoCostType
-                : existing.Contains(key) || !seen.Add(key) ? ReceiptRowStatus.Duplicate
+                : existing.Contains(key) ? ReceiptRowStatus.Duplicate
                 : ReceiptRowStatus.New;
             parsed.Add(new ReceiptImportRow(line, date, group, recipient, amount, note, costType, status, problem));
         }

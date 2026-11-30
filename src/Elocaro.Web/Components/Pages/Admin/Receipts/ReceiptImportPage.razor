@@ -24,7 +24,7 @@ else
         <summary>Aufbau der CSV-Datei</summary>
         <p class="small">
         CSV-Datei mit den Spalten Datum, Gruppe, Empfänger, Betrag und Info (Excel: als CSV speichern). Jede Zeile wird ein Beleg mit einer Kostenposition für das ganze Jahr des Belegdatums.
-        Ordnen Sie unten jede Gruppe einer Kostenart zu; Gruppen ohne Kostenart werden übersprungen. Zeilen mit gleichem Datum, Empfänger und Betrag gelten als schon erfasst.
+        Ordnen Sie unten jede Gruppe einer Kostenart zu; Gruppen ohne Kostenart werden übersprungen. Zeilen mit gleichem Datum, Empfänger und Betrag wie ein vorhandener Beleg gelten als schon erfasst; mehrere gleiche Zeilen in der Datei werden alle übernommen. Negative Beträge werden abgelehnt: Ausgaben bitte positiv angeben.
     </p>
     </details>
 
@@ -143,6 +143,10 @@ else
                 Notify.Success($"{outcome.Imported} Belege wurden angelegt" + (outcome.Skipped > 0 ? $", {outcome.Skipped} Zeilen übersprungen." : "."));
                 preview = null;
                 file = null;
+            }
+            else if (outcome.Imported > 0)
+            {
+                preview = await Import.PreviewAsync(PropertyId, file!, mapping);
             }
         }
         finally
