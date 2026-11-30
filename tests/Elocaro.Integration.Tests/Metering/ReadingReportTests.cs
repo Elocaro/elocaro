@@ -109,6 +109,21 @@ public class ReadingReportTests(PostgresFixture postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Deleting_a_meter_closes_its_open_report_and_the_open_list_still_works()
+    {
+        Validate(await PortalAsync(p => p.ReportReadingAsync(tenant, meter, Input(130m), Ct)));
+
+        await using (var scope = environment.Services.CreateAsyncScope())
+        {
+            Validate(await scope.ServiceProvider.GetRequiredService<IMeterService>().DeleteAsync(meter, Ct));
+        }
+
+        Assert.Empty(await ReportsAsync(r => r.OpenAsync(property, Ct)));
+        var stored = await WithDbAsync(db => db.Set<ReadingReport>().IgnoreQueryFilters().SingleAsync(Ct));
+        Assert.Equal((ReadingReportStatus.Rejected, "Der Zähler wurde gelöscht."), (stored.Status, stored.DecisionNote));
+    }
+
+    [Fact]
     public async Task The_reminder_goes_out_once_a_year_from_the_15th_of_december_and_not_in_january()
     {
         Assert.Equal(1, await RemindAsync());

@@ -140,6 +140,23 @@ internal sealed class MeterService(ElocaroDbContext db, ICurrentUser user, IEnum
                 throw new RuleViolationException($"Der Zähler wird noch verwendet von: {string.Join(", ", users)}. Bitte dort zuerst lösen.");
             }
 
+            // Open tenant reports for this meter can no longer be checked once it is gone: close them with a note.
+            var openReports = await db.Set<ReadingReport>().Where(r => r.MeterId == id && r.Status == ReadingReportStatus.Open).ToListAsync(cancellationToken);
+            foreach (var report in openReports)
+            {
+                report.Reject("Der Zähler wurde gelöscht.", clock.GetUtcNow());
+            }
+
+            if (openReports.Count > 0)
+            {
+                // Save first and stop tracking the reports: deleting the meter must not cascade into them.
+                await db.SaveChangesAsync(cancellationToken);
+                foreach (var report in openReports)
+                {
+                    db.Entry(report).State = EntityState.Detached;
+                }
+            }
+
             db.Remove(meter);
             await db.SaveChangesAsync(cancellationToken);
             return id;

@@ -30,7 +30,12 @@ internal sealed class ReadingReports(ElocaroDbContext db, IMeterService meters, 
         var rows = new List<ReadingReportRow>();
         foreach (var report in reports)
         {
-            var meter = meterList[report.MeterId];
+            // Reports of a meter that no longer exists (soft-deleted) have nothing to show.
+            if (!meterList.TryGetValue(report.MeterId, out var meter))
+            {
+                continue;
+            }
+
             if (propertyId is { } wanted && meter.PropertyId != wanted)
             {
                 continue;
