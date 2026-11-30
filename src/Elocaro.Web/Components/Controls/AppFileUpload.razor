@@ -42,7 +42,7 @@
     private async Task OnChange(InputFileChangeEventArgs args)
     {
         var files = args.GetMultipleFiles(Multiple ? 50 : 1)
-            .Select(file => new FileSelection(file.Name, file.Size, file.ContentType, () => file.OpenReadStream(MaxBytes)))
+            .Select(file => new FileSelection(file.Name, file.Size, file.ContentType, FileSelection.Limited(file.Size, MaxBytes, () => file.OpenReadStream(MaxBytes))))
             .ToList();
         selectedName = files.Count == 1 ? files[0].Name : $"{files.Count} Dateien";
         if (Multiple)
