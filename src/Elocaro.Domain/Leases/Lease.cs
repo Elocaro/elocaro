@@ -617,10 +617,25 @@ public sealed class Lease : Entity
             throw new RuleViolationException("Nach dem neuen Vertragsende gibt es noch Mietbestandteile. Bitte zuerst diese korrigieren.");
         }
 
+        var previousEnd = End;
         Term = new Period(Start, end);
         foreach (var entry in Components.Concat<ITimeDependent>(People).Where(s => s.Validity.To is null || s.Validity.To > end))
         {
             entry.EndValidity(end);
+        }
+
+        if (previousEnd is { } oldEnd && end > oldEnd)
+        {
+            // Later end: entries that expired with the previous end continue to the new one.
+            foreach (var component in Components.Where(b => b.Validity.To == oldEnd))
+            {
+                component.SetTo(end);
+            }
+
+            foreach (var entry in People.Where(p => p.Validity.To == oldEnd))
+            {
+                entry.SetTo(end);
+            }
         }
     }
 

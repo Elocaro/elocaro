@@ -97,6 +97,25 @@ public class LeaseTests
     }
 
     [Fact]
+    public void Later_end_extends_components_and_earlier_end_shortens_them()
+    {
+        var lease = NewLease();
+        lease.Terminate(new DateOnly(2026, 10, 5), TerminatingParty.Tenant, new DateOnly(2026, 12, 31));
+
+        var later = new DateOnly(2027, 1, 15);
+        lease.Terminate(new DateOnly(2026, 10, 5), TerminatingParty.Tenant, later);
+
+        Assert.Equal(later, lease.End);
+        Assert.All(lease.Components.Concat<ITimeDependent>(lease.People), b => Assert.Equal(later, b.Validity.To));
+        Assert.Equal(650m, lease.AmountAt(RentComponentType.BaseRent, later));
+
+        var earlier = new DateOnly(2026, 12, 10);
+        lease.Terminate(new DateOnly(2026, 10, 5), TerminatingParty.Tenant, earlier);
+
+        Assert.All(lease.Components.Concat<ITimeDependent>(lease.People), b => Assert.Equal(earlier, b.Validity.To));
+    }
+
+    [Fact]
     public void Fixed_term_lease_ends_at_the_fixed_term()
     {
         var lease = new Lease(Guid.CreateVersion7(), Guid.CreateVersion7(), null, Start, new DateOnly(2027, 12, 31));
