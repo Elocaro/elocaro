@@ -91,6 +91,32 @@ public class TenantStatementTests(PostgresFixture postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Due_date_is_the_booked_one_of_the_claim_and_missing_for_a_balanced_statement()
+    {
+        var statementId = await ReleaseAsync(2026);
+        var dispatch = await DispatchAsync(statementId, leaseAnna);
+
+        var row = Assert.Single(await WithAsync<ITenantStatements, IReadOnlyList<PortalStatementRow>>(s => s.ListAsync(anna, Ct)));
+        Assert.NotEqual(0m, row.Balance);
+        Assert.Equal(row.SentOn.AddDays(30), row.DueOn);
+        var detail = (await WithAsync<ITenantStatements, PortalStatement?>(s => s.GetAsync(anna, dispatch, Ct)))!;
+        Assert.Equal(row.DueOn, detail.DueOn);
+
+        // The booked due date wins over the default.
+        await using (var scope = environment.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ElocaroDbContext>();
+            var charge = new Elocaro.Domain.Finance.Charge(leaseAnna, Elocaro.Domain.Finance.ChargeType.AdditionalPayment, new DateOnly(2027, 5, 1), row.Balance, "Nachzahlung");
+            db.Add(charge);
+            await db.SaveChangesAsync(Ct);
+            await db.Set<StatementDispatch>().Where(d => d.Id == dispatch).ExecuteUpdateAsync(u => u.SetProperty(d => d.ChargeId, charge.Id), Ct);
+        }
+
+        var moved = Assert.Single(await WithAsync<ITenantStatements, IReadOnlyList<PortalStatementRow>>(s => s.ListAsync(anna, Ct)));
+        Assert.Equal(new DateOnly(2027, 5, 1), moved.DueOn);
+    }
+
+    [Fact]
     public async Task Other_accounts_and_roles_see_nothing()
     {
         var statementId = await ReleaseAsync(2026);

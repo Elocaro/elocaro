@@ -4,6 +4,7 @@ using Elocaro.Application.Files;
 using Elocaro.Application.Statements;
 using Elocaro.Domain.Common;
 using Elocaro.Domain.Files;
+using Elocaro.Domain.Finance;
 using Elocaro.Domain.Leases;
 using Elocaro.Domain.OperatingCosts;
 using Elocaro.Domain.Receipts;
@@ -12,6 +13,7 @@ using Elocaro.Infrastructure.Leases;
 using Elocaro.Infrastructure.Notices;
 using Elocaro.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace Elocaro.Infrastructure.Statements;
 
@@ -20,7 +22,7 @@ namespace Elocaro.Infrastructure.Statements;
 /// <see cref="TenantStatement"/> only. <c>Result.Tenants</c>, the landlord positions, the flat-rate comparison, the problems and the
 /// sections of the snapshot contain lease labels (names) and values of other parties and are never passed on.
 /// </summary>
-internal sealed class TenantStatementService(ElocaroDbContext db, IStatements statements, IFileStore files, IAccessLog accessLog) : ITenantStatements
+internal sealed class TenantStatementService(ElocaroDbContext db, IStatements statements, IFileStore files, IAccessLog accessLog, IOptions<StatementOptions> options) : ITenantStatements
 {
     public async Task<IReadOnlyList<PortalStatementRow>> ListAsync(ClaimsPrincipal user, CancellationToken cancellationToken = default)
     {
@@ -121,6 +123,8 @@ internal sealed class TenantStatementService(ElocaroDbContext db, IStatements st
             .Select(s => new { s.Id, s.PropertyId, s.BillingPeriod, s.Revision }).ToDictionaryAsync(s => s.Id, cancellationToken);
         var leases = await db.Set<Lease>().AsNoTracking().IgnoreQueryFilters().Where(v => leaseIds.Contains(v.Id)).ToDictionaryAsync(v => v.Id, cancellationToken);
         var units = await RentalUnit.GetAsync(db, cancellationToken);
+        var chargeIds = dispatches.Where(d => d.ChargeId != null).Select(d => d.ChargeId!.Value).ToList();
+        var dues = await db.Set<Charge>().AsNoTracking().Where(c => chargeIds.Contains(c.Id)).ToDictionaryAsync(c => c.Id, c => c.Due, cancellationToken);
 
         return [.. dispatches
             .Where(d => meta.ContainsKey(d.StatementId))
@@ -131,9 +135,20 @@ internal sealed class TenantStatementService(ElocaroDbContext db, IStatements st
                 // Superseded only by a revision that was sent to this lease as well; an unsent newer one stays unknown to the tenant.
                 var superseded = all.Any(o => o.LeaseId == d.LeaseId && meta.TryGetValue(o.StatementId, out var other)
                     && other.PropertyId == statement.PropertyId && other.BillingPeriod == statement.BillingPeriod && other.Revision > statement.Revision);
-                return new PortalStatementRow(d.Id, d.LeaseId, d.FileId, unit?.Name ?? "", unit?.Property ?? "", statement.BillingPeriod, statement.Revision, d.SentOn, d.Balance, superseded);
+                return new PortalStatementRow(d.Id, d.LeaseId, d.FileId, unit?.Name ?? "", unit?.Property ?? "", statement.BillingPeriod, statement.Revision, d.SentOn, d.Balance, DueOn(d, dues), superseded);
             })
             .OrderByDescending(r => r.BillingPeriod.From).ThenBy(r => r.RentalUnit, StringComparer.CurrentCulture).ThenByDescending(r => r.Revision)];
+    }
+
+    /// <summary>The booked due date of the claim or credit; without a booking the dispatch date plus the payment period. <c>null</c> for a balanced statement.</summary>
+    private DateOnly? DueOn(StatementDispatch dispatch, Dictionary<Guid, DateOnly> dues)
+    {
+        if (dispatch.Balance == 0m)
+        {
+            return null;
+        }
+
+        return dispatch.ChargeId is { } chargeId && dues.TryGetValue(chargeId, out var due) ? due : dispatch.SentOn.AddDays(options.Value.PaymentDays);
     }
 
     /// <summary>Last statement of the previous year that was sent to the same lease; <c>null</c> if there is none.</summary>

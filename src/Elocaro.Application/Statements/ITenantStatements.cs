@@ -26,6 +26,7 @@ public interface ITenantStatements
 
 /// <param name="Superseded">A newer revision of the same period was sent to this lease as well.</param>
 /// <param name="Balance">Positive = additional payment, negative = credit.</param>
+/// <param name="DueOn">When the additional payment is due or the credit is paid out: the due date booked to the tenant account, otherwise the dispatch date plus <c>Statements:PaymentDays</c>; <c>null</c> for a balanced statement.</param>
 /// <param name="LetterFileId">The letter (PDF) that was sent; it is also in the document library of the portal.</param>
 public sealed record PortalStatementRow(
     Guid DispatchId,
@@ -37,6 +38,7 @@ public sealed record PortalStatementRow(
     int Revision,
     DateOnly SentOn,
     decimal Balance,
+    DateOnly? DueOn,
     bool Superseded);
 
 /// <param name="Reason">Reason of the correction (only for revision 2 and later).</param>
@@ -51,7 +53,11 @@ public sealed record PortalStatement(
     IReadOnlyList<PortalBalance> Balances,
     decimal Balance,
     YearComparison? Previous,
-    IReadOnlyList<PortalReceiptGroup> Receipts);
+    IReadOnlyList<PortalReceiptGroup> Receipts)
+{
+    /// <summary>See <see cref="PortalStatementRow.DueOn"/>.</summary>
+    public DateOnly? DueOn => Header.DueOn;
+}
 
 /// <param name="Summary">E.g. "1.240,00 € nach Wohnfläche: Ihr Anteil 248,00 €".</param>
 /// <param name="Details">Further sentences of the derivation.</param>

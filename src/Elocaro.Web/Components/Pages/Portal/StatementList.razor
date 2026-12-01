@@ -34,7 +34,12 @@ else
                             }
                         </td>
                         <td data-label="Versendet">@Format.Date(row.SentOn)</td>
-                        <td class="number" data-label="Ergebnis">@Labels.StatementResult(row.Balance)</td>
+                        <td class="number" data-label="Ergebnis">@Labels.StatementResult(row.Balance)
+                            @if (row.DueOn is { } dueOn)
+                            {
+                                <br /><span class="small">@(row.Balance > 0m ? $"fällig am {Format.Date(dueOn)}" : $"wird bis {Format.Date(dueOn)} ausgezahlt")</span>
+                            }
+                        </td>
                         <td>
                             <a href="/portal/abrechnungen/@row.DispatchId">Erläuterung</a>
                             · <a href="/dateien/@row.LetterFileId" target="_blank" rel="noopener">Schreiben (PDF)</a>

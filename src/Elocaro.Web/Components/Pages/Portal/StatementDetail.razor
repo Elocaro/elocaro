@@ -36,11 +36,11 @@ else
         <p class="help" id="payment-note">
             @if (statement.Balance > 0m)
             {
-                <text>Die Nachzahlung steht mit ihrem Fälligkeitstermin in Ihrem <a href="/portal/konto">Konto</a>; Zahlungsziel und Bankverbindung nennt das Schreiben (PDF). Ob Ihr Vermieter sie per Lastschrift einzieht, klären Sie bitte vorab mit ihm: Sie können ihm eine <a href="/portal/nachrichten/neu?abrechnung=@Id">Nachricht schreiben</a>.</text>
+                <text>Die Nachzahlung ist @(statement.DueOn is { } due ? $"fällig am {Format.Date(due)}" : "fällig") und steht in Ihrem <a href="/portal/konto">Konto</a>; Zahlungsziel und Bankverbindung nennt das Schreiben (PDF). Ob Ihr Vermieter sie per Lastschrift einzieht, klären Sie bitte vorab mit ihm: Sie können ihm eine <a href="/portal/nachrichten/neu?abrechnung=@Id">Nachricht schreiben</a>.</text>
             }
             else
             {
-                <text>Das Guthaben steht in Ihrem <a href="/portal/konto">Konto</a>. Wann und wie es Ihnen erstattet wird, nennt das Schreiben (PDF); bei Fragen schreiben Sie Ihrem Vermieter eine <a href="/portal/nachrichten/neu?abrechnung=@Id">Nachricht</a>.</text>
+                <text>Das Guthaben @(statement.DueOn is { } paid ? $"wird bis {Format.Date(paid)} ausgezahlt und " : "")steht in Ihrem <a href="/portal/konto">Konto</a>. Wie es Ihnen erstattet wird, nennt das Schreiben (PDF); bei Fragen schreiben Sie Ihrem Vermieter eine <a href="/portal/nachrichten/neu?abrechnung=@Id">Nachricht</a>.</text>
             }
         </p>
     }
