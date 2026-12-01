@@ -231,7 +231,7 @@
     private async Task CreateAsync()
     {
         var count = selected.Count;
-        var what = $"Die Vorlage „{templates.FirstOrDefault(t => t.Id == templateId)?.Name}“ wird für {count} {(count == 1 ? "Mietvertrag" : "Mietverträge")} in {properties.FirstOrDefault(o => o.Id == propertyId)?.Name} erzeugt";
+        var what = $"Die Vorlage „{templates.FirstOrDefault(t => t.Id == templateId)?.Name}“ wird für {count} {(count == 1 ? "Vertrag" : "Verträge")} in {properties.FirstOrDefault(o => o.Id == propertyId)?.Name} erzeugt";
         var question = sendByMail
             ? $"{what} und, wo eine E-Mail-Adresse vorhanden ist, per E-Mail an die Mieter gesendet. Das lässt sich nicht zurücknehmen."
             : $"{what} und bei den Dokumenten abgelegt.";

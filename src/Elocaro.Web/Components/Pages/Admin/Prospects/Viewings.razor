@@ -103,7 +103,7 @@
     private static string Describe(ViewingRow row)
     {
         var start = TimeZoneInfo.ConvertTime(row.StartsAt, GermanTime.Germany);
-        return $"{start:dd.MM.yyyy} um {start:HH:mm} Uhr ({row.Minutes} Min.)";
+        return $"{Format.Date(DateOnly.FromDateTime(start.DateTime))} um {start:HH:mm} Uhr ({row.Minutes} Min.)";
     }
 
     private async Task AddAsync()

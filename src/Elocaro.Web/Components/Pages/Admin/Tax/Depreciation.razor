@@ -18,7 +18,7 @@ else if (overview is null)
 else
 {
 
-<PageHeader Title="Abschreibung (AfA)" Back="@($"/verwaltung/objekte/{PropertyId}")" BackText="@overview.PropertyName">
+<PageHeader Title="Abschreibung (AfA)" Subtitle="Abschreibungen je Jahr für Gebäude und Anschaffungen dieses Objekts." Back="@($"/verwaltung/objekte/{PropertyId}")" BackText="@overview.PropertyName">
     <Actions>
         <MudButton Variant="@(overview.Acquisition is null ? Variant.Filled : Variant.Outlined)" Color="Color.Primary" OnClick="@(() => gate.RunAsync(EditAcquisitionAsync))" Disabled="@gate.Busy">@(overview.Acquisition is null ? "Anschaffung erfassen" : "Anschaffung bearbeiten")</MudButton>
     </Actions>

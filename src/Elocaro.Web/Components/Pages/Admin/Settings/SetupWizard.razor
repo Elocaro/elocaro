@@ -94,7 +94,7 @@
                     break;
 
                 case SetupStep.Profile:
-                    <p class="help">Name und Anschrift erscheinen in Briefkopf und Fußzeile aller Dokumente, die Elocaro für Sie erzeugt (Mietvertrag, Abrechnung, Mahnung).</p>
+                    <p class="help">Name und Anschrift erscheinen in Briefkopf und Fußzeile aller Dokumente, die Elocaro für Sie erzeugt (Vertrag, Abrechnung, Mahnung).</p>
                     <div class="form-grid">
                         <AppTextField @bind-Value="profileInput.Name" Label="Name" Required="true" Autocomplete="name" />
                         <AppTextField @bind-Value="profileInput.Street" Label="Straße und Hausnummer" Required="true" Autocomplete="street-address" />
@@ -145,7 +145,7 @@
                     {
                         <h3>Mieten automatisch buchen</h3>
                         <p class="help">
-                            Ab welchem Monat soll Elocaro die Monatsmieten als Sollstellungen anlegen? Ohne Angabe entstehen keine automatischen Sollstellungen
+                            Ab welchem Monat soll Elocaro die Monatsmieten als Forderungen anlegen? Ohne Angabe entstehen keine automatischen Forderungen
                             und das Mieterkonto bleibt leer. Rückstände aus der Zeit davor tragen Sie später als Saldovortrag ein. Sie können das auch später unter
                             Forderungen &rarr; Einstellungen festlegen.
                         </p>
@@ -203,7 +203,7 @@
                         }
                     </ul>
                     <Notice Level="NoticeLevel.Info">
-                        Danach zeigt die Übersicht, was als Nächstes zu tun ist (Mieter, Mietvertrag, Bankkonto). Prüfen Sie unter
+                        Danach zeigt die Übersicht, was als Nächstes zu tun ist (Mieter, Vertrag, Bankkonto). Prüfen Sie unter
                         <a href="/verwaltung/system/mails">Einstellungen &rarr; E-Mail-Versand</a> mit einer Test-Mail, ob Mails ankommen.
                     </Notice>
                     break;

@@ -86,7 +86,7 @@
         var consequence = others == 0
             ? $"Für {row.RentalUnit} gibt es keine weiteren offenen Interessenten."
             : $"Die {others} anderen offenen Interessenten für {row.RentalUnit} werden auf Absage gesetzt: ihre Selbstauskunft-Links enden, gebuchte Besichtigungstermine werden frei, und ihre Angaben werden nach {Prospect.RetentionMonthsAfterRejection} Monaten gelöscht.";
-        if (!await Confirm.AskAsync("Als Mieter übernehmen", $"{row.Name} wird als Person angelegt, danach geht es zum Mietvertrag. {consequence}", "Ja, übernehmen"))
+        if (!await Confirm.AskAsync("Als Mieter übernehmen", $"{row.Name} wird als Person angelegt, danach geht es zum Vertrag. {consequence}", "Ja, übernehmen"))
         {
             return;
         }
