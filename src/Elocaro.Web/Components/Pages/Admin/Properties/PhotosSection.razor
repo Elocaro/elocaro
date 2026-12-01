@@ -29,7 +29,7 @@
         </ul>
     }
 
-    <AppFileUpload Text="Fotos hinzufügen" Accept="image/jpeg,image/png,image/webp,image/heic" Multiple="true" Disabled="@(rows.Count >= UnitPhoto.MaxPerUnit)" OnSelectedMany="UploadAsync" />
+    <AppFileUpload Text="Fotos hinzufügen" Accept="image/jpeg,image/png,image/webp,image/heic" Multiple="true" Disabled="@(rows.Count >= UnitPhoto.MaxPerUnit)" OnSelectedMany="@(f => gate.RunAsync(() => UploadAsync(f)))" />
 </section>
 
 @code {

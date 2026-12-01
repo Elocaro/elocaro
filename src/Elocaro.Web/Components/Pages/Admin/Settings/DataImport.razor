@@ -1,6 +1,7 @@
 @page "/verwaltung/einstellungen/import"
 @rendermode InteractiveServer
 @using MudBlazor
+@using Elocaro.Application.Files
 @using Elocaro.Application.Admin
 @using Elocaro.Application.Setup
 @using Elocaro.Web.Components.Controls
@@ -223,9 +224,15 @@
         }
 
         using var buffer = new MemoryStream();
-        await using (var content = file.Open())
+        try
         {
+            await using var content = file.Open();
             await content.CopyToAsync(buffer);
+        }
+        catch (FileRejectedException ex)
+        {
+            errors = [ex.Message];
+            return null;
         }
 
         return buffer.ToArray();

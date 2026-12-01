@@ -192,7 +192,7 @@ else
         }
     }
     <div class="form-row">
-        <AppFileUpload Multiple="true" Text="Seiten hinzufügen" Accept="application/pdf,image/*" OnSelectedMany="UploadAsync" />
+        <AppFileUpload Multiple="true" Text="Seiten hinzufügen" Accept="application/pdf,image/*" OnSelectedMany="@(f => gate.RunAsync(() => UploadAsync(f)))" />
     </div>
 </section>
     </aside>

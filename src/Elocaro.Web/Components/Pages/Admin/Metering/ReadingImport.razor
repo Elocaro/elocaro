@@ -89,9 +89,18 @@ else
     private async Task SelectedAsync(FileSelection selection)
     {
         errors = null;
-        await using var content = selection.Open();
         using var buffer = new MemoryStream();
-        await content.CopyToAsync(buffer);
+        try
+        {
+            await using var content = selection.Open();
+            await content.CopyToAsync(buffer);
+        }
+        catch (FileRejectedException ex)
+        {
+            errors = [ex.Message];
+            return;
+        }
+
         file = buffer.ToArray();
         preview = await Import.PreviewAsync(PropertyId, file);
     }

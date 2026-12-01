@@ -1,6 +1,7 @@
 @page "/verwaltung/finanzen/darlehen/{LoanId:guid}"
 @rendermode InteractiveServer
 @using MudBlazor
+@using Elocaro.Application.Files
 @inject ILoanService Admin
 @inject IPropertyService Properties
 @inject Notifier Notify
@@ -305,9 +306,18 @@ else
 
     private async Task PlanSelectedAsync(FileSelection file)
     {
-        await using var content = file.Open();
         using var buffer = new MemoryStream();
-        await content.CopyToAsync(buffer);
+        try
+        {
+            await using var content = file.Open();
+            await content.CopyToAsync(buffer);
+        }
+        catch (FileRejectedException ex)
+        {
+            errors = [ex.Message];
+            return;
+        }
+
         planFile = buffer.ToArray();
         plan = await Admin.PreviewBankPlanAsync(LoanId, planFile);
     }

@@ -211,7 +211,7 @@ else
         <section>
             <h2>Foto</h2>
             <div class="form-row">
-                <AppFileUpload Text="@(property.ImageFileId is null ? "Foto hochladen" : "Foto ersetzen")" Accept="image/jpeg,image/png,image/webp,image/heic" Capture="environment" OnSelected="UploadImageAsync" />
+                <AppFileUpload Text="@(property.ImageFileId is null ? "Foto hochladen" : "Foto ersetzen")" Accept="image/jpeg,image/png,image/webp,image/heic" Capture="environment" OnSelected="@(f => gate.RunAsync(() => UploadImageAsync(f)))" />
                 @if (property.ImageFileId is not null)
                 {
                     <MudButton Variant="Variant.Outlined" Color="Color.Error" OnClick="@(() => gate.RunAsync(RemoveImageAsync))" Disabled="@gate.Busy">Foto entfernen</MudButton>

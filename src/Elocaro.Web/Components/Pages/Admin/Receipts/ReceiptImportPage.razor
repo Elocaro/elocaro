@@ -1,6 +1,7 @@
 @page "/verwaltung/objekte/{PropertyId:guid}/belegimport"
 @rendermode InteractiveServer
 @using MudBlazor
+@using Elocaro.Application.Files
 @using Elocaro.Domain.Receipts
 @using Elocaro.Application.Properties
 @inject IReceiptImport Import
@@ -119,9 +120,18 @@ else
     private async Task SelectedAsync(FileSelection selection)
     {
         errors = null;
-        await using var content = selection.Open();
         using var buffer = new MemoryStream();
-        await content.CopyToAsync(buffer);
+        try
+        {
+            await using var content = selection.Open();
+            await content.CopyToAsync(buffer);
+        }
+        catch (FileRejectedException ex)
+        {
+            errors = [ex.Message];
+            return;
+        }
+
         file = buffer.ToArray();
         mapping = [];
         preview = await Import.PreviewAsync(PropertyId, file);

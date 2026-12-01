@@ -1,6 +1,7 @@
 @page "/verwaltung/bank/konten/{Id:guid}"
 @rendermode InteractiveServer
 @using MudBlazor
+@using Elocaro.Application.Files
 @using Elocaro.Application.Properties
 @inject IBankService Bank
 @inject IPropertyService PropertyService
@@ -135,9 +136,15 @@ else
         }
 
         using var buffer = new MemoryStream();
-        await using (var content = file.Open())
+        try
         {
+            await using var content = file.Open();
             await content.CopyToAsync(buffer);
+        }
+        catch (FileRejectedException ex)
+        {
+            errors = [ex.Message];
+            return;
         }
 
         var result = await Bank.CreatePreviewAsync(Id, file.Name, buffer.ToArray(), string.IsNullOrEmpty(profile) ? null : profile);

@@ -1,6 +1,7 @@
 @page "/verwaltung/einstellungen/vorlagen"
 @rendermode InteractiveServer
 @using MudBlazor
+@using Elocaro.Application.Files
 @inject IDocumentTemplates Library
 @inject Notifier Notify
 
@@ -40,11 +41,13 @@
     <section>
         <h2>Vorlage importieren</h2>
         <p class="small">Eine zuvor exportierte Vorlagendatei (.json). Gibt es den Namen schon, bekommt die neue Vorlage den Zusatz „(Import)“.</p>
-        <AppFileUpload Text="Datei auswählen" Accept=".json" OnSelected="ImportAsync" />
+        <AppFileUpload Text="Datei auswählen" Accept=".json" OnSelected="@(f => gate.RunAsync(() => ImportAsync(f)))" />
     </section>
 </InteractiveShell>
 
 @code {
+    private readonly ActionGate gate = new();
+
     private IReadOnlyList<TemplateRow>? rows;
     private IReadOnlyList<string>? errors;
 
@@ -53,9 +56,15 @@
     private async Task ImportAsync(FileSelection file)
     {
         using var buffer = new MemoryStream();
-        await using (var content = file.Open())
+        try
         {
+            await using var content = file.Open();
             await content.CopyToAsync(buffer);
+        }
+        catch (FileRejectedException ex)
+        {
+            errors = [ex.Message];
+            return;
         }
 
         var result = await Library.ImportAsync(buffer.ToArray());
