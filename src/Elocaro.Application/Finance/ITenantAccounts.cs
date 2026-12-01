@@ -153,7 +153,8 @@ public sealed record AccountEntry(
     bool Automatic,
     PaymentOrigin? Origin,
     string? Note = null,
-    Guid? SettlesChargeId = null);
+    Guid? SettlesChargeId = null,
+    string? InternalNote = null);
 
 /// <summary>Per year and rent component: debit by service month, of which settled, and inflow by payment date (§ 11 EStG).</summary>
 /// <summary>Monthly rents before a new accounting start: all of them and those (partly) settled.</summary>

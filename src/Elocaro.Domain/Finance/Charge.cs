@@ -269,7 +269,11 @@ public sealed class Payment : Entity
 
     public PaymentOrigin Origin { get; private set; }
 
+    /// <summary>Purpose shown to the tenant (account, portal, statements): the bank's purpose or the manually entered one.</summary>
     public string? Purpose { get; set; }
+
+    /// <summary>Internal remark of the administration (from the bank assignment); never shown to the tenant.</summary>
+    public string? Note { get; set; }
 
     /// <summary>Tenant's designation of payment (§ 366 Abs. 1 BGB): settle this claim first.</summary>
     public Guid? ChargeId { get; set; }

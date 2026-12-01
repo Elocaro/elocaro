@@ -288,7 +288,7 @@ else if (options is not null)
                 <AppSelect T="bool?" @bind-Value="part.Allocable" Label="Umlagefähig" Items="allocableChoices" Text="@(v => v switch { true => "ja", false => "nein", _ => "nach Kostenart" })" EmptyText="nach Kostenart" />
                 <AppSelect T="Guid?" @bind-Value="part.ReceiptId" Label="Beleg" Items="receiptIds" Text="ReceiptText" EmptyText="Neuen Beleg anlegen" />
             }
-            <AppTextField @bind-Value="part.Note" Label="Notiz" />
+            <AppTextField @bind-Value="part.Note" Label="Interne Notiz (nur Verwaltung)" />
         </text>;
         return await Dialogs.ShowFormAsync(title, part, fields, () => Task.FromResult(new Result(true, [])), "Übernehmen");
     }

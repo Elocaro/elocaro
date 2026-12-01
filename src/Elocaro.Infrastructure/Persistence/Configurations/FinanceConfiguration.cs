@@ -39,6 +39,7 @@ internal sealed class PaymentConfiguration : IEntityTypeConfiguration<Payment>
         builder.ToTable("payments");
         builder.Property(z => z.Origin).HasConversion<string>().HasMaxLength(20);
         builder.Property(z => z.Purpose).HasMaxLength(500);
+        builder.Property(z => z.Note).HasMaxLength(500);
         builder.HasOne<Lease>().WithMany().HasForeignKey(z => z.LeaseId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Charge>().WithMany().HasForeignKey(z => z.ChargeId).OnDelete(DeleteBehavior.SetNull);
         builder.HasIndex(z => new { z.LeaseId, z.Date });

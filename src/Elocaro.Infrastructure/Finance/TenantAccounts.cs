@@ -39,7 +39,7 @@ internal sealed class TenantAccounts(ElocaroDbContext db, TimeProvider clock) : 
                 s.Amount > 0 ? result.Open[s.Id] : null, s.Generated, null, s.Note)), Amount: s.Amount))
             .Concat(payments.Select(z => (Date: z.Date, Order: 1000, z.Id, Row: (Func<decimal, AccountEntry>)(balance => new AccountEntry(
                 z.Id, EntryType.Payment, z.Date, PaymentText(z), null, Math.Max(-z.Amount, 0), Math.Max(z.Amount, 0), balance,
-                null, false, z.Origin, z.Purpose, z.ChargeId)), Amount: -z.Amount)))
+                null, false, z.Origin, z.Purpose, z.ChargeId, z.Note)), Amount: -z.Amount)))
             .OrderBy(z => z.Date).ThenBy(z => z.Order).ThenBy(z => z.Id);
 
         var bookings = new List<AccountEntry>();

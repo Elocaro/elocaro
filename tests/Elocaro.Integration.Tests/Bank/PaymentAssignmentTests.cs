@@ -114,6 +114,19 @@ public class PaymentAssignmentTests(PostgresFixture postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task The_internal_note_of_an_assignment_stays_out_of_the_text_the_tenant_sees()
+    {
+        var id = await TransactionAsync(new DateOnly(2026, 1, 3), 770m, "Anna Schmidt", TenantIban, "Miete Januar");
+        Validate(await WithAsync<IPaymentAssignment, Result>(a => a.AssignAsync(id, [new AssignmentPartInput { LeaseId = lease, Note = "Streit um Minderung" }], Ct)));
+
+        var payment = Assert.Single((await WithAsync<ITenantAccounts, TenantAccount?>(k => k.GetAsync(lease, Ct)))!.Entries, e => e.EntryType == EntryType.Payment);
+        Assert.Equal("Zahlung: Miete Januar", payment.Text);
+        Assert.DoesNotContain("Minderung", payment.Text, StringComparison.Ordinal);
+        Assert.Equal("Miete Januar", payment.Note);
+        Assert.Equal("Streit um Minderung", payment.InternalNote);
+    }
+
+    [Fact]
     public async Task Collective_payment_for_three_months_settles_the_charges_one_by_one()
     {
         var id = await TransactionAsync(new DateOnly(2026, 3, 20), 3 * 770m, "Anna Schmidt", TenantIban, "Miete Januar bis März 2026");

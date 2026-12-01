@@ -91,7 +91,7 @@ else
                         <RowTemplate>
                             @{ var e = context.Entry; }
                             <MudTd DataLabel="Datum">@Format.Date(e.Date)</MudTd>
-                            <MudTd DataLabel="Buchung">@e.Text</MudTd>
+                            <MudTd DataLabel="Buchung">@e.Text@if (e.InternalNote is not null) {<br /><span class="small">Interne Notiz: @e.InternalNote</span>}</MudTd>
                             <MudTd DataLabel="Soll" Style="text-align: right; white-space: nowrap">@(e.Debit == 0 ? "" : Format.Money(e.Debit))</MudTd>
                             <MudTd DataLabel="Haben" Style="text-align: right; white-space: nowrap">@(e.Credit == 0 ? "" : Format.Money(e.Credit))</MudTd>
                             <MudTd DataLabel="Saldo" Style="text-align: right; white-space: nowrap">@(context.IsPart ? "" : Format.Money(e.Balance))</MudTd>

@@ -333,10 +333,13 @@ internal sealed class PaymentAssignment(ElocaroDbContext db) : IPaymentAssignmen
             throw new RuleViolationException("Das Mietverhältnis wurde nicht gefunden.");
         }
 
-        var purpose = string.IsNullOrWhiteSpace(part.Note) ? transaction.Purpose : $"{part.Note.Trim()} ({transaction.Purpose})";
+        // The internal note stays apart from the purpose: the purpose is visible to the tenant in the portal and the statements.
+        var purpose = transaction.Purpose;
+        var note = part.Note?.Trim();
         var payment = new Payment(lease, transaction.ValueDate ?? transaction.BookingDate, amount, PaymentOrigin.Bank)
         {
             Purpose = string.IsNullOrWhiteSpace(purpose) ? null : purpose.Length > 500 ? purpose[..500] : purpose,
+            Note = string.IsNullOrWhiteSpace(note) ? null : note.Length > 500 ? note[..500] : note,
             ChargeId = part.ChargeId,
         };
         db.Add(payment);
