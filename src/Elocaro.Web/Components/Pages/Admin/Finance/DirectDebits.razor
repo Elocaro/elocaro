@@ -32,39 +32,55 @@ else if (candidates is not null)
 {
     <form method="post" action="@DirectDebitEndpoint.Path" data-enhance="false">
         <AntiforgeryToken />
-        <div class="table-wrapper">
-            <table class="data-table" id="debit-table">
-                <thead><tr><th><input type="checkbox" class="row-select" data-select-all="#debit-table .row-select" aria-label="Alle wählbaren Mieten auswählen" /></th><th>Mieter</th><th>Mietobjekt</th><th>Fällig</th><th>Mandat</th><th class="number">Betrag</th></tr></thead>
-                <tbody>
-                    @foreach (var candidate in candidates)
-                    {
-                        var id = "pick-" + candidate.Key.Replace(':', '-');
-                        <tr>
-                            <td>
-                                <input type="checkbox" class="row-select" id="@id" name="auswahl" value="@candidate.Key" disabled="@(candidate.Problem is not null || candidate.InFile is not null)" aria-label="@($"{candidate.Tenant}, Miete vom {Format.Date(candidate.Due)}, {Format.Money(candidate.Amount)} auswählen")" />
-                            </td>
-                            <td>@candidate.Tenant</td>
-                            <td>@candidate.RentalUnit</td>
-                            <td>@Format.Date(candidate.Due)</td>
-                            <td>
-                                @if (candidate.InFile is { } inFile)
+        @{ var tenants = candidates.GroupBy(c => c.LeaseId).ToList(); }
+        <p>
+            <label><input type="checkbox" class="row-select" data-select-all="#debit-groups .row-select" /> Alle wählbaren Mieten auswählen</label>
+            <span class="small">@candidates.Count @(candidates.Count == 1 ? "Miete" : "Mieten") bei @tenants.Count @(tenants.Count == 1 ? "Mieter" : "Mietern")</span>
+        </p>
+        <div id="debit-groups">
+            @foreach (var tenant in tenants)
+            {
+                var first = tenant.First();
+                <details class="group" open="@(tenants.Count <= 3)">
+                    <summary>
+                        <span>@first.Tenant</span>
+                        <span class="small">@first.RentalUnit · @tenant.Count() @(tenant.Count() == 1 ? "Miete" : "Mieten")</span>
+                        <span class="group-sum">@Format.Money(tenant.Sum(c => c.Amount))</span>
+                    </summary>
+                    <div class="table-wrapper">
+                        <table class="data-table">
+                            <thead><tr><th><span class="visually-hidden">Auswahl</span></th><th>Fällig</th><th>Mandat</th><th class="number">Betrag</th></tr></thead>
+                            <tbody>
+                                @foreach (var candidate in tenant.OrderBy(c => c.Due))
                                 {
-                                    <span class="small">Bereits in Datei vom @Format.Day(inFile.CreatedAt) (Einzug am @Format.Date(inFile.ExecutionDate))</span>
+                                    var id = "pick-" + candidate.Key.Replace(':', '-');
+                                    <tr>
+                                        <td>
+                                            <input type="checkbox" class="row-select" id="@id" name="auswahl" value="@candidate.Key" disabled="@(candidate.Problem is not null || candidate.InFile is not null)" aria-label="@($"{candidate.Tenant}, Miete vom {Format.Date(candidate.Due)}, {Format.Money(candidate.Amount)} auswählen")" />
+                                        </td>
+                                        <td>@Format.Date(candidate.Due)</td>
+                                        <td>
+                                            @if (candidate.InFile is { } inFile)
+                                            {
+                                                <span class="small">Bereits in Datei vom @Format.Day(inFile.CreatedAt) (Einzug am @Format.Date(inFile.ExecutionDate))</span>
+                                            }
+                                            else if (candidate.Problem is { } problem)
+                                            {
+                                                <span class="small field-error">@problem</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="small">@candidate.MandateReference</span>
+                                            }
+                                        </td>
+                                        <td class="number">@Format.Money(candidate.Amount)</td>
+                                    </tr>
                                 }
-                                else if (candidate.Problem is { } problem)
-                                {
-                                    <span class="small field-error">@problem</span>
-                                }
-                                else
-                                {
-                                    <span class="small">@candidate.MandateReference</span>
-                                }
-                            </td>
-                            <td class="number">@Format.Money(candidate.Amount)</td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
+                            </tbody>
+                        </table>
+                    </div>
+                </details>
+            }
         </div>
 
         <section>
