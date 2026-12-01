@@ -233,6 +233,7 @@ public class OperatingCostsBrowserTests(PostgresFixture postgres) : BrowserTestB
             await Assertions.Expect(page.Locator("[data-interactive=true]")).ToHaveCountAsync(1);
 
             await page.GetByRole(AriaRole.Button, new() { Name = "Versenden: " }).ClickAsync();
+            await page.Locator(".mud-message-box").GetByRole(AriaRole.Button, new() { Name = "Ja, versenden" }).ClickAsync();
             await ExpectSnackbarAsync(page, "Die Abrechnung wurde versendet");
             await Assertions.Expect(page.Locator("#dispatches")).ToContainTextAsync("per E-Mail am");
 

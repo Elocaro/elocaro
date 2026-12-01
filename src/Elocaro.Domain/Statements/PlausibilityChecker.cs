@@ -26,7 +26,7 @@ public enum FindingSeverity
     Error = 2,
 }
 
-public sealed record PlausibilityFinding(WizardStep Step, FindingSeverity Severity, string Text, string? CostType = null);
+public sealed record PlausibilityFinding(WizardStep Step, FindingSeverity Severity, string Text, string? CostType = null, Guid? LeaseId = null, ProblemFix Fix = ProblemFix.None);
 
 /// <summary>
 /// Plausibility checks on a calculation result: comparison with the previous year, recurring cost types, allocation key sums,
@@ -50,7 +50,9 @@ public static class PlausibilityChecker
                 WizardStep.Calculation,
                 problem.Severity == ProblemSeverity.Error ? FindingSeverity.Error : FindingSeverity.Warning,
                 problem.Text,
-                problem.CostType));
+                problem.CostType,
+                problem.LeaseId,
+                problem.Fix));
         }
 
         if (previous is not null)
@@ -81,12 +83,15 @@ public static class PlausibilityChecker
                     line.CostType));
             }
 
-            foreach (var group in tenant.Groups.Where(g => g.Calculated && g.PrepaymentsDue != g.PrepaymentsPaid))
+            // The shortfall of the operating cost prepayments is already a problem of the calculation; only the heating costs are added here.
+            foreach (var group in tenant.Groups.Where(g => g.Calculated && g.Group == CostGroup.Heating && g.PrepaymentsDue != g.PrepaymentsPaid))
             {
                 findings.Add(new PlausibilityFinding(
                     WizardStep.Calculation,
                     FindingSeverity.Warning,
-                    $"{tenant.Label}: Vorauszahlungen {(group.Group == CostGroup.Heating ? "Heizkosten" : "Betriebskosten")} gezahlt {Money(group.PrepaymentsPaid)} statt Soll {Money(group.PrepaymentsDue)}."));
+                    $"{tenant.Label}: Vorauszahlungen Heizkosten gezahlt {Money(group.PrepaymentsPaid)} statt Soll {Money(group.PrepaymentsDue)}. Fehlende Zahlungen tragen Sie im Mieterkonto nach, sonst werden sie mit der Abrechnung ausgeglichen.",
+                    LeaseId: tenant.LeaseId,
+                    Fix: ProblemFix.TenantAccount));
             }
         }
 

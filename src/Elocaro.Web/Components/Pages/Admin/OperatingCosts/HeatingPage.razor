@@ -5,6 +5,7 @@
 @inject IHeatingSettings Settings
 @inject Notifier Notify
 @inject IDialogService Dialogs
+@inject Confirmations Confirm
 @inject TimeProvider Clock
 
 <InteractiveShell>
@@ -43,7 +44,9 @@ else
     </ol>
 </details>
 
-<EditForm Model="Data" OnValidSubmit="@(() => gate.RunAsync(SaveAsync))" novalidate>
+<NavigationLock OnBeforeInternalNavigation="ConfirmLeaveAsync" ConfirmExternalNavigation="@dirty" />
+
+<EditForm EditContext="editContext" OnValidSubmit="@(() => gate.RunAsync(SaveAsync))" novalidate>
     <DataAnnotationsValidator />
 
     <MudTabs Elevation="0" Rounded="false" TabPanelsClass="mt-4" Class="detail-tabs" KeepPanelsAlive="true">
@@ -67,9 +70,9 @@ else
             <AppNumberField T="decimal?" @bind-Value="Data.ConsumptionPercent" Label="Anteil nach Verbrauch (%)" Required="true" Min="50" Max="70" Hint="Gesetzlich 50 bis 70 %, üblich sind 70 %. Der Rest wird nach Fläche verteilt." />
         </div>
         <div class="form-row">
-            <MudButton Variant="Variant.Text" OnClick="() => Data.ConsumptionPercent = 70m">70 % (üblich)</MudButton>
-            <MudButton Variant="Variant.Text" OnClick="() => Data.ConsumptionPercent = 60m">60 %</MudButton>
-            <MudButton Variant="Variant.Text" OnClick="() => Data.ConsumptionPercent = 50m">50 %</MudButton>
+            <MudButton Variant="Variant.Text" OnClick="() => SetPercent(70m)">70 % (üblich)</MudButton>
+            <MudButton Variant="Variant.Text" OnClick="() => SetPercent(60m)">60 %</MudButton>
+            <MudButton Variant="Variant.Text" OnClick="() => SetPercent(50m)">50 %</MudButton>
         </div>
 
         <details class="explain" id="heating-more">
@@ -149,7 +152,7 @@ else
                         <MudTd DataLabel="Notiz">@row.Note</MudTd>
                         <MudTd Style="text-align:right; white-space:nowrap">
                             <MudButton Variant="Variant.Text" OnClick="@(() => gate.RunAsync(() => EditYearAsync(row)))" aria-label="@($"Jahr {row.Year} bearbeiten")" Disabled="@gate.Busy">Bearbeiten</MudButton>
-                            <MudButton Variant="Variant.Text" Color="Color.Error" OnClick="() => Data.EnergyYears.Remove(row)" aria-label="@($"Jahr {row.Year} entfernen")">Entfernen</MudButton>
+                            <MudButton Variant="Variant.Text" Color="Color.Error" OnClick="() => RemoveYear(row)" aria-label="@($"Jahr {row.Year} entfernen")">Entfernen</MudButton>
                         </MudTd>
                     </RowTemplate>
                 </MudTable>
@@ -217,6 +220,10 @@ else
     private IReadOnlyList<string>? errors;
     private HeatingSettingsInput Data { get; set; } = new();
     private bool loaded;
+    private EditContext editContext = new(new object());
+
+    /// <summary>Input that is not saved yet; leaving the page would drop it.</summary>
+    private bool dirty;
 
     [Parameter]
     public Guid PropertyId { get; set; }
@@ -234,7 +241,30 @@ else
             }
         }
 
+        editContext = new EditContext(Data);
+        editContext.OnFieldChanged += (_, _) => dirty = true;
         loaded = true;
+    }
+
+    private void SetPercent(decimal value)
+    {
+        Data.ConsumptionPercent = value;
+        dirty = true;
+    }
+
+    private void RemoveYear(FuelEnergyYearInput row)
+    {
+        Data.EnergyYears.Remove(row);
+        dirty = true;
+    }
+
+    /// <summary>Unsaved input is lost when the page is left: ask first (the browser asks itself for external navigation).</summary>
+    private async Task ConfirmLeaveAsync(LocationChangingContext context)
+    {
+        if (dirty && !await Confirm.AskAsync("Ungespeicherte Änderungen", "Die Heizungseinstellungen enthalten Änderungen, die noch nicht gespeichert sind. Die Seite trotzdem verlassen?", "Ja, verlassen"))
+        {
+            context.PreventNavigation();
+        }
     }
 
     private async Task AddYearAsync()
@@ -244,6 +274,7 @@ else
         if (await dialog.Result is { Canceled: false, Data: FuelEnergyYearInput added })
         {
             Data.EnergyYears.Add(added);
+            dirty = true;
         }
     }
 
@@ -253,6 +284,7 @@ else
         if (await dialog.Result is { Canceled: false, Data: FuelEnergyYearInput changed })
         {
             Data.EnergyYears[Data.EnergyYears.IndexOf(row)] = changed;
+            dirty = true;
         }
     }
 
@@ -264,6 +296,7 @@ else
         errors = result.Succeeded ? null : result.Errors;
         if (result.Succeeded)
         {
+            dirty = false;
             Notify.Success("Die Heizungseinstellungen wurden gespeichert.");
             view = await Settings.GetAsync(PropertyId);
         }

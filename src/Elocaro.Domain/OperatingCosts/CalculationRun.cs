@@ -261,11 +261,11 @@ internal sealed class CalculationRun
 
     private static string TypeName(string key) => CostTypes.Find(key)?.Name ?? key;
 
-    private void Problem(ProblemSeverity severity, string text, string? costType = null)
+    private void Problem(ProblemSeverity severity, string text, string? costType = null, Guid? leaseId = null, ProblemFix fix = ProblemFix.None)
     {
         if (problemKeys.Add($"{severity}|{costType}|{text}"))
         {
-            problems.Add(new CalculationProblem(severity, text, costType));
+            problems.Add(new CalculationProblem(severity, text, costType, leaseId, fix));
         }
     }
 
@@ -439,7 +439,7 @@ internal sealed class CalculationRun
         var state = lease.Persons.FirstOrDefault(p => p.Validity.Contains(day));
         if (state is null)
         {
-            Problem(ProblemSeverity.Error, $"Für den Vertrag „{lease.Label}“ ist am {Day(day)} keine Personenanzahl hinterlegt (angenommen: 1 Person).");
+            Problem(ProblemSeverity.Error, $"Für den Vertrag „{lease.Label}“ ist am {Day(day)} keine Personenanzahl hinterlegt (angenommen: 1 Person).", leaseId: lease.Id, fix: ProblemFix.Lease);
             return 1;
         }
 
@@ -995,7 +995,7 @@ internal sealed class CalculationRun
                 paid));
             if (paid < due)
             {
-                Problem(ProblemSeverity.Warning, $"{lease.Label}: Von den Vorauszahlungen für Betriebskosten sind {Money(due - paid)} noch offen (Soll {Money(due)}, gezahlt {Money(paid)}). Berücksichtigt wird nur, was gezahlt wurde.");
+                Problem(ProblemSeverity.Warning, $"{lease.Label}: Von den Vorauszahlungen für Betriebskosten sind {Money(due - paid)} noch offen (Soll {Money(due)}, gezahlt {Money(paid)}). Berücksichtigt wird nur, was gezahlt wurde. Fehlende Zahlungen tragen Sie im Mieterkonto nach, sonst werden die offenen Vorauszahlungen mit der Abrechnung ausgeglichen.", leaseId: lease.Id, fix: ProblemFix.TenantAccount);
             }
 
             protocol.Add(new ProtocolEntry(

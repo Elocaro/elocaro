@@ -2,6 +2,7 @@
 @using Elocaro.Application.Heating
 @using Elocaro.Application.OperatingCosts
 @using Elocaro.Application.Statements
+@using Elocaro.Domain.OperatingCosts
 @using Elocaro.Domain.Statements
 @rendermode InteractiveServer
 @inject IStatements Statements
@@ -24,7 +25,10 @@ else
 {
 <PageHeader Title="Abrechnungs-Assistent" Back="@($"/verwaltung/objekte/{PropertyId}")" BackText="Zum Objekt" />
 
-<ErrorList Errors="errors" />
+@if (step != WizardStep.Release)
+{
+    <ErrorList Errors="errors" />
+}
 
 @if (errorText is not null)
 {
@@ -218,6 +222,7 @@ var result = w.Preview.Result;
 
     default:
         <section id="step-6">
+            <ErrorList Errors="errors" />
             @if (w.HasErrors)
             {
                 <Notice Level="NoticeLevel.Error">Die Abrechnung kann nicht freigegeben werden, solange Angaben fehlen:</Notice>
@@ -356,15 +361,24 @@ var result = w.Preview.Result;
         setup = items;
     }
 
+    /// <summary>A new year or threshold brings other findings: the acknowledgement, the reason and old errors do not carry over.</summary>
+    private void ResetRelease()
+    {
+        Release = new();
+        errors = null;
+    }
+
     private async Task OnYearChanged(int value)
     {
         year = value;
+        ResetRelease();
         await LoadAsync();
     }
 
     private async Task OnThresholdChanged(decimal value)
     {
         threshold = value;
+        ResetRelease();
         await LoadAsync();
     }
 
@@ -388,8 +402,11 @@ var result = w.Preview.Result;
     }
 
     /// <summary>Where a finding of the step is fixed, with the property and the year of this statement.</summary>
-    private string? FixLink(WizardStep target) => target switch
+    private string? FixLink(WizardStep target, PlausibilityFinding finding) => target switch
     {
+        WizardStep.Calculation when finding.Fix == ProblemFix.TenantAccount && finding.LeaseId is { } lease => Back($"/verwaltung/vertraege/{lease}/konto", target),
+        WizardStep.Calculation when finding.Fix == ProblemFix.Lease && finding.LeaseId is { } lease => Back($"/verwaltung/vertraege/{lease}", target),
+        WizardStep.Calculation when finding.CostType is not null => Back($"/verwaltung/objekte/{PropertyId}/umlageschluessel", target),
         WizardStep.Costs => Back($"/verwaltung/belege?objekt={PropertyId}&jahr={wizard!.Preview.Result.BillingPeriod.From.Year}", target),
         WizardStep.Meters => Back($"/verwaltung/objekte/{PropertyId}/zaehler", target),
         WizardStep.Occupancy => Back($"/verwaltung/objekte/{PropertyId}/belegung?jahr={wizard!.Preview.Result.BillingPeriod.From.Year}", target),
@@ -418,7 +435,7 @@ var result = w.Preview.Result;
             builder.AddContent(5, finding.Severity switch { FindingSeverity.Error => "Fehlt: ", FindingSeverity.Warning => "Prüfen: ", _ => "Hinweis: " });
             builder.CloseElement();
             builder.AddContent(6, finding.Text);
-            if (FixLink(target) is { } fix)
+            if (FixLink(target, finding) is { } fix)
             {
                 builder.AddContent(7, " ");
                 builder.OpenElement(8, "a");

@@ -5,6 +5,7 @@
 @using Elocaro.Domain.Statements
 @inject IStatementDispatch Dispatching
 @inject IStatementReceiptShares ReceiptShares
+@inject Elocaro.Application.Communication.IMailService Mails
 @inject TimeProvider Clock
 @inject Notifier Notify
 @inject Confirmations Confirm
@@ -145,7 +146,14 @@ var result = statement.Result;
                             <td>
                                 @if (tenancy.Dispatch is { } sent)
                                 {
-                                    <StatusChip Level="@(sent.ReceivedOn is null ? StatusLevel.Warning : StatusLevel.Success)">@(sent.ReceivedOn is null ? "versendet" : "zugestellt")</StatusChip>
+                                    @if (sent.MailFailed)
+                                    {
+                                        <StatusChip Level="StatusLevel.Error">Mail fehlgeschlagen</StatusChip>
+                                    }
+                                    else
+                                    {
+                                        <StatusChip Level="@(sent.ReceivedOn is null ? StatusLevel.Warning : StatusLevel.Success)">@(sent.ReceivedOn is null ? "versendet" : "zugestellt")</StatusChip>
+                                    }
                                     <br /><span>@(sent.Channel == DispatchChannel.Email ? "per E-Mail" : "per Post") am @Format.Date(sent.SentOn)</span>
                                     @if (sent.MailStatus is not null)
                                     {
@@ -164,6 +172,11 @@ var result = statement.Result;
                                 @if (tenancy.Dispatch is { } done)
                                 {
                                     <br /><a href="/dateien/@done.FileId?download=true">Schreiben herunterladen</a>
+                                    @if (done.MailFailed && done.MailId is { } failedMail)
+                                    {
+                                        <br /><MudButton Variant="Variant.Outlined" Color="Color.Error" OnClick="@(() => gate.RunAsync(() => RetryMailAsync(failedMail, tenancy.Label)))" aria-label="@($"Mail erneut senden: {tenancy.Label}")" Disabled="@gate.Busy">Mail erneut senden</MudButton>
+                                        <br /><span class="small">Der Mieter hat die Abrechnung nicht erhalten. Alternativ das Schreiben herunterladen und per Post senden.</span>
+                                    }
                                     @if (done.ReceivedOn is null)
                                     {
                                         <br /><MudButton Variant="Variant.Outlined" OnClick="@(() => gate.RunAsync(() => ConfirmAsync(done.Id, tenancy.Label)))" aria-label="@($"Zugang bestätigen: {tenancy.Label}")" Disabled="@gate.Busy">Zugang bestätigen</MudButton>
@@ -374,7 +387,7 @@ var result = statement.Result;
     [Parameter]
     public Guid Id { get; set; }
 
-    private SendForm Send { get; set; } = new();
+    private DispatchSendForm Send { get; set; } = new();
     private bool loaded;
     private ReceiptShareOverview? shareOverview;
     private HashSet<Guid> selectedReceipts = [];
@@ -433,15 +446,25 @@ var result = statement.Result;
         }
 
         var failed = new List<string>();
+        var sent = 0;
         foreach (var leaseId in unsent)
         {
-            failed.AddRange((await Dispatching.DispatchAsync(Id, leaseId, new DispatchInput
+            var label = overview!.Tenancies.First(t => t.LeaseId == leaseId).Label;
+            var result = await Dispatching.DispatchAsync(Id, leaseId, new DispatchInput
             {
                 Channel = Send.Channel,
                 ProposePrepayments = Send.ProposePrepayments,
                 SafetyPercent = Send.SafetyPercent,
                 PrepaymentFrom = Send.PrepaymentFrom,
-            })).Errors);
+            });
+            if (result.Succeeded)
+            {
+                sent++;
+            }
+            else
+            {
+                failed.AddRange(result.Errors.Select(e => $"{label}: {e}"));
+            }
         }
 
         errors = failed.Count == 0 ? null : failed;
@@ -449,12 +472,46 @@ var result = statement.Result;
         {
             Notify.Success($"Die Abrechnung wurde an {unsent.Count} Mietverhältnisse versendet.");
         }
+        else if (sent > 0)
+        {
+            Notify.Warning($"{sent} von {unsent.Count} Mietverhältnissen wurden versendet, {unsent.Count - sent} sind fehlgeschlagen (siehe Fehlerliste).");
+        }
+
+        overview = await Dispatching.OverviewAsync(Id);
+    }
+
+    private async Task RetryMailAsync(Guid mailId, string tenant)
+    {
+        if (!await Confirm.AskAsync("Mail erneut senden", $"Die Mail mit der Abrechnung an {tenant} wird erneut versendet.", "Ja, erneut senden"))
+        {
+            return;
+        }
+
+        try
+        {
+            await Mails.RetryAsync(mailId);
+            Notify.Success("Die Mail wird erneut versendet. Der Status aktualisiert sich nach dem Versand.");
+        }
+        catch (RuleViolationException ex)
+        {
+            Notify.Error(ex.Message);
+        }
 
         overview = await Dispatching.OverviewAsync(Id);
     }
 
     private async Task DispatchAsync(Guid leaseId)
     {
+        var tenancy = overview!.Tenancies.First(t => t.LeaseId == leaseId);
+        var how = Send.Channel == DispatchChannel.Email ? $"per E-Mail an {string.Join(", ", tenancy.Emails)} versendet" : "für den Postversand erzeugt";
+        var booking = tenancy.ClaimExcluded
+            ? "Die Nachforderung ist ausgeschlossen und wird nicht gebucht."
+            : tenancy.ToBook == 0 ? "Es wird nichts im Mieterkonto gebucht." : $"Im Mieterkonto werden {Format.Money(Math.Abs(tenancy.ToBook))} {(tenancy.ToBook > 0 ? "Nachzahlung" : "Guthaben")} gebucht.";
+        if (!await Confirm.AskAsync("Abrechnung versenden", $"Die Abrechnung für {tenancy.Label} wird {how}. {booking} Das lässt sich nicht zurücknehmen.", "Ja, versenden"))
+        {
+            return;
+        }
+
         var result = await Dispatching.DispatchAsync(Id, leaseId, new DispatchInput
         {
             Channel = Send.Channel,
@@ -467,25 +524,7 @@ var result = statement.Result;
 
     private int Delivered => overview!.Tenancies.Count(t => t.Dispatch is { ReceivedOn: not null });
 
-    private List<ProcessStep> DispatchSteps
-    {
-        get
-        {
-            var tenancies = overview!.Tenancies;
-            var sent = tenancies.Count(t => t.Dispatch is not null);
-            var proposals = tenancies.Where(t => t.Dispatch is not null).SelectMany(t => t.Dispatch!.Proposals).ToList();
-            var allSent = tenancies.Count > 0 && sent == tenancies.Count;
-            var allDelivered = tenancies.Count > 0 && Delivered == tenancies.Count;
-            return
-            [
-                new("Freigegeben", ProcessState.Done, Format.Day(overview.Statement.Summary.ReleasedAt)),
-                new("Versendet", allSent ? ProcessState.Done : ProcessState.Current, $"{sent} von {tenancies.Count}"),
-                new("Zugang bestätigt", allDelivered ? ProcessState.Done : allSent ? ProcessState.Current : ProcessState.Open, $"{Delivered} von {tenancies.Count}"),
-                new("Vorauszahlungen geprüft", proposals.Count == 0 ? ProcessState.Unknown : proposals.All(p => p.Status != ProposalStatus.Open) ? ProcessState.Done : allDelivered ? ProcessState.Current : ProcessState.Open),
-                new("Belege für Mieter", ProcessState.Unknown, "freiwillig"),
-            ];
-        }
-    }
+    private List<ProcessStep> DispatchSteps => StatementDetailsView.DispatchSteps(overview!);
 
     private async Task ConfirmAsync(Guid dispatchId, string tenant)
     {
@@ -521,16 +560,5 @@ var result = statement.Result;
         }
 
         overview = await Dispatching.OverviewAsync(Id);
-    }
-
-    private sealed class SendForm
-    {
-        public DispatchChannel Channel { get; set; }
-
-        public bool ProposePrepayments { get; set; } = true;
-
-        public decimal? SafetyPercent { get; set; }
-
-        public DateOnly? PrepaymentFrom { get; set; }
     }
 }

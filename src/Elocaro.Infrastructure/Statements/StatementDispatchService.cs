@@ -282,7 +282,9 @@ internal sealed class StatementDispatchService(
             outgoing?.SentAt,
             d.ReceivedOn,
             d.ReceiptNote,
-            [.. proposals.OrderBy(p => p.Component).Select(p => new ProposalRow(p.Id, p.Component, p.Current, p.Proposed, p.EffectiveFrom, p.Status, p.DecidedOn))]);
+            [.. proposals.OrderBy(p => p.Component).Select(p => new ProposalRow(p.Id, p.Component, p.Current, p.Proposed, p.EffectiveFrom, p.Status, p.DecidedOn))],
+            d.MailId,
+            outgoing?.Status == MailStatus.Failed);
     }
 
     private async Task<Prepared> PrepareAsync(Guid statementId, Guid leaseId, DispatchInput input, CancellationToken cancellationToken)

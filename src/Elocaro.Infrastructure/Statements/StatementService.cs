@@ -45,7 +45,7 @@ internal sealed class StatementService(ElocaroDbContext db, IOperatingCosts oper
         findings.AddRange(preview.Hints.Select(h => new PlausibilityFinding(WizardStep.Calculation, FindingSeverity.Warning, h)));
         findings.AddRange(await MeterFindingsAsync(propertyId, billingPeriod, cancellationToken));
         findings.AddRange(await OccupancyFindingsAsync(propertyId, billingPeriod, cancellationToken));
-        findings.AddRange(await KeyFindingsAsync(propertyId, cancellationToken));
+        findings.AddRange(await KeyFindingsAsync(propertyId, billingPeriod, cancellationToken));
         findings.AddRange(await UnsplitReceiptFindingsAsync(billingPeriod, cancellationToken));
         findings.AddRange(await ObjectionFindingsAsync(preview.Result, cancellationToken));
 
@@ -310,17 +310,23 @@ internal sealed class StatementService(ElocaroDbContext db, IOperatingCosts oper
         return gaps;
     }
 
-    /// <summary>Fixed shares of a cost type must add up to 100 %.</summary>
-    private async Task<List<PlausibilityFinding>> KeyFindingsAsync(Guid propertyId, CancellationToken cancellationToken)
+    /// <summary>Fixed shares of a cost type valid in the period must not exceed 100 %; less than 100 % is the landlord's remainder (a note only).</summary>
+    private async Task<List<PlausibilityFinding>> KeyFindingsAsync(Guid propertyId, Period billingPeriod, CancellationToken cancellationToken)
     {
         var rules = await db.Set<CostAllocationRule>().AsNoTracking().Include(r => r.Shares)
             .Where(r => r.PropertyId == propertyId && r.Key == AllocationKey.FixedPercent).ToListAsync(cancellationToken);
         return [.. rules
-            .Where(r => r.Shares.Sum(a => a.Percent) != 100m)
-            .Select(r => new PlausibilityFinding(
-                WizardStep.Calculation,
-                FindingSeverity.Warning,
-                $"Umlageschlüssel „Festanteil in Prozent“ der Kostenart {r.CostType}: Die Anteile ergeben {r.Shares.Sum(a => a.Percent).ToString("0.##", German)} % statt 100 %.",
-                r.CostType))];
+            .Where(r => r.Validity.Intersect(billingPeriod) is not null && r.Shares.Sum(a => a.Percent) != 100m)
+            .Select(r => r.Shares.Sum(a => a.Percent) > 100m
+                ? new PlausibilityFinding(
+                    WizardStep.Calculation,
+                    FindingSeverity.Warning,
+                    $"Umlageschlüssel „Festanteil in Prozent“ der Kostenart {r.CostType}: Die Anteile ergeben {r.Shares.Sum(a => a.Percent).ToString("0.##", German)} % statt höchstens 100 %.",
+                    r.CostType)
+                : new PlausibilityFinding(
+                    WizardStep.Calculation,
+                    FindingSeverity.Info,
+                    $"Umlageschlüssel „Festanteil in Prozent“ der Kostenart {r.CostType}: Die Anteile ergeben {r.Shares.Sum(a => a.Percent).ToString("0.##", German)} %, den Rest trägt der Vermieter.",
+                    r.CostType))];
     }
 }

@@ -92,6 +92,8 @@ public sealed record DispatchRecord(
     DateTimeOffset? MailSentAt,
     DateOnly? ReceivedOn,
     string? ReceiptNote,
-    IReadOnlyList<ProposalRow> Proposals);
+    IReadOnlyList<ProposalRow> Proposals,
+    Guid? MailId = null,
+    bool MailFailed = false);
 
 public sealed record ProposalRow(Guid Id, RentComponentType Component, decimal Current, decimal Proposed, DateOnly EffectiveFrom, ProposalStatus Status, DateOnly? DecidedOn);

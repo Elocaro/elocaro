@@ -10,7 +10,19 @@ public sealed record ProtocolEntry(string Title, string Formula, string Values, 
     public string? Unit { get; init; }
 }
 
-public sealed record CalculationProblem(ProblemSeverity Severity, string Text, string? CostType = null);
+/// <summary>Where a calculation problem is fixed besides the allocation keys (which a cost type already points to).</summary>
+public enum ProblemFix
+{
+    None = 0,
+
+    /// <summary>The tenant account of the lease (record the missing payments).</summary>
+    TenantAccount = 1,
+
+    /// <summary>The lease itself (e.g. the number of persons).</summary>
+    Lease = 2,
+}
+
+public sealed record CalculationProblem(ProblemSeverity Severity, string Text, string? CostType = null, Guid? LeaseId = null, ProblemFix Fix = ProblemFix.None);
 
 /// <summary>An invoice item as it enters the billing period.</summary>
 /// <param name="Prorated">Share of the amount that falls into the billing period (exact, not rounded).</param>

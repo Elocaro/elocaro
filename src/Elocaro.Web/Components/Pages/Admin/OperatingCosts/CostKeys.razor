@@ -62,7 +62,7 @@ else
                         }
                         else
                         {
-                            <td colspan="2" class="small">@(row.History.Count > 0 ? $"beendet / noch nicht gültig · {row.History.Count} Stände" : "kein Schlüssel (Standard: Wohnfläche)")</td>
+                            <td colspan="2" class="small">@(row.History.Count > 0 ? $"beendet / noch nicht gültig, es gilt die Wohnfläche · {row.History.Count} Stände" : "kein Schlüssel (Standard: Wohnfläche)")</td>
                             <td class="row-actions"><MudButton Variant="Variant.Text" Color="Color.Primary" OnClick="@(() => gate.RunAsync(() => SetAsync(row.CostType)))" aria-label="@($"Schlüssel festlegen: {row.Name}")" Disabled="@gate.Busy">Festlegen</MudButton></td>
                         }
                     </tr>
@@ -227,7 +227,10 @@ else
     private async Task EndAsync(string costType)
     {
         var end = new EndInput { CostType = costType, LastDay = GermanTime.Today(Clock.GetUtcNow()) };
-        RenderFragment fields = @<AppDateField @bind-Value="end.LastDay" Label="Letzter Tag" Required="true" />;
+        RenderFragment fields = @<text>
+            <p class="help">Die Kostenart wird weiter umgelegt: Ab dem Tag nach dem letzten Tag gilt wieder die Wohnfläche (Standard), bis Sie einen neuen Schlüssel festlegen.</p>
+            <AppDateField @bind-Value="end.LastDay" Label="Letzter Tag" Required="true" />
+        </text>;
         if (await Dialogs.ShowFormAsync($"Schlüssel beenden: {CostTypeName(costType)}", end, fields, () => Allocation.EndRuleAsync(PropertyId, end.CostType, end.LastDay!.Value), "Schlüssel beenden"))
         {
             Notify.Success("Der Umlageschlüssel wurde beendet.");

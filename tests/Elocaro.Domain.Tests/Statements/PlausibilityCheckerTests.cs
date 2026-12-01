@@ -76,7 +76,12 @@ public class PlausibilityCheckerTests
 
         var findings = PlausibilityChecker.Check(current, null);
 
-        Assert.Contains(findings, f => f.Text.Contains("Anna: Vorauszahlungen Betriebskosten gezahlt 50,00 € statt Soll 100,00 €", StringComparison.Ordinal));
+        // Reported once, by the calculation, with the link to the tenant account.
+        var shortfalls = findings.Where(f => f.Text.StartsWith("Anna:", StringComparison.Ordinal) && f.Text.Contains("Vorauszahlungen", StringComparison.Ordinal)).ToList();
+        var shortfall = Assert.Single(shortfalls);
+        Assert.Contains("noch offen (Soll 100,00 €, gezahlt 50,00 €)", shortfall.Text, StringComparison.Ordinal);
+        Assert.Equal(ProblemFix.TenantAccount, shortfall.Fix);
+        Assert.NotNull(shortfall.LeaseId);
     }
 
     [Fact]
