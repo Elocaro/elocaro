@@ -494,4 +494,8 @@ public static class Labels
         TicketStatus.Done or TicketStatus.Closed => StatusLevel.Success,
         _ => StatusLevel.Neutral,
     };
+
+    /// <summary>Result of a statement for the tenant: "Ausgeglichen" at zero, otherwise the amount with "Nachzahlung" or "Guthaben".</summary>
+    public static string StatementResult(decimal balance) =>
+        balance == 0m ? "Ausgeglichen" : $"{Format.Money(Math.Abs(balance))} {(balance > 0m ? "Nachzahlung" : "Guthaben")}";
 }

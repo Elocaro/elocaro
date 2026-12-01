@@ -15,7 +15,7 @@
 }
 else if (view is null)
 {
-    <EmptyState Text="Das Ticket wurde nicht gefunden." />
+    <EmptyState Text="Diese Meldung wurde nicht gefunden." />
 }
 else
 {
@@ -69,6 +69,11 @@ else
         }
     </section>
 
+    @if (!view.CanComment && NewReportHref is not null && view.Row.Status is TicketStatus.Done or TicketStatus.Closed)
+    {
+        <Notice Level="NoticeLevel.Info">Diese Meldung ist abgeschlossen. Tritt das Problem erneut auf, <a href="@NewReportHref">melden Sie es bitte neu</a>.</Notice>
+    }
+
     @if (view.CanComment)
     {
         <section>
@@ -103,6 +108,10 @@ else
 
     [Parameter, EditorRequired]
     public Guid Id { get; set; }
+
+    /// <summary>Where a tenant reports a new problem; shown with a note on a finished ticket that cannot be commented on any more.</summary>
+    [Parameter]
+    public string? NewReportHref { get; set; }
 
     /// <summary>Administration: internal comments are possible.</summary>
     [Parameter]

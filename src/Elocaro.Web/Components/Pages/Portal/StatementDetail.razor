@@ -29,7 +29,7 @@ else
         <Notice Level="NoticeLevel.Info" id="correction">Korrigierte Abrechnung (Fassung @header.Revision). Grund der Korrektur: @statement.Reason</Notice>
     }
 
-    <p class="statement-result" id="statement-result"><span class="small">Ergebnis</span> <strong>@OverallResult(statement.Balance)</strong></p>
+    <p class="statement-result" id="statement-result"><span class="small">Ergebnis</span> <strong>@Labels.StatementResult(statement.Balance)</strong></p>
 
     <StatementResultChart Share="@statement.Balances.Sum(b => b.Share)" Prepayments="@statement.Balances.Sum(b => b.PrepaymentsPaid)" Balance="@statement.Balance" />
 
@@ -75,7 +75,7 @@ else
                             <td>@balance.Name</td>
                             <td class="number" data-label="Ihr Anteil">@Format.Money(balance.Share)</td>
                             <td class="number" data-label="Vorauszahlungen">@Format.Money(balance.PrepaymentsPaid)</td>
-                            <td class="number" data-label="Ergebnis">@Format.Money(Math.Abs(balance.Balance)) @(balance.Balance >= 0 ? "Nachzahlung" : "Guthaben")</td>
+                            <td class="number" data-label="Ergebnis">@Labels.StatementResult(balance.Balance)</td>
                         </tr>
                     }
                 </tbody>
@@ -180,7 +180,4 @@ else
 
         loaded = true;
     }
-
-    private static string OverallResult(decimal balance) =>
-        balance == 0m ? "Ausgeglichen" : $"{Format.Money(Math.Abs(balance))} {(balance > 0m ? "Nachzahlung" : "Guthaben")}";
 }

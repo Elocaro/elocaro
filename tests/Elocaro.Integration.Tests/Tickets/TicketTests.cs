@@ -82,6 +82,28 @@ public class TicketTests(PostgresFixture postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Co_tenants_of_one_lease_see_and_answer_each_others_tickets_but_other_tenants_do_not()
+    {
+        ClaimsPrincipal partner;
+        await using (var scope = environment.Services.CreateAsyncScope())
+        {
+            var unit3 = Validate(await scope.ServiceProvider.GetRequiredService<IPropertyService>().CreateUnitAsync(house, new UnitInput { Name = "Wohnung 3" }, Ct));
+            var people = scope.ServiceProvider.GetRequiredService<IPersonService>();
+            var carla = Validate(await people.CreateAsync(new PersonInput { FirstName = "Carla", LastName = "Neu", Email = "carla@example.de" }, null, Ct));
+            var dirk = Validate(await people.CreateAsync(new PersonInput { FirstName = "Dirk", LastName = "Neu", Email = "dirk@example.de" }, null, Ct));
+            Validate(await scope.ServiceProvider.GetRequiredService<ILeaseService>().CreateAsync(new LeaseCreation { RentalUnitId = unit3, Start = Today, TenantIds = [carla, dirk], BaseRent = 800m }, Ct));
+            partner = await LinkedAccountAsync(dirk, "dirk@example.de", Roles.Tenant);
+            var reporter = await LinkedAccountAsync(carla, "carla@example.de", Roles.Tenant);
+            var id = Validate(await With<ITickets, Result>(t => t.ReportAsync(reporter, Report("Wasserschaden"), [], Ct)));
+
+            Assert.Single(await With<ITickets, IReadOnlyList<TicketRow>>(t => t.ListAsync(partner, true, Ct)));
+            Assert.NotNull(await With<ITickets, TicketView?>(t => t.GetAsync(partner, id, Ct)));
+            Validate(await With<ITickets, Result>(t => t.CommentAsync(partner, id, "Ich habe Fotos nachgereicht", false, [], Ct)));
+            Assert.Null(await With<ITickets, TicketView?>(t => t.GetAsync(ben, id, Ct)));
+        }
+    }
+
+    [Fact]
     public async Task Common_area_reports_have_no_unit_and_too_many_photos_are_refused()
     {
         var common = Report("Licht im Treppenhaus");

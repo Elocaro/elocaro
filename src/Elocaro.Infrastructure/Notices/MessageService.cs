@@ -55,7 +55,15 @@ internal sealed class MessageService(ElocaroDbContext db, IMailSender mail, IOpt
             return [];
         }
 
-        var leases = (await TenantScope.CurrentLeasesAsync(db, Today, cancellationToken)).Where(v => v.Tenant.Any(p => persons.Contains(p.PersonId))).OrderBy(v => v.Start).ToList();
+        // Running leases first, then future ones, then those that ended within the last year: the final statement, deposit and
+        // back payments come after the move-out, and a tenant who has signed but not yet moved in has questions too.
+        var today = Today;
+        var cutoff = today.AddYears(-1);
+        var leases = (await db.Set<Lease>().AsNoTracking().Include(v => v.Parties).Where(v => v.Term.To == null || v.Term.To >= cutoff).ToListAsync(cancellationToken))
+            .Where(v => v.Tenant.Any(p => persons.Contains(p.PersonId)))
+            .OrderBy(v => v.Start > today ? 1 : v.End is { } end && end < today ? 2 : 0)
+            .ThenBy(v => v.Start)
+            .ToList();
         var units = await RentalUnit.GetAsync(db, cancellationToken);
         return leases.Select(v => new MessageTarget(v.Id, units.GetValueOrDefault(v.RentalUnitId)?.Name ?? "", units.GetValueOrDefault(v.RentalUnitId)?.Property ?? "", "")).ToList();
     }
@@ -70,7 +78,7 @@ internal sealed class MessageService(ElocaroDbContext db, IMailSender mail, IOpt
             {
                 var targets = await TargetsAsync(user, cancellationToken);
                 leaseId = (input.LeaseId is { } wanted ? targets.FirstOrDefault(t => t.LeaseId == wanted) : targets.Count > 0 ? targets[0] : null)?.LeaseId
-                    ?? throw new RuleViolationException("Ihrem Konto ist kein laufendes Mietverhältnis zugeordnet.");
+                    ?? throw new RuleViolationException("Ihrem Konto ist kein Mietverhältnis zugeordnet, zu dem Sie schreiben können.");
             }
             else if (viewer == NoticeViewer.Admin)
             {

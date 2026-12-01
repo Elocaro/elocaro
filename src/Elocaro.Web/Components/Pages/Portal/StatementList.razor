@@ -3,7 +3,7 @@
 @using Elocaro.Application.Statements
 @inject ITenantStatements Statements
 
-<PageHeader Title="Abrechnungen" Subtitle="Ihre Betriebskostenabrechnungen mit Erläuterung der einzelnen Positionen." />
+<PageHeader Title="Abrechnungen" Subtitle="Ihre Nebenkostenabrechnungen mit Erläuterung der einzelnen Positionen." />
 
 @if (rows is null)
 {
@@ -34,7 +34,7 @@ else
                             }
                         </td>
                         <td data-label="Versendet">@Format.Date(row.SentOn)</td>
-                        <td class="number" data-label="Ergebnis">@Format.Money(Math.Abs(row.Balance)) @(row.Balance >= 0 ? "Nachzahlung" : "Guthaben")</td>
+                        <td class="number" data-label="Ergebnis">@Labels.StatementResult(row.Balance)</td>
                         <td>
                             <a href="/portal/abrechnungen/@row.DispatchId">Erläuterung</a>
                             · <a href="/dateien/@row.LetterFileId" target="_blank" rel="noopener">Schreiben (PDF)</a>

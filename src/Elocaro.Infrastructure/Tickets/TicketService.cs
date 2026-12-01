@@ -183,7 +183,7 @@ internal sealed class TicketService(ElocaroDbContext db, IMailSender mail, IOpti
             var ticket = await VisibleTickets(viewer, persons).SingleOrDefaultAsync(t => t.Id == id, cancellationToken) ?? throw new NotFoundException();
             if (ticket.Status == TicketStatus.Closed)
             {
-                throw new RuleViolationException("Das Ticket ist geschlossen.");
+                throw new RuleViolationException("Diese Meldung ist abgeschlossen. Haben Sie ein neues Anliegen, melden Sie es bitte neu.");
             }
 
             if (isInternal && viewer != Viewer.Admin)
@@ -340,7 +340,9 @@ internal sealed class TicketService(ElocaroDbContext db, IMailSender mail, IOpti
     private IQueryable<Ticket> VisibleTickets(Viewer viewer, List<Guid> persons) => viewer switch
     {
         Viewer.Admin => db.Set<Ticket>(),
-        Viewer.Tenant => db.Set<Ticket>().Where(t => t.ReporterId != null && persons.Contains(t.ReporterId.Value)),
+        // Co-tenants of one lease see each other's tickets: the reporter stays the sender, the lease decides who may look and write.
+        Viewer.Tenant => db.Set<Ticket>().Where(t => (t.ReporterId != null && persons.Contains(t.ReporterId.Value))
+            || (t.LeaseId != null && db.Set<Lease>().Any(v => v.Id == t.LeaseId.Value && v.Parties.Any(p => p.Role == PartyRole.Tenant && persons.Contains(p.PersonId))))),
         Viewer.Service => db.Set<Ticket>().Where(t => t.AssigneeId != null && persons.Contains(t.AssigneeId.Value)),
         _ => db.Set<Ticket>().Where(_ => false),
     };

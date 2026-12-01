@@ -104,6 +104,30 @@ public class NoticeTests(PostgresFixture postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Former_tenants_can_still_write_to_the_administration_for_a_year_after_the_lease_ended()
+    {
+        Guid person, recent, old;
+        await using (var scope = environment.Services.CreateAsyncScope())
+        {
+            var properties = scope.ServiceProvider.GetRequiredService<IPropertyService>();
+            var recentUnit = Validate(await properties.CreateUnitAsync(house, new UnitInput { Name = "Wohnung 4" }, Ct));
+            var oldUnit = Validate(await properties.CreateUnitAsync(house, new UnitInput { Name = "Wohnung 5" }, Ct));
+            person = Validate(await scope.ServiceProvider.GetRequiredService<IPersonService>().CreateAsync(new PersonInput { FirstName = "Dora", LastName = "Alt", Email = "dora@example.de" }, null, Ct));
+            var leases = scope.ServiceProvider.GetRequiredService<ILeaseService>();
+            recent = Validate(await leases.CreateAsync(new LeaseCreation { RentalUnitId = recentUnit, Start = Today.AddYears(-2), FixedTermUntil = Today.AddMonths(-3), TenantIds = [person], BaseRent = 500m }, Ct));
+            old = Validate(await leases.CreateAsync(new LeaseCreation { RentalUnitId = oldUnit, Start = Today.AddYears(-5), FixedTermUntil = Today.AddYears(-2), TenantIds = [person], BaseRent = 450m }, Ct));
+        }
+
+        var dora = await LinkedAccountAsync(person, "dora@example.de", Roles.Tenant);
+
+        var targets = await With<IMessages, IReadOnlyList<MessageTarget>>(m => m.TargetsAsync(dora, Ct));
+        Assert.Equal(recent, Assert.Single(targets).LeaseId);
+        Assert.DoesNotContain(targets, t => t.LeaseId == old);
+        Validate(await With<IMessages, Result>(m => m.StartAsync(dora, new NewThread { Subject = "Endabrechnung", Text = "Wann kommt die Abrechnung?" }, [], Ct)));
+        Assert.Single(await With<IMessages, IReadOnlyList<ThreadRow>>(m => m.ListAsync(dora, Ct)));
+    }
+
+    [Fact]
     public async Task Acknowledging_is_recorded_once_and_only_for_the_own_property()
     {
         var id = Validate(await With<INotices, Result>(n => n.CreateAsync(admin, Input("Hausordnung", acknowledge: true), [], Ct)));

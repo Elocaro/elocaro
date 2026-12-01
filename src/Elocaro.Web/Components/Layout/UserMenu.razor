@@ -13,7 +13,10 @@
             <div class="account-menu">
                 <p class="account-menu-name">@(context.User.FindFirstValue(AccountClaims.DisplayName) ?? context.User.Identity?.Name)</p>
                 <a href="/konto/sicherheit">Konto &amp; Sicherheit</a>
-                <a href="@HelpLink(context.User)">Hilfe</a>
+                @if (HelpLink(context.User) is { } help)
+                {
+                    <a href="@help">Hilfe</a>
+                }
 <AuthorizeView Policy="@Policies.System" Context="system">
                     <a href="/verwaltung/system/neuigkeiten" id="news-link">
                         Neuigkeiten
@@ -36,7 +39,10 @@
             </summary>
             <div class="user-menu-content">
                 <a href="/konto/sicherheit">Konto &amp; Sicherheit</a>
-                <a href="@HelpLink(context.User)">Hilfe</a>
+                @if (HelpLink(context.User) is { } help)
+                {
+                    <a href="@help">Hilfe</a>
+                }
 <AuthorizeView Policy="@Policies.System" Context="system">
                     <a href="/verwaltung/system/neuigkeiten" id="news-link">
                         Neuigkeiten
@@ -60,7 +66,12 @@
 
     protected override async Task OnInitializedAsync() => updateAvailable = (await Updates.GetAsync()).UpdateAvailable;
 
-    private static string HelpLink(ClaimsPrincipal user) => user.IsInRole(Roles.Tenant) ? "/portal/hilfe" : "/verwaltung/hilfe";
+    /// <summary>The help page the role may open; <c>null</c> where there is none (caretakers, tradespeople), so that the menu does not lead to "Zugriff verweigert".</summary>
+    private static string? HelpLink(ClaimsPrincipal user) =>
+        user.IsInRole(Roles.Tenant) ? "/portal/hilfe"
+        : user.IsInRole(Roles.Owner) ? "/eigentuemer/hilfe"
+        : user.IsInRole(Roles.Caretaker) || user.IsInRole(Roles.Tradesperson) ? null
+        : "/verwaltung/hilfe";
 
     /// <summary>Flat variant for the menu sheet on smartphones (no dropdown).</summary>
     [Parameter]

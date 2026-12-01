@@ -213,7 +213,7 @@ public class StatementChartsEdgeCaseBrowserTests(PostgresFixture postgres) : Bro
             await NoHorizontalScrollAsync(page);
             await Assertions.Expect(page.Locator("#statement-result")).ToContainTextAsync("Ausgeglichen");
             await Assertions.Expect(page.Locator("#result-chart [data-row=result]")).ToContainTextAsync("Ausgeglichen");
-            await Assertions.Expect(page.Locator("#balances")).ToContainTextAsync("0,00 € Nachzahlung"); // the table stays as it is
+            await Assertions.Expect(page.Locator("#balances")).ToContainTextAsync("Ausgeglichen"); // the table says it in words as well, not "0,00 € Nachzahlung"
             await Assertions.Expect(page.Locator("#comparison-chart")).ToHaveCountAsync(0);
             await Assertions.Expect(page.Locator("#previous-year")).ToContainTextAsync("keine an Sie versendete Abrechnung");
         }

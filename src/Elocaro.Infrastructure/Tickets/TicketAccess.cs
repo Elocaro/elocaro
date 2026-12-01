@@ -5,6 +5,7 @@ using Elocaro.Application.Common;
 using Elocaro.Application.Files;
 using Elocaro.Application.Todos;
 using Elocaro.Domain.Common;
+using Elocaro.Domain.Leases;
 using Elocaro.Domain.People;
 using Elocaro.Domain.Tickets;
 using Elocaro.Infrastructure.Persistence;
@@ -32,7 +33,8 @@ internal sealed class TicketFileShare(ElocaroDbContext db) : IFileShare
         }
 
         var tickets = db.Set<Ticket>().Where(t => tenant
-            ? t.ReporterId != null && persons.Contains(t.ReporterId.Value)
+            ? (t.ReporterId != null && persons.Contains(t.ReporterId.Value))
+                || (t.LeaseId != null && db.Set<Lease>().Any(v => v.Id == t.LeaseId.Value && v.Parties.Any(p => p.Role == PartyRole.Tenant && persons.Contains(p.PersonId))))
             : t.AssigneeId != null && persons.Contains(t.AssigneeId.Value));
         var internalComments = db.Set<TicketComment>().Where(c => c.IsInternal).Select(c => c.Id);
         if (!tenant && await db.Set<TicketInvoice>().AnyAsync(i => i.FileId == fileId && tickets.Select(t => t.Id).Contains(i.TicketId), cancellationToken))

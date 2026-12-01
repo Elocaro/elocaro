@@ -10,14 +10,9 @@
 <InteractiveShell>
     <PageHeader Title="Zählerstände melden" Subtitle="Lesen Sie Ihre Zähler ab und tragen Sie den Stand ein. Ihr Vermieter prüft und übernimmt ihn." />
 
-    <ErrorList Errors="errors" />
     @if (saved)
     {
         <Notice Level="NoticeLevel.Success">Danke, der Stand wurde gemeldet. Ihr Vermieter prüft ihn und übernimmt ihn.</Notice>
-        @foreach (var hint in hints)
-        {
-            <Notice Level="NoticeLevel.Warning">@hint Bitte prüfen Sie den Stand noch einmal. Stimmt er, müssen Sie nichts weiter tun.</Notice>
-        }
     }
 
     @if (meters is null)
@@ -33,12 +28,13 @@
         @foreach (var meter in meters)
         {
             var entry = Entry(meter.Id);
+            var unit = Labels.From(meter.Unit);
             <section id="@($"meter-{meter.Id}")">
                 <h2>@meter.Name<span class="small"> · @meter.RentalUnit@(string.IsNullOrWhiteSpace(meter.Number) ? "" : $" · Nr. {meter.Number}")</span></h2>
                 <p class="small">
                     @if (meter.LastValue is { } last)
                     {
-                        <text>Letzter Stand: @last.ToString("#,##0.###", System.Globalization.CultureInfo.GetCultureInfo("de-DE")) am @Format.Date(meter.LastDate!.Value).</text>
+                        <text>Letzter Stand: @last.ToString("#,##0.###", System.Globalization.CultureInfo.GetCultureInfo("de-DE")) @unit am @Format.Date(meter.LastDate!.Value).</text>
                     }
                     else
                     {
@@ -47,13 +43,26 @@
                 </p>
                 @if (meter.Pending is { } pending)
                 {
-                    <Notice Level="NoticeLevel.Info">Gemeldet: @pending.Value.ToString("#,##0.###", System.Globalization.CultureInfo.GetCultureInfo("de-DE")) am @Format.Date(pending.Date). Der Vermieter hat ihn noch nicht geprüft. Eine neue Meldung ersetzt diese.</Notice>
+                    <Notice Level="NoticeLevel.Info">Gemeldet: @pending.Value.ToString("#,##0.###", System.Globalization.CultureInfo.GetCultureInfo("de-DE")) @unit am @Format.Date(pending.Date). Der Vermieter hat ihn noch nicht geprüft. Eine neue Meldung ersetzt diese.</Notice>
                 }
+                @if (errorsFor.TryGetValue(meter.Id, out var meterErrors))
+                {
+                    <ErrorList Errors="meterErrors" />
+                }
+
+                @if (reviews.TryGetValue(meter.Id, out var review))
+                {
+                    @foreach (var hint in review.Hints)
+                    {
+                        <Notice Level="NoticeLevel.Warning">@meter.Name: @hint Bitte prüfen Sie den Stand noch einmal (Angaben in @unit). Stimmt er, wählen Sie „Trotzdem melden“; sonst korrigieren Sie ihn.</Notice>
+                    }
+                }
+
                 <EditForm Model="entry" OnValidSubmit="@(() => gate.RunAsync(() => SubmitAsync(meter.Id)))" novalidate>
                     <DataAnnotationsValidator />
                     <div class="form-grid">
                         <AppDateField @bind-Value="entry.Date" Label="Ablesedatum" Required="true" />
-                        <AppNumberField T="decimal?" @bind-Value="entry.Value" Label="Zählerstand" Required="true" />
+                        <AppNumberField T="decimal?" @bind-Value="entry.Value" Label="@($"Zählerstand ({unit})")" Suffix="@unit" Required="true" />
                         <AppTextField @bind-Value="entry.Note" Label="Anmerkung" />
                     </div>
                     <AppFileUpload Text="@(photos.ContainsKey(meter.Id) ? "Anderes Foto wählen" : "Foto des Zählers (freiwillig)")" Accept="image/*" Capture="environment" OnSelected="file => OnPhoto(meter.Id, file)" />
@@ -61,7 +70,7 @@
                     {
                         <p class="small">Gewählt: @chosen.Name</p>
                     }
-                    <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" Disabled="busy">Stand melden</MudButton>
+                    <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" Disabled="busy">@(reviews.ContainsKey(meter.Id) ? "Trotzdem melden" : "Stand melden")</MudButton>
                 </EditForm>
             </section>
         }
@@ -76,9 +85,9 @@
 
     private readonly Dictionary<Guid, PortalReadingInput> entries = [];
     private readonly Dictionary<Guid, FileSelection> photos = [];
-    private IReadOnlyList<string> hints = [];
+    private readonly Dictionary<Guid, (IReadOnlyList<string> Hints, DateOnly? Date, decimal? Value)> reviews = [];
+    private readonly Dictionary<Guid, IReadOnlyList<string>> errorsFor = [];
     private IReadOnlyList<PortalMeter>? meters;
-    private IReadOnlyList<string>? errors;
     private bool saved;
     private bool busy;
 
@@ -102,6 +111,7 @@
     {
         busy = true;
         saved = false;
+        errorsFor.Remove(id);
         try
         {
             var user = (await Authentication).User;
@@ -113,13 +123,24 @@
                 entry.PhotoFileId = (await Files.SaveAsync(content, photo.Name)).Id;
             }
 
+            // Unusual values are shown before saving; the second click on the same value confirms.
             var found = await Portal.ReadingHintsAsync(user, id, entry);
+            var confirmed = reviews.TryGetValue(id, out var review) && review.Date == entry.Date && review.Value == entry.Value;
+            if (found.Count > 0 && !confirmed)
+            {
+                reviews[id] = (found, entry.Date, entry.Value);
+                return;
+            }
+
             var result = await Portal.ReportReadingAsync(user, id, entry);
-            errors = result.Succeeded ? null : result.Errors;
-            if (result.Succeeded)
+            if (!result.Succeeded)
+            {
+                errorsFor[id] = result.Errors;
+            }
+            else
             {
                 saved = true;
-                hints = found;
+                reviews.Remove(id);
                 entries.Remove(id);
                 photos.Remove(id);
                 await LoadAsync();
@@ -127,7 +148,7 @@
         }
         catch (FileRejectedException ex)
         {
-            errors = [ex.Message];
+            errorsFor[id] = [ex.Message];
         }
         finally
         {

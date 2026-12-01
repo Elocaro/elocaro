@@ -58,7 +58,7 @@ else
                     {
                         <li class="todo">
                             <a href="/portal/abrechnungen/@statement.DispatchId">Abrechnung @Format.Period(statement.BillingPeriod)</a>
-                            <span class="small">@statement.RentalUnit · @Format.Money(Math.Abs(statement.Balance)) @(statement.Balance >= 0 ? "Nachzahlung" : "Guthaben")@(statement.Superseded ? " · ersetzt" : "")</span>
+                            <span class="small">@statement.RentalUnit · @Labels.StatementResult(statement.Balance)@(statement.Superseded ? " · ersetzt" : "")</span>
                         </li>
                     }
                 </ul>
@@ -124,7 +124,7 @@ else
                     {
                         <li class="todo">
                             <a href="/portal/vertrag/@lease.Id">@lease.RentalUnit</a>
-                            <span class="small">@lease.Property · @Labels.From(lease.Status) · Miete @(lease.Status == Elocaro.Domain.Leases.LeaseStatus.Future ? $"ab {Format.Date(lease.RentDate)}: " : "")@Format.Money(lease.MonthlyRent) im Monat</span>
+                            <span class="small">@lease.Property · @Labels.From(lease.Status) · @RentText(lease)</span>
                         </li>
                     }
                 </ul>
@@ -172,6 +172,13 @@ else
     private IReadOnlyList<TenantNotice> notices = [];
     private string? emergency;
     private IReadOnlyList<Elocaro.Application.Statements.PortalStatementRow> statements = [];
+
+    private static string RentText(PortalLeaseRow lease) => lease.Status switch
+    {
+        Elocaro.Domain.Leases.LeaseStatus.Future => $"Miete ab {Format.Date(lease.RentDate)}: {Format.Money(lease.MonthlyRent)} im Monat",
+        Elocaro.Domain.Leases.LeaseStatus.Ended => $"Mietverhältnis beendet am {Format.Date(lease.RentDate)}, zuletzt {Format.Money(lease.MonthlyRent)} im Monat",
+        _ => $"Miete {Format.Money(lease.MonthlyRent)} im Monat",
+    };
 
     [CascadingParameter]
     private HttpContext HttpContext { get; set; } = default!;

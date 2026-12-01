@@ -189,7 +189,7 @@ public class StatementPortalPagesTests(PostgresFixture postgres) : AccountTestBa
     }
 
     [Fact]
-    public async Task A_zero_balance_reads_as_balanced_on_top_while_the_balances_table_stays_as_it_is()
+    public async Task A_zero_balance_reads_as_balanced_on_top_and_in_the_balances_table()
     {
         MoveClockBehindTheBillingYear();
         var setup = await SetUpAsync((sp, _, lease) => PayMonthsAsync(sp, lease, 6)); // 600.00 € share, 6 × 100.00 € prepayments
@@ -202,7 +202,7 @@ public class StatementPortalPagesTests(PostgresFixture postgres) : AccountTestBa
         Assert.Equal("Ausgeglichen 0,00 €", RowTexts(Chart(page, "result-chart"))[^1]);
         Assert.All(
             Chart(page, "balances").QuerySelectorAll("tbody td[data-label=Ergebnis]"),
-            c => Assert.Equal("0,00 € Nachzahlung", c.TextContent));
+            c => Assert.Equal("Ausgeglichen", c.TextContent));
     }
 
     [Fact]

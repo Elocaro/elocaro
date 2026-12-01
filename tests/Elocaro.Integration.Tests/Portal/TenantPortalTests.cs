@@ -99,6 +99,27 @@ public class TenantPortalTests(PostgresFixture postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_lease_that_has_ended_shows_its_last_rent_not_zero_and_the_contact_of_the_running_lease()
+    {
+        await using var scope = environment.Services.CreateAsyncScope();
+        var properties = scope.ServiceProvider.GetRequiredService<IPropertyService>();
+        var oldUnit = Validate(await properties.CreateUnitAsync(house, new UnitInput { Name = "Wohnung 3" }, Ct));
+        var people = scope.ServiceProvider.GetRequiredService<IPersonService>();
+        var dora = Validate(await people.CreateAsync(new PersonInput { FirstName = "Dora", LastName = "Alt", Email = "dora@example.de" }, null, Ct));
+        var leases = scope.ServiceProvider.GetRequiredService<ILeaseService>();
+        var end = Today.AddMonths(-2);
+        var lease = Validate(await leases.CreateAsync(new LeaseCreation { RentalUnitId = oldUnit, Start = Today.AddYears(-3), FixedTermUntil = end, TenantIds = [dora], BaseRent = 520m, OperatingCostPrepayment = 80m }, Ct));
+        var account = await TenantAccountAsync(dora, "dora@example.de");
+
+        var row = Assert.Single(await WithAsync<ITenantPortal, IReadOnlyList<PortalLeaseRow>>(p => p.LeasesAsync(account, Ct)));
+        Assert.Equal(LeaseStatus.Ended, row.Status);
+        Assert.Equal((600m, end), (row.MonthlyRent, row.RentDate));
+        var detail = (await WithAsync<ITenantPortal, PortalLease?>(p => p.GetLeaseAsync(account, lease, Ct)))!;
+        Assert.Equal(600m, detail.MonthlyRent);
+        Assert.Equal(2, detail.Components.Count);
+    }
+
+    [Fact]
     public async Task Tenant_sees_the_account_of_their_own_lease_with_charges_and_payments_only()
     {
         await using (var scope = environment.Services.CreateAsyncScope())

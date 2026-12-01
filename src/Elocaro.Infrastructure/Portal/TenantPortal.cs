@@ -22,8 +22,11 @@ internal sealed class TenantPortal(ElocaroDbContext db, IDocumentLeaseSource lea
 {
     private DateOnly Today => GermanTime.Today(clock.GetUtcNow());
 
-    /// <summary>A lease that has not begun yet shows the rent that applies from its start, not 0 €.</summary>
-    private static DateOnly RentDate(Lease lease, DateOnly today) => lease.Start > today ? lease.Start : today;
+    /// <summary>A lease that has not begun yet shows the rent that applies from its start, one that has ended the last rent, not 0 €.</summary>
+    private static DateOnly RentDate(Lease lease, DateOnly today) =>
+        lease.Start > today ? lease.Start
+        : lease.End is { } end && end < today ? end
+        : today;
 
     public async Task<IReadOnlyList<PortalLeaseRow>> LeasesAsync(ClaimsPrincipal user, CancellationToken cancellationToken = default)
     {
@@ -217,7 +220,12 @@ internal sealed class TenantPortal(ElocaroDbContext db, IDocumentLeaseSource lea
             .OrderByDescending(a => a.RequestedAt).FirstOrDefaultAsync(cancellationToken);
 
         var responsible = new List<PortalContact>();
-        var firstUnit = OwnLeases(personIds).Select(v => v.UnitId).FirstOrDefault();
+        // The landlord and the emergency contact come from the running lease (the latest one if several run), after a move-out from the last lease.
+        var today = Today;
+        var ordered = OwnLeases(personIds)
+            .OrderByDescending(v => v.Term.From <= today && (v.Term.To == null || v.Term.To >= today))
+            .ThenByDescending(v => v.Term.From);
+        var firstUnit = await ordered.Select(v => v.UnitId).FirstOrDefaultAsync(cancellationToken);
         var landlord = firstUnit == Guid.Empty
             ? await SenderProfiles.ForPropertyAsync(db, null, cancellationToken)
             : await SenderProfiles.ForUnitAsync(db, firstUnit, cancellationToken);
@@ -226,7 +234,7 @@ internal sealed class TenantPortal(ElocaroDbContext db, IDocumentLeaseSource lea
             responsible.Add(new PortalContact("Vermieter", landlord.Name, landlord.Phone, landlord.Email));
         }
 
-        var units = OwnLeases(personIds).Select(v => v.UnitId);
+        var units = OwnLeases(personIds).Where(v => v.Term.To == null || v.Term.To >= today).Select(v => v.UnitId);
         var properties = db.Set<Unit>().Where(e => units.Contains(e.Id)).Select(e => e.PropertyId).Distinct();
         var caretakerUsers = db.Set<PropertyAssignment>().Where(z => properties.Contains(z.PropertyId)).Select(z => z.UserId).Distinct();
         var caretakers = await db.Set<Person>().AsNoTracking()

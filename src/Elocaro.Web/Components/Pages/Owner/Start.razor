@@ -4,7 +4,7 @@
 @inject IOwnerPortal Owner
 @inject TimeProvider Clock
 
-<PageHeader Title="Meine Objekte" Subtitle="Ihre Objekte und Anteile. Die Auswertung zeigt nur Ihren Anteil." />
+<PageHeader Title="Meine Objekte" Subtitle="Ihre Objekte und Anteile. Die Anlage V ist eine Ausfüllhilfe für Ihre Steuererklärung und zeigt nur Ihren Anteil. Mehr unter Hilfe." />
 
 @if (properties is null)
 {
@@ -26,7 +26,16 @@ else
                         <td>@property.Name <span class="small">· @property.Address</span></td>
                         <td class="number">@property.SharePercent.ToString("0.##") %</td>
                         <td>@(property.Since is { } since ? $"ab {Format.Date(since)}" : "seit jeher")@(property.Until is { } until ? $" bis {Format.Date(until)}" : "")</td>
-                        <td><a class="button" href="/eigentuemer/objekte/@property.PropertyId/anlage-v?jahr=@YearFor(property)">Anlage V @YearFor(property)</a></td>
+                        <td>
+                            @if (property.Since is { } firstDay && firstDay.Year > YearFor(property))
+                            {
+                                <span class="small">Auswertung ab @(firstDay.Year + 1) möglich</span>
+                            }
+                            else
+                            {
+                                <a class="button" href="/eigentuemer/objekte/@property.PropertyId/anlage-v?jahr=@YearFor(property)">Anlage V @YearFor(property)</a>
+                            }
+                        </td>
                     </tr>
                 }
             </tbody>

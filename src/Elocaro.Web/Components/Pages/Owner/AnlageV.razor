@@ -21,9 +21,9 @@ else if (report is null)
 }
 else
 {
-    <PageHeader Title="@($"Anlage V {report.Year}")" Subtitle="@($"{report.PropertyName} · Ihr Anteil {report.OwnerSharePercent:0.####} %")" Back="/eigentuemer" BackText="Meine Objekte">
+    <PageHeader Title="@($"Anlage V {report.Year}")" Subtitle="@($"Ausfüllhilfe für Ihre Steuererklärung (Einkünfte aus Vermietung) · {report.PropertyName} · Ihr Anteil {report.OwnerSharePercent:0.####} %")" Back="/eigentuemer" BackText="Meine Objekte">
         <Actions>
-            <a class="button" href="/eigentuemer/objekte/@PropertyId/anlage-v.csv?jahr=@Year">CSV</a>
+            <a class="button" href="/eigentuemer/objekte/@PropertyId/anlage-v.csv?jahr=@Year">Als Tabelle herunterladen (CSV)</a>
         </Actions>
     </PageHeader>
 
