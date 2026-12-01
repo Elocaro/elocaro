@@ -30,6 +30,7 @@ public class TicketTests(PostgresFixture postgres) : IAsyncLifetime
     private ClaimsPrincipal caretaker = null!;
     private ClaimsPrincipal otherCaretaker = null!;
     private Guid caretakerPerson;
+    private Guid tradespersonPerson;
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -48,12 +49,12 @@ public class TicketTests(PostgresFixture postgres) : IAsyncLifetime
         Validate(await leases.CreateAsync(new LeaseCreation { RentalUnitId = unit1, Start = Today, TenantIds = [annaPerson], BaseRent = 650m }, Ct));
         Validate(await leases.CreateAsync(new LeaseCreation { RentalUnitId = unit2, Start = Today, TenantIds = [benPerson], BaseRent = 700m }, Ct));
         caretakerPerson = Validate(await people.CreateAsync(new PersonInput { FirstName = "Hans", LastName = "Meier", Email = "hans@example.de", ContactType = ContactType.Caretaker }, null, Ct));
-        var otherPerson = Validate(await people.CreateAsync(new PersonInput { FirstName = "Udo", LastName = "Klein", Email = "udo@example.de", ContactType = ContactType.Tradesperson }, null, Ct));
+        tradespersonPerson = Validate(await people.CreateAsync(new PersonInput { FirstName = "Udo", LastName = "Klein", Email = "udo@example.de", ContactType = ContactType.Tradesperson }, null, Ct));
 
         anna = await LinkedAccountAsync(annaPerson, "anna@example.de", Roles.Tenant);
         ben = await LinkedAccountAsync(benPerson, "ben@example.de", Roles.Tenant);
         caretaker = await LinkedAccountAsync(caretakerPerson, "hans@example.de", Roles.Caretaker);
-        otherCaretaker = await LinkedAccountAsync(otherPerson, "udo@example.de", Roles.Tradesperson);
+        otherCaretaker = await LinkedAccountAsync(tradespersonPerson, "udo@example.de", Roles.Tradesperson);
         admin = Account(await AccountAsync("chef@example.de", Roles.Admin), Roles.Admin);
     }
 
@@ -139,7 +140,7 @@ public class TicketTests(PostgresFixture postgres) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Caretakers_and_contractor_links_do_not_learn_the_name_of_the_reporting_tenant()
+    public async Task Tradespeople_and_contractor_links_do_not_learn_the_name_of_the_reporting_tenant_but_caretakers_do()
     {
         var id = Validate(await With<ITickets, Result>(t => t.ReportAsync(anna, Report("Wasserhahn tropft"), [], Ct)));
         Validate(await With<ITickets, Result>(t => t.AssignAsync(admin, id, caretakerPerson, null, Ct)));
@@ -148,16 +149,24 @@ public class TicketTests(PostgresFixture postgres) : IAsyncLifetime
         var created = await With<IContractorLinks, LinkCreation>(l => l.CreateAsync(admin, id, "Firma Müller", 7, Ct));
         var token = created.Url![(created.Url!.LastIndexOf('/', StringComparison.Ordinal) + 1)..];
 
-        var asService = (await With<ITickets, TicketView?>(t => t.GetAsync(caretaker, id, Ct)))!;
+        var asCaretaker = (await With<ITickets, TicketView?>(t => t.GetAsync(caretaker, id, Ct)))!;
         var asAdmin = (await With<ITickets, TicketView?>(t => t.GetAsync(admin, id, Ct)))!;
         var viaLink = (await With<IContractorLinks, ContractorTicket?>(l => l.GetAsync(token, Ct)))!;
 
-        Assert.Equal("Mieter", asService.Row.Reporter);
-        Assert.Equal("Mieter", asService.Comments[0].Author);
-        Assert.NotEqual("Mieter", asService.Comments[1].Author);
-        Assert.Equal("Mieter", viaLink.Comments[0].Author);
+        // The caretaker belongs to the landlord's staff and needs the name for the appointment.
+        Assert.Equal("Anna Schmidt", asCaretaker.Row.Reporter);
+        Assert.NotEqual("Mieter", asCaretaker.Comments[0].Author);
+        Assert.Equal("Anna Schmidt", (await With<ITickets, IReadOnlyList<TicketRow>>(t => t.ListAsync(caretaker, true, Ct))).Single().Reporter);
         Assert.Equal("Anna Schmidt", asAdmin.Row.Reporter);
-        Assert.Equal("Mieter", (await With<ITickets, IReadOnlyList<TicketRow>>(t => t.ListAsync(caretaker, true, Ct))).Single().Reporter);
+
+        // A contractor link only learns that a tenant reported the ticket.
+        Assert.Equal("Mieter", viaLink.Comments[0].Author);
+
+        // A tradesperson with an account is treated like the link.
+        var viaTradesperson = Validate(await With<ITickets, Result>(t => t.ReportAsync(anna, Report("Heizung kalt"), [], Ct)));
+        Validate(await With<ITickets, Result>(t => t.AssignAsync(admin, viaTradesperson, tradespersonPerson, null, Ct)));
+        var asTradesperson = (await With<ITickets, TicketView?>(t => t.GetAsync(otherCaretaker, viaTradesperson, Ct)))!;
+        Assert.Equal("Mieter", asTradesperson.Row.Reporter);
     }
 
     [Fact]

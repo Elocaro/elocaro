@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Elocaro.Infrastructure.Tickets;
 
 /// <summary>
-/// What caretakers, tradespeople and contractor links may know about the tenant who reported a ticket: that a tenant did, not who.
+/// What tradespeople and contractor links may know about the tenant who reported a ticket: that a tenant did, not who (caretakers see the name).
 /// Their name is also hidden from the comments the tenant wrote.
 /// </summary>
 internal static class TicketPrivacy

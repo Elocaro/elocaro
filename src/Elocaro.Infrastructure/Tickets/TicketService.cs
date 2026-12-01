@@ -38,7 +38,7 @@ internal sealed class TicketService(ElocaroDbContext db, IMailSender mail, IOpti
             .OrderBy(t => t.Status == TicketStatus.Closed).ThenByDescending(t => t.Urgency).ThenByDescending(t => t.ReportedAt)
             .ToListAsync(cancellationToken);
         var rows = await RowsAsync(tickets, cancellationToken);
-        return viewer == Viewer.Service ? [.. rows.Select(TicketPrivacy.ForService)] : rows;
+        return HidesReporter(viewer, user) ? [.. rows.Select(TicketPrivacy.ForService)] : rows;
     }
 
     public async Task<TicketView?> GetAsync(ClaimsPrincipal user, Guid id, CancellationToken cancellationToken = default)
@@ -51,8 +51,9 @@ internal sealed class TicketService(ElocaroDbContext db, IMailSender mail, IOpti
         }
 
         var row = (await RowsAsync([ticket], cancellationToken))[0];
-        var reporterUser = viewer == Viewer.Service ? await TicketPrivacy.ReporterUserAsync(db, ticket, cancellationToken) : null;
-        if (viewer == Viewer.Service)
+        var hideReporter = HidesReporter(viewer, user);
+        var reporterUser = hideReporter ? await TicketPrivacy.ReporterUserAsync(db, ticket, cancellationToken) : null;
+        if (hideReporter)
         {
             row = TicketPrivacy.ForService(row);
         }
@@ -61,7 +62,7 @@ internal sealed class TicketService(ElocaroDbContext db, IMailSender mail, IOpti
             .Where(c => c.TicketId == id && (viewer == Viewer.Admin || !c.IsInternal)).OrderBy(c => c.CreatedAt).ToListAsync(cancellationToken);
         var photos = await db.Set<TicketPhoto>().AsNoTracking().Where(p => p.TicketId == id).OrderBy(p => p.CreatedAt).ToListAsync(cancellationToken);
         var commentIds = comments.Select(c => c.Id).ToHashSet();
-        var views = comments.Select(c => new TicketCommentView(c.Id, viewer == Viewer.Service ? TicketPrivacy.AuthorFor(c, reporterUser) : c.AuthorName, c.Text, c.IsInternal, c.CreatedAt, photos.Where(p => p.CommentId == c.Id).Select(p => p.FileId).ToList())).ToList();
+        var views = comments.Select(c => new TicketCommentView(c.Id, hideReporter ? TicketPrivacy.AuthorFor(c, reporterUser) : c.AuthorName, c.Text, c.IsInternal, c.CreatedAt, photos.Where(p => p.CommentId == c.Id).Select(p => p.FileId).ToList())).ToList();
         var canComment = ticket.Status != TicketStatus.Closed;
         IReadOnlyList<TicketStatus> statuses = viewer switch
         {
@@ -305,6 +306,10 @@ internal sealed class TicketService(ElocaroDbContext db, IMailSender mail, IOpti
 
         await db.SaveChangesAsync(cancellationToken);
     }
+
+    // Caretakers belong to the landlord's own staff and need the name for the appointment; tradespeople only learn that a tenant reported it.
+    private static bool HidesReporter(Viewer viewer, ClaimsPrincipal user) =>
+        viewer == Viewer.Service && !user.IsInRole(Roles.Caretaker);
 
     private async Task<(Viewer Viewer, List<Guid> Persons)> ViewerAsync(ClaimsPrincipal user, CancellationToken cancellationToken)
     {
