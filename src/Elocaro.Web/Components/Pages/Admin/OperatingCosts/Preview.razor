@@ -336,6 +336,8 @@ var result = preview.Result;
 </InteractiveShell>
 
 @code {
+    private readonly LoadLock loadLock = new();
+
     private OperatingCostPreview? preview;
     private IReadOnlyDictionary<string, decimal>? previousTotals;
     private string? errorText;
@@ -362,7 +364,9 @@ var result = preview.Result;
         await LoadAsync();
     }
 
-    private async Task LoadAsync()
+    private Task LoadAsync() => loadLock.RunAsync(LoadCoreAsync);
+
+    private async Task LoadCoreAsync()
     {
         errorText = null;
         preview = null;

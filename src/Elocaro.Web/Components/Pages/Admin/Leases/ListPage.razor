@@ -49,6 +49,8 @@
 </InteractiveShell>
 
 @code {
+    private readonly LoadLock loadLock = new();
+
     private IReadOnlyList<LeaseOverview>? leases;
     private bool all;
 
@@ -68,5 +70,5 @@
         await LoadAsync();
     }
 
-    private async Task LoadAsync() => leases = await Admin.ListAsync(!all);
+    private Task LoadAsync() => loadLock.RunAsync(async () => leases = await Admin.ListAsync(!all));
 }

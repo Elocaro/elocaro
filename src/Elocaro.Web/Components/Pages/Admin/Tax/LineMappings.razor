@@ -40,6 +40,8 @@
 </InteractiveShell>
 
 @code {
+    private readonly LoadLock loadLock = new();
+
     private readonly ActionGate gate = new();
 
     private IReadOnlyList<LineMappingRow> rows = [];
@@ -63,7 +65,9 @@
         await LoadAsync();
     }
 
-    private async Task LoadAsync()
+    private Task LoadAsync() => loadLock.RunAsync(LoadCoreAsync);
+
+    private async Task LoadCoreAsync()
     {
         rows = await Admin.GetMappingAsync(year);
         lines = rows.ToDictionary(r => r.Category, r => (int?)r.LineNumber);

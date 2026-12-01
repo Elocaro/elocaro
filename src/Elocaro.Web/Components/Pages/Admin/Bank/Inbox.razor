@@ -93,6 +93,8 @@
 </InteractiveShell>
 
 @code {
+    private readonly LoadLock loadLock = new();
+
     private readonly ActionGate gate = new();
 
     private const int PageSize = 50;
@@ -128,7 +130,9 @@
         await LoadAsync();
     }
 
-    private async Task LoadAsync()
+    private Task LoadAsync() => loadLock.RunAsync(LoadCoreAsync);
+
+    private async Task LoadCoreAsync()
     {
         rows = await Assignment.InboxAsync(accountId);
         hasAny = rows.Count > 0 || (await Bank.TransactionsAsync(new TransactionQuery(accountId))).Count > 0;

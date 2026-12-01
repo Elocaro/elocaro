@@ -60,6 +60,8 @@
 </InteractiveShell>
 
 @code {
+    private readonly LoadLock loadLock = new();
+
     private IReadOnlyList<PersonOverview> people = [];
     private string? search;
     private PersonFilter filter = PersonFilter.All;
@@ -103,7 +105,7 @@
         await LoadAsync();
     }
 
-    private async Task LoadAsync() => people = await Admin.SearchAsync(new PersonQuery(search, filter));
+    private Task LoadAsync() => loadLock.RunAsync(async () => people = await Admin.SearchAsync(new PersonQuery(search, filter)));
 
     private static string RoleText(PersonOverview person)
     {

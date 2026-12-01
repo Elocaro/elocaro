@@ -86,6 +86,8 @@
 </InteractiveShell>
 
 @code {
+    private readonly LoadLock loadLock = new();
+
     [CascadingParameter]
     private Task<AuthenticationState> Authentication { get; set; } = default!;
 
@@ -143,7 +145,9 @@
         await LoadAsync();
     }
 
-    private async Task LoadAsync()
+    private Task LoadAsync() => loadLock.RunAsync(LoadCoreAsync);
+
+    private async Task LoadCoreAsync()
     {
         var until = view == "monat" ? month.AddMonths(1).AddDays(7) : today.AddDays(days);
         var all = await Admin.ListAsync(user!, until);

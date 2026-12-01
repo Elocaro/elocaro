@@ -26,6 +26,8 @@
 </InteractiveShell>
 
 @code {
+    private readonly LoadLock loadLock = new();
+
     private static readonly IReadOnlyList<DocumentCategory?> categories = Enum.GetValues<DocumentCategory>().Select(c => (DocumentCategory?)c).ToList();
 
     private IReadOnlyList<DocumentRow>? lines;
@@ -58,5 +60,5 @@
         await LoadAsync();
     }
 
-    private async Task LoadAsync() => lines = await Storage.SearchAsync(new DocumentQuery(search, category));
+    private Task LoadAsync() => loadLock.RunAsync(async () => lines = await Storage.SearchAsync(new DocumentQuery(search, category)));
 }

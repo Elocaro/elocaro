@@ -68,6 +68,8 @@
 </InteractiveShell>
 
 @code {
+    private readonly LoadLock loadLock = new();
+
     private IReadOnlyList<ReceiptRow>? receipts;
     private ReceiptOptions? selection;
     private int? year;
@@ -144,5 +146,5 @@
         await LoadAsync();
     }
 
-    private async Task LoadAsync() => receipts = await Receipts.SearchAsync(new ReceiptQuery(year, propertyId, costType, unpaid, split, search));
+    private Task LoadAsync() => loadLock.RunAsync(async () => receipts = await Receipts.SearchAsync(new ReceiptQuery(year, propertyId, costType, unpaid, split, search)));
 }

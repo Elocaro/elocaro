@@ -253,6 +253,8 @@ var result = w.Preview.Result;
 </InteractiveShell>
 
 @code {
+    private readonly LoadLock loadLock = new();
+
     private StatementWizard? wizard;
     private IReadOnlyList<WizardSetupItem>? setup;
     private IReadOnlyList<string>? errors;
@@ -296,7 +298,9 @@ var result = w.Preview.Result;
     // Year and threshold start a load each, and a fast second change would run both on the one database context of the page (which allows one operation at a time and ends the circuit otherwise).
     private readonly SemaphoreSlim loading = new(1, 1);
 
-    private async Task LoadAsync()
+    private Task LoadAsync() => loadLock.RunAsync(LoadAllAsync);
+
+    private async Task LoadAllAsync()
     {
         await loading.WaitAsync();
         try

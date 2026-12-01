@@ -93,6 +93,8 @@
 </InteractiveShell>
 
 @code {
+    private readonly LoadLock loadLock = new();
+
     private readonly ActionGate gate = new();
 
     private static readonly IReadOnlyList<TransactionStatus?> statuses = Enum.GetValues<TransactionStatus>().Select(s => (TransactionStatus?)s).ToList();
@@ -219,7 +221,7 @@
         await LoadAsync();
     }
 
-    private async Task LoadAsync() => transactions = await Bank.TransactionsAsync(new TransactionQuery(accountId, status, search, withoutReceipt));
+    private Task LoadAsync() => loadLock.RunAsync(async () => transactions = await Bank.TransactionsAsync(new TransactionQuery(accountId, status, search, withoutReceipt)));
 
     private async Task IgnoreAsync(TransactionRow row)
     {

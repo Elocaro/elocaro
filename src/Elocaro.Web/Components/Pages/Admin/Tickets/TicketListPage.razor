@@ -22,6 +22,8 @@
 </InteractiveShell>
 
 @code {
+    private readonly LoadLock loadLock = new();
+
     [CascadingParameter]
     private Task<AuthenticationState> Authentication { get; set; } = default!;
 
@@ -36,5 +38,5 @@
         await LoadAsync();
     }
 
-    private async Task LoadAsync() => rows = await Tickets.ListAsync((await Authentication).User, openOnly);
+    private Task LoadAsync() => loadLock.RunAsync(async () => rows = await Tickets.ListAsync((await Authentication).User, openOnly));
 }
