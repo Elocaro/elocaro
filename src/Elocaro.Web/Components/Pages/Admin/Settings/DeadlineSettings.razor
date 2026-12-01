@@ -85,6 +85,11 @@
             return;
         }
 
+        if (enable && calendarUrl is not null && !await Confirm.AskAsync("Neuen Link erzeugen", "Der bisherige Link funktioniert danach nicht mehr. Kalender, die ihn abonniert haben, erhalten keine Fristen mehr, bis Sie dort den neuen Link eintragen.", "Ja, neuen Link erzeugen"))
+        {
+            return;
+        }
+
         var result = await Admin.RenewCalendarLinkAsync(enable);
         errors = result.Succeeded ? null : result.Errors;
         await LoadLinkAsync();

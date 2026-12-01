@@ -73,8 +73,8 @@ internal sealed class LegalReferences(ElocaroDbContext db, IModuleState modules,
     private static string Fingerprint(LegalReference reference) => $"{reference.Value}|{reference.AsOf}";
 
     /// <summary>
-    /// A note for the very value that is shown is displayed. For the CO₂ levels it also settles the "check" state for a year: the
-    /// landlord took the responsibility of comparing them with the law. The degree days are a placeholder and stay "check".
+    /// A note for the very value that is shown is displayed. It also settles the "check" state for the period of the value (see
+    /// <see cref="SettledByCheck"/>): the landlord took the responsibility of comparing it with the source. The degree days are a placeholder and stay "check".
     /// </summary>
     private static LegalReference WithCheck(LegalReference reference, LegalReferenceCheck? check, DateOnly today)
     {
@@ -84,10 +84,22 @@ internal sealed class LegalReferences(ElocaroDbContext db, IModuleState modules,
         }
 
         var shown = reference with { CheckedBy = check.CheckedBy, CheckedOn = check.CheckedOn, CheckSource = check.Source };
-        return reference.Key == "carbon" && reference.Status == LegalReferenceStatus.Check && check.CheckedOn.AddYears(1) >= today
+        return reference.Status == LegalReferenceStatus.Check && SettledByCheck(reference, check, today)
             ? shown with { Status = LegalReferenceStatus.Current, Note = null }
             : shown;
     }
+
+    /// <summary>
+    /// Whether a check note is recent enough to settle the "check" state: CO₂ levels for a year, the base rate within its half-year and the
+    /// consumer price index within its monthly publication cycle. The degree-day placeholder is never settled.
+    /// </summary>
+    private static bool SettledByCheck(LegalReference reference, LegalReferenceCheck check, DateOnly today) => reference.Key switch
+    {
+        "carbon" => check.CheckedOn.AddYears(1) >= today,
+        "base-rate" when reference.NextCheck is { } next => check.CheckedOn >= next.AddMonths(-6),
+        "cpi" when reference.NextCheck is { } next => check.CheckedOn >= next.AddMonths(-1),
+        _ => false,
+    };
 
     /// <summary>The Basiszinssatz (§ 247 BGB) changes on 1 January and 1 July.</summary>
     private async Task<LegalReference> BaseRateAsync(DateOnly today, CancellationToken cancellationToken)

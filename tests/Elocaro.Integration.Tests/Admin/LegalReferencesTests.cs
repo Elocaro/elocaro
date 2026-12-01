@@ -44,6 +44,23 @@ public class LegalReferencesTests(PostgresFixture postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_check_note_settles_an_outdated_looking_base_rate_for_the_half_year()
+    {
+        await SaveBaseRateAsync(2.27m, new DateOnly(2026, 1, 1));
+        environment.Clock.SetUtcNow(new DateTimeOffset(2026, 7, 2, 9, 0, 0, TimeSpan.Zero));
+        Assert.Equal(LegalReferenceStatus.Check, (await ReferenceAsync("base-rate")).Status);
+
+        await MarkAsync("base-rate", "Bundesbank");
+
+        var settled = await ReferenceAsync("base-rate");
+        Assert.Equal(LegalReferenceStatus.Current, settled.Status);
+        Assert.Equal(new DateOnly(2026, 7, 2), settled.CheckedOn);
+
+        environment.Clock.SetUtcNow(new DateTimeOffset(2027, 1, 3, 9, 0, 0, TimeSpan.Zero));
+        Assert.Equal(LegalReferenceStatus.Check, (await ReferenceAsync("base-rate")).Status);
+    }
+
+    [Fact]
     public async Task Cpi_is_missing_without_values_and_stale_when_a_published_month_is_missing()
     {
         Assert.Equal(LegalReferenceStatus.Missing, (await ReferenceAsync("cpi")).Status);

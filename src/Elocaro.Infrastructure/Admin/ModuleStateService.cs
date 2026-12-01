@@ -94,7 +94,7 @@ internal sealed class ModuleStateService(IServiceScopeFactory scopes, TimeProvid
             var settings = await db.Set<ModuleSettings>().OrderBy(m => m.CreatedAt).FirstOrDefaultAsync(cancellationToken);
             if (settings is null)
             {
-                settings = new ModuleSettings();
+                settings = new ModuleSettings { DisabledModules = [.. ModuleCatalog.DefaultOff.Select(m => m.ToString())] };
                 db.Add(settings);
             }
 

@@ -224,7 +224,7 @@ Nach der Ersteinrichtung (Administrator und Zwei-Faktor-Anmeldung) führt das Da
 6. **Buchhaltung:** Beginn der automatischen Monatsmieten (nur, solange er fehlt). Die Standardvorlagen legt Elocaro beim Start selbst an.
 7. **Zusammenfassung:** zeigt, was gespeichert und angelegt wird.
 
-„Später“ überspringt den Assistenten ohne Änderung; die Übersicht zeigt dann die Checkliste „So geht es los“. Unter Einstellungen → Module lässt er sich jederzeit erneut starten (`/verwaltung/einrichtung`; ohne die Einstiegsfrage). Bestehende Installationen behalten beim Update alle Module und werden nicht zum Assistenten geleitet.
+„Später“ überspringt den Assistenten ohne Änderung der Module (Module, die standardmäßig aus sind, wie Interessenten, bleiben aus); die Übersicht zeigt dann die Checkliste „So geht es los“. Unter Einstellungen → Module lässt er sich jederzeit erneut starten (`/verwaltung/einrichtung`; ohne die Einstiegsfrage). Bestehende Installationen behalten beim Update alle Module und werden nicht zum Assistenten geleitet.
 
 ## Bankumsätze zuordnen
 

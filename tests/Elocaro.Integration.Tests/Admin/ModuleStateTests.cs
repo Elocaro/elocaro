@@ -54,4 +54,18 @@ public class ModuleStateTests(PostgresFixture postgres) : IAsyncLifetime
         Assert.Contains("Dunning", stored.DisabledModules);
         Assert.NotNull(stored.SetupCompletedAt);
     }
+
+    [Fact]
+    public async Task Skipping_the_wizard_on_a_fresh_installation_keeps_the_default_off_modules_off()
+    {
+        await State.SkipSetupAsync(Ct);
+
+        Assert.True(State.SetupCompleted);
+        foreach (var module in ModuleCatalog.DefaultOff)
+        {
+            Assert.False(State.IsEnabled(module));
+        }
+
+        Assert.True(State.IsEnabled(AppModule.Bank));
+    }
 }

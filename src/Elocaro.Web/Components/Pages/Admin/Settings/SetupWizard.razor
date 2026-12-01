@@ -13,8 +13,11 @@
 @inject Notifier Notify
 @inject IDialogService Dialogs
 @inject NavigationManager Navigation
+@inject Confirmations Confirm
+@inject TimeProvider Clock
 
 <InteractiveShell>
+    <NavigationLock OnBeforeInternalNavigation="ConfirmLeaveAsync" ConfirmExternalNavigation="@Dirty" />
     <PageHeader Title="Einrichtungsassistent" Subtitle="In wenigen Schritten ist Elocaro auf Sie zugeschnitten und das Wichtigste angelegt." />
 
     <ErrorList Errors="errors" />
@@ -223,6 +226,18 @@
     private Guid? createdProperty;
     private SetupProfile profile = SetupProfile.Few;
     private int step;
+    private bool leaving;
+
+    // Past the welcome page the answers would be lost when the page is left.
+    private bool Dirty => !leaving && step > 0;
+
+    private async Task ConfirmLeaveAsync(LocationChangingContext context)
+    {
+        if (Dirty && !await Confirm.AskAsync("Einrichtung verlassen", "Ihre Angaben im Assistenten sind noch nicht gespeichert und gehen verloren. Die Seite trotzdem verlassen?", "Ja, verlassen"))
+        {
+            context.PreventNavigation();
+        }
+    }
     private readonly LandlordProfileInput profileInput = new();
     private readonly PropertyInput propertyInput = new();
     private readonly List<SetupUnitRow> unitRows = [];
@@ -334,13 +349,35 @@
 
         if (needsProfile && !string.IsNullOrWhiteSpace(profileInput.Name))
         {
-            await LandlordProfiles.SaveAsync(profileInput);
-            needsProfile = false;
+            try
+            {
+                await LandlordProfiles.SaveAsync(profileInput);
+                needsProfile = false;
+            }
+            catch (Elocaro.Domain.Common.RuleViolationException ex)
+            {
+                problems.Add($"Absenderdaten: {ex.Message}");
+            }
         }
 
         if (needsProperty && createProperty && !string.IsNullOrWhiteSpace(propertyInput.Name))
         {
             await CreatePropertyAsync(problems);
+        }
+
+        if (problems.Count == 0 && accountingOpen && DateOnly.TryParseExact(accountingMonth + "-01", "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var accountingStart))
+        {
+            try
+            {
+                var finance = await Finance.GetAsync();
+                finance.AccountingStart = accountingStart;
+                await Finance.SaveAsync(finance);
+                await Accounts.GenerateChargesAsync();
+            }
+            catch (Elocaro.Domain.Common.RuleViolationException ex)
+            {
+                problems.Add($"Buchhaltung: {ex.Message}");
+            }
         }
 
         if (problems.Count > 0)
@@ -349,59 +386,21 @@
             return;
         }
 
+        // Marked as completed only after everything else worked, so a failed run can be repeated.
         await State.SaveAsync(choices!.Where(c => c.On).Select(c => c.Module), completeSetup: true, options!.Where(o => o.On).Select(o => o.Option));
 
-        if (accountingOpen && DateOnly.TryParseExact(accountingMonth + "-01", "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var accountingStart))
-        {
-            var finance = await Finance.GetAsync();
-            finance.AccountingStart = accountingStart;
-            await Finance.SaveAsync(finance);
-            await Accounts.GenerateChargesAsync();
-        }
-
         Notify.Success("Die Einrichtung ist abgeschlossen.");
+        leaving = true;
         Navigation.NavigateTo("/verwaltung");
     }
 
-    private async Task CreatePropertyAsync(List<string> problems)
-    {
-        if (createdProperty is null)
-        {
-            var created = await Properties.CreateAsync(propertyInput);
-            if (!created.Succeeded)
-            {
-                problems.AddRange(created.Errors);
-                return;
-            }
-
-            createdProperty = created.Id;
-        }
-
-        // On a retry the property exists already; units that were created before are not created twice.
-        var existing = (await Properties.GetAsync(createdProperty!.Value))?.Units.Select(u => u.Name).ToHashSet(StringComparer.OrdinalIgnoreCase) ?? [];
-        foreach (var row in unitRows.Where(r => !string.IsNullOrWhiteSpace(r.Name) && !existing.Contains(r.Name.Trim())))
-        {
-            var unit = await Properties.CreateUnitAsync(createdProperty.Value, new UnitInput { Name = row.Name.Trim() });
-            if (!unit.Succeeded)
-            {
-                problems.AddRange(unit.Errors.Select(e => $"{row.Name}: {e}"));
-                continue;
-            }
-
-            if (row.Area is > 0)
-            {
-                var area = await Properties.SetUnitAreaAsync(unit.Id!.Value, new AreaInput { From = new DateOnly(DateTime.Today.Year - 1, 1, 1), Area = row.Area });
-                if (!area.Succeeded)
-                {
-                    problems.AddRange(area.Errors.Select(e => $"{row.Name}: {e}"));
-                }
-            }
-        }
-    }
+    private async Task CreatePropertyAsync(List<string> problems) =>
+        createdProperty = await SetupPropertyCreator.CreateAsync(Properties, propertyInput, unitRows, createdProperty, Elocaro.Domain.Common.GermanTime.Today(Clock.GetUtcNow()), problems);
 
     private async Task LaterAsync()
     {
         await State.SkipSetupAsync();
+        leaving = true;
         Navigation.NavigateTo("/verwaltung");
     }
 }
