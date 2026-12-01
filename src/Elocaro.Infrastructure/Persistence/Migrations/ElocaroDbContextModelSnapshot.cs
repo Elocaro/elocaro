@@ -17,7 +17,7 @@ partial class ElocaroDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261130235553_PaymentFiles";
+    public override string LastMigrationId => "20261201001043_ReturnedDirectDebits";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -916,6 +916,10 @@ partial class ElocaroDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("numeric(18,2)")
                     .HasColumnName("amount");
 
+                b.Property<Guid?>("ChargeId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("charge_id");
+
                 b.Property<Guid?>("CostItemId")
                     .HasColumnType("uuid")
                     .HasColumnName("cost_item_id");
@@ -979,6 +983,9 @@ partial class ElocaroDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Id")
                     .HasName("pk_transaction_assignments");
+
+                b.HasIndex("ChargeId")
+                    .HasDatabaseName("ix_transaction_assignments_charge_id");
 
                 b.HasIndex("CostItemId")
                     .HasDatabaseName("ix_transaction_assignments_cost_item_id");
@@ -2506,6 +2513,10 @@ partial class ElocaroDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(500)")
                     .HasColumnName("purpose");
 
+                b.Property<Guid?>("ReversesPaymentId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("reverses_payment_id");
+
                 b.Property<uint>("Version")
                     .IsConcurrencyToken()
                     .ValueGeneratedOnAddOrUpdate()
@@ -2517,6 +2528,9 @@ partial class ElocaroDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("ChargeId")
                     .HasDatabaseName("ix_payments_charge_id");
+
+                b.HasIndex("ReversesPaymentId")
+                    .HasDatabaseName("ix_payments_reverses_payment_id");
 
                 b.HasIndex("LeaseId", "Date")
                     .HasDatabaseName("ix_payments_lease_id_date");
@@ -9963,6 +9977,12 @@ partial class ElocaroDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("Elocaro.Domain.Bank.TransactionAssignment", b =>
             {
+                b.HasOne("Elocaro.Domain.Finance.Charge", null)
+                    .WithMany()
+                    .HasForeignKey("ChargeId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_transaction_assignments_charges_charge_id");
+
                 b.HasOne("Elocaro.Domain.Receipts.CostItem", null)
                     .WithMany()
                     .HasForeignKey("CostItemId")

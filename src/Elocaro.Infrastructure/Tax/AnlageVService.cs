@@ -206,7 +206,7 @@ internal sealed class AnlageVService(
                 }
             }
 
-            foreach (var payout in leasePayments.Where(z => z.Amount < 0 && z.Date.Year == year))
+            foreach (var payout in leasePayments.Where(z => z.Amount < 0 && !z.IsReversal && z.Date.Year == year))
             {
                 postings.Add(new AnlageVPosting(AnlageVCategory.Refunds, payout.Date, payout.Purpose ?? "Auszahlung an Mieter", payout.Amount, AnlageVSource.Payment, payout.Id, leaseId));
             }

@@ -7,9 +7,11 @@ using Elocaro.Application.Leases;
 using Elocaro.Application.People;
 using Elocaro.Application.Properties;
 using Elocaro.Application.Receipts;
+using Elocaro.Application.Tax;
 using Elocaro.Domain.Bank;
 using Elocaro.Domain.Bank.Matching;
 using Elocaro.Domain.Finance;
+using Elocaro.Domain.Tax;
 using Elocaro.Infrastructure.Persistence;
 using Elocaro.Integration.Tests.Infrastructure;
 using Microsoft.EntityFrameworkCore;
@@ -430,6 +432,69 @@ public class PaymentAssignmentTests(PostgresFixture postgres) : IAsyncLifetime
         var result = await WithAsync<IPaymentAssignment, Result>(a => a.AssignAsync(id, [new AssignmentPartInput { LeaseId = lease }], Ct));
 
         Assert.Contains("wieder geöffnet", result.Errors.Single(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_returned_direct_debit_cancels_the_payment_reopens_the_rent_and_books_the_fee()
+    {
+        var paid = await TransactionAsync(new DateOnly(2026, 1, 3), 770m, "Anna Schmidt", TenantIban, "Miete 01/26");
+        Validate(await WithAsync<IPaymentAssignment, Result>(a => a.AcceptAsync(paid, 0, Ct)));
+        Assert.DoesNotContain(await WithAsync<ITenantAccounts, IReadOnlyList<OpenItem>>(k => k.OpenItemsAsync(Ct)), p => p.Due.Month == 1);
+        var january = (await WithAsync<IAnlageVService, AnlageVReport?>(s => s.GetAsync(house, 2026, false, Ct)))!.Result.Income.Single(l => l.Info.Category == AnlageVCategory.BaseRent);
+        Assert.Equal(620m, january.Amount);
+
+        var returned = await TransactionAsync(new DateOnly(2026, 1, 20), -775m, "Anna Schmidt", TenantIban, "RUECKLASTSCHRIFT Miete 01/26 Konto nicht gedeckt");
+        var original = Assert.Single((await WithAsync<IPaymentAssignment, AssignmentOptions>(a => a.OptionsAsync(Ct))).ReversiblePayments);
+
+        var suggestion = Assert.Single((await WithAsync<IPaymentAssignment, AssignmentProposal?>(a => a.ProposalAsync(returned, Ct)))!.Suggestions);
+        Assert.Equal(SuggestionKind.DebitReturn, suggestion.Kind);
+        Validate(await WithAsync<IPaymentAssignment, Result>(a => a.AcceptAsync(returned, 0, Ct)));
+
+        // the rent is open again, the fee (excess of the return over the payment) is a claim against the tenant
+        var open = await WithAsync<ITenantAccounts, IReadOnlyList<OpenItem>>(k => k.OpenItemsAsync(Ct));
+        Assert.Equal(770m, open.Where(p => p.Due.Month == 1 && p.Kind != ChargeType.ReturnedDebitFee).Sum(p => p.Open));
+        var fee = Assert.Single(open, p => p.Kind == ChargeType.ReturnedDebitFee);
+        Assert.Equal(5m, fee.Open);
+        var account1 = (await WithAsync<ITenantAccounts, TenantAccount?>(k => k.GetAsync(lease, Ct)))!;
+        Assert.Equal((4 * 770m) + 5m, account1.Balance);
+        Assert.Contains(account1.Entries, e => e is { EntryType: EntryType.Payment, Text: "Rücklastschrift: RUECKLASTSCHRIFT Miete 01/26 Konto nicht gedeckt" });
+        var assignment = Assert.Single(await WithAsync<IPaymentAssignment, IReadOnlyList<AssignmentView>>(a => a.AssignmentsAsync(returned, Ct)));
+        Assert.Equal(("Rücklastschrift", -775m), (assignment.Kind, assignment.Amount));
+
+        // a cancelled payment is neither rent income nor a payout in the tax evaluation
+        var report = (await WithAsync<IAnlageVService, AnlageVReport?>(s => s.GetAsync(house, 2026, false, Ct)))!;
+        Assert.Equal(0m, report.Result.Income.Single(l => l.Info.Category == AnlageVCategory.BaseRent).Amount);
+        Assert.Equal(0m, report.Result.Income.Single(l => l.Info.Category == AnlageVCategory.Refunds).Amount);
+
+        // the payment cannot be taken back twice, and its own assignment stays while the return exists
+        var again = await TransactionAsync(new DateOnly(2026, 1, 21), -770m, "Anna Schmidt", TenantIban, "RUECKLASTSCHRIFT");
+        Assert.False((await WithAsync<IPaymentAssignment, Result>(a => a.AssignAsync(again, [new AssignmentPartInput { ReversedPaymentId = original.Id }], Ct))).Succeeded);
+        Assert.Contains("Rücklastschrift", (await WithAsync<IPaymentAssignment, Result>(a => a.UnassignAsync(paid, Ct))).Errors.Single(), StringComparison.Ordinal);
+
+        // undoing the return restores the payment and removes the fee
+        Validate(await WithAsync<IPaymentAssignment, Result>(a => a.UnassignAsync(returned, Ct)));
+        Assert.DoesNotContain(await WithAsync<ITenantAccounts, IReadOnlyList<OpenItem>>(k => k.OpenItemsAsync(Ct)), p => p.Due.Month == 1);
+        Assert.Equal((3 * 770m), (await WithAsync<ITenantAccounts, TenantAccount?>(k => k.GetAsync(lease, Ct)))!.Balance);
+    }
+
+    [Fact]
+    public async Task A_returned_direct_debit_without_a_fee_and_with_a_wrong_amount()
+    {
+        var paid = await TransactionAsync(new DateOnly(2026, 1, 3), 770m, "Anna Schmidt", TenantIban, "Miete 01/26");
+        Validate(await WithAsync<IPaymentAssignment, Result>(a => a.AcceptAsync(paid, 0, Ct)));
+        var original = Assert.Single((await WithAsync<IPaymentAssignment, AssignmentOptions>(a => a.OptionsAsync(Ct))).ReversiblePayments);
+        var income = await TransactionAsync(new DateOnly(2026, 1, 20), 770m, "Anna Schmidt", TenantIban, "Zahlung");
+        var tooLow = await TransactionAsync(new DateOnly(2026, 1, 20), -700m, "Anna Schmidt", TenantIban, "Rückbuchung");
+        var exact = await TransactionAsync(new DateOnly(2026, 1, 21), -770m, "Anna Schmidt", TenantIban, "Rückbuchung");
+
+        Assert.False((await WithAsync<IPaymentAssignment, Result>(a => a.AssignAsync(income, [new AssignmentPartInput { ReversedPaymentId = original.Id }], Ct))).Succeeded);
+        Assert.False((await WithAsync<IPaymentAssignment, Result>(a => a.AssignAsync(tooLow, [new AssignmentPartInput { ReversedPaymentId = original.Id }], Ct))).Succeeded);
+        Assert.False((await WithAsync<IPaymentAssignment, Result>(a => a.AssignAsync(exact, [new AssignmentPartInput { ReversedPaymentId = Guid.NewGuid() }], Ct))).Succeeded);
+        Validate(await WithAsync<IPaymentAssignment, Result>(a => a.AssignAsync(exact, [new AssignmentPartInput { ReversedPaymentId = original.Id }], Ct)));
+
+        Assert.DoesNotContain(await WithAsync<ITenantAccounts, IReadOnlyList<OpenItem>>(k => k.OpenItemsAsync(Ct)), p => p.Kind == ChargeType.ReturnedDebitFee);
+        Assert.Equal(4 * 770m, (await WithAsync<ITenantAccounts, TenantAccount?>(k => k.GetAsync(lease, Ct)))!.Balance);
+        Assert.Empty((await WithAsync<IPaymentAssignment, AssignmentOptions>(a => a.OptionsAsync(Ct))).ReversiblePayments);
     }
 
     private async Task<Guid> TransactionAsync(DateOnly date, decimal amount, string? name, string? iban, string purpose)

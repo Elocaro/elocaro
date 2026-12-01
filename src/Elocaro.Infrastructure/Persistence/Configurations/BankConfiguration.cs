@@ -111,6 +111,7 @@ internal sealed class TransactionAssignmentConfiguration : IEntityTypeConfigurat
         builder.ToTable("transaction_assignments");
         builder.HasOne<Transaction>().WithMany().HasForeignKey(a => a.TransactionId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Payment>().WithMany().HasForeignKey(a => a.PaymentId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Charge>().WithMany().HasForeignKey(a => a.ChargeId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Receipt>().WithMany().HasForeignKey(a => a.ReceiptId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<CostItem>().WithMany().HasForeignKey(a => a.CostItemId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Elocaro.Domain.Tax.Loan>().WithMany().HasForeignKey(a => a.LoanId).OnDelete(DeleteBehavior.Restrict);

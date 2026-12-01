@@ -278,6 +278,26 @@ public sealed class Payment : Entity
     /// <summary>Tenant's designation of payment (§ 366 Abs. 1 BGB): settle this claim first.</summary>
     public Guid? ChargeId { get; set; }
 
+    /// <summary>
+    /// A returned direct debit: this booking takes back the payment with this id (same lease, opposite amount). Both bookings stay in the account but
+    /// leave the allocation, so the claims the payment had settled are open again. Neither counts as income or as a payout.
+    /// </summary>
+    public Guid? ReversesPaymentId { get; private set; }
+
+    public bool IsReversal => ReversesPaymentId is not null;
+
+    /// <summary>The booking of a returned direct debit (<c>Rücklastschrift</c>) for <paramref name="original"/>, dated with the day the bank booked the return.</summary>
+    public static Payment ReversalOf(Payment original, DateOnly date)
+    {
+        ArgumentNullException.ThrowIfNull(original);
+        if (original.Amount <= 0 || original.IsReversal)
+        {
+            throw new RuleViolationException("Nur eine eingegangene Zahlung lässt sich durch eine Rücklastschrift stornieren.");
+        }
+
+        return new Payment(original.LeaseId, date, -original.Amount, PaymentOrigin.Bank) { ReversesPaymentId = original.Id };
+    }
+
     public void Update(DateOnly date, decimal amount)
     {
         Date = date;

@@ -288,6 +288,7 @@ internal sealed class TenantAccounts(ElocaroDbContext db, TimeProvider clock) : 
                 throw new RuleViolationException("Zahlungen aus dem Bankimport werden über die Zuordnung des Umsatzes geändert.");
             }
 
+            await EnsureNotReversedAsync(payment.Id, cancellationToken);
             if (input.ChargeId is { } specific && !await db.Set<Charge>().AnyAsync(s => s.Id == specific && s.LeaseId == payment.LeaseId, cancellationToken))
             {
                 throw new RuleViolationException("Die gewählte Forderung gehört nicht zu diesem Mietverhältnis.");
@@ -310,10 +311,19 @@ internal sealed class TenantAccounts(ElocaroDbContext db, TimeProvider clock) : 
                 throw new RuleViolationException("Zahlungen aus dem Bankimport werden über die Zuordnung des Umsatzes geändert.");
             }
 
+            await EnsureNotReversedAsync(payment.Id, cancellationToken);
             db.Remove(payment);
             await db.SaveChangesAsync(cancellationToken);
             return payment.Id;
         });
+
+    private async Task EnsureNotReversedAsync(Guid paymentId, CancellationToken cancellationToken)
+    {
+        if (await db.Set<Payment>().AnyAsync(z => z.ReversesPaymentId == paymentId, cancellationToken))
+        {
+            throw new RuleViolationException("Die Zahlung wurde durch eine Rücklastschrift storniert und lässt sich nicht mehr ändern. Machen Sie zuerst die Zuordnung der Rücklastschrift im Bankabgleich rückgängig.");
+        }
+    }
 
     public Task<IReadOnlyList<OpenItem>> OpenItemsAsync(CancellationToken cancellationToken = default) => OpenItemsAsync(null, cancellationToken);
 
@@ -360,6 +370,13 @@ internal sealed class TenantAccounts(ElocaroDbContext db, TimeProvider clock) : 
     /// <summary>Receivables: positive charges and payouts; credits: payments and credit notes.</summary>
     internal static AllocationResult Allocate(IReadOnlyCollection<Charge> charges, IReadOnlyCollection<Payment> payments, AllocationOrder order)
     {
+        // A returned direct debit takes the payment back: both bookings leave the allocation, so the claims the payment had settled are open again.
+        var reversed = payments.Where(z => z.ReversesPaymentId is not null).SelectMany(z => new[] { z.Id, z.ReversesPaymentId!.Value }).ToHashSet();
+        if (reversed.Count > 0)
+        {
+            payments = [.. payments.Where(z => !reversed.Contains(z.Id))];
+        }
+
         var claims = charges.Where(s => s.Amount > 0).Select(s => new AllocationItem(s.Id, s.Due, s.Amount, s.Rank, s.Automatic))
             .Concat(payments.Where(z => z.Amount < 0).Select(z => new AllocationItem(z.Id, z.Date, -z.Amount)));
         var credit = payments.Where(z => z.Amount > 0).Select(z => new AllocationItem(z.Id, z.Date, z.Amount, Designation: z.ChargeId))
@@ -405,7 +422,7 @@ internal sealed class TenantAccounts(ElocaroDbContext db, TimeProvider clock) : 
     /// <summary>On the same day: components of the monthly rent in a fixed order, then other receivables.</summary>
     private static int RankOrder(Charge s) => s.Component is { } b ? (int)b : 100;
 
-    private static string PaymentText(Payment z) => (z.Amount < 0 ? "Auszahlung" : "Zahlung") + (z.Purpose is { } purpose ? $": {purpose}" : "");
+    private static string PaymentText(Payment z) => (z.IsReversal ? "Rücklastschrift" : z.Amount < 0 ? "Auszahlung" : "Zahlung") + (z.Purpose is { } purpose ? $": {purpose}" : "");
 
     internal static string DefaultText(ChargeType kind) => kind switch
     {

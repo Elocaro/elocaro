@@ -109,7 +109,7 @@ else if (options is not null)
             <p class="small">Zur Anrechnung siehe <HelpTerm Term="Verrechnungsreihenfolge" />.</p>
         }
         <p class="small">
-            @(income ? "Ein Umsatz kann auf mehrere Mietverhältnisse oder Forderungen verteilt werden (z. B. Sammelzahlung für mehrere Monate)." : "Ein Umsatz kann auf mehrere Kostenarten oder Objekte verteilt werden.")
+            @(income ? "Ein Umsatz kann auf mehrere Mietverhältnisse oder Forderungen verteilt werden (z. B. Sammelzahlung für mehrere Monate)." : "Ein Umsatz kann auf mehrere Kostenarten oder Objekte verteilt werden. Die Rückbuchung einer Lastschrift ordnen Sie als „Rücklastschrift“ der stornierten Zahlung zu: Die Zahlung gilt dann als nicht geleistet und die Forderungen sind wieder offen.")
             Die Teilbeträge müssen zusammen genau den Umsatz von @Format.Money(Math.Abs(u.Amount)) ergeben; ein leerer Betrag erhält den Rest.
             @(income ? "Ohne bestimmte Forderung werden Zahlungen in der festgelegten Reihenfolge angerechnet; Teilzahlungen bleiben offen, Überzahlungen werden Guthaben." : "Ohne vorhandenen Beleg wird ein neuer Beleg für den Umsatz angelegt; die Datei kann später ergänzt werden.")
         </p>
@@ -237,6 +237,11 @@ else if (options is not null)
             return "Nach Verrechnungsreihenfolge";
         }
 
+        if (part.ReversedPaymentId is { } reversed)
+        {
+            return "Rücklastschrift: " + (options!.ReversiblePayments.FirstOrDefault(p => p.Id == reversed)?.Text ?? "");
+        }
+
         if (part.LoanId is { } loan)
         {
             return "Darlehensrate: " + (options!.Loans.FirstOrDefault(l => l.Id == loan)?.Text ?? "");
@@ -269,7 +274,16 @@ else if (options is not null)
         RenderFragment fields = @<text>
             <AppNumberField T="decimal?" @bind-Value="part.Amount" Label="Betrag" Suffix="€" Hint="Leer = Rest" />
             <AppSelect T="string" @bind-Value="part.Target" Label="@(Income ? "Mietverhältnis oder Forderung" : "Auszahlung an Mieter (optional)")" Items="targetKeys" Text="TargetText" EmptyText="@(Income ? "– bitte wählen –" : "– keine, Kostenposition –")" />
-            @if (!Income && options!.Loans.Count > 0)
+            @if (!Income && options!.ReversiblePayments.Count > 0 && part.LoanId is null)
+            {
+                <OptionSelect @bind-Value="part.ReversedPaymentId" Label="Rücklastschrift: Zahlung stornieren (statt Kostenposition)" Options="options.ReversiblePayments.Select(o => (o.Id, o.Text)).ToList()" />
+                @if (part.ReversedPaymentId is not null)
+                {
+                    <AppNumberField T="decimal?" @bind-Value="part.ReturnFee" Label="Rücklastschriftgebühr" Suffix="€" Hint="Leer = Betrag der Rückbuchung abzüglich der Zahlung; wird dem Mieter als Forderung berechnet" />
+                }
+            }
+
+            @if (!Income && options!.Loans.Count > 0 && part.ReversedPaymentId is null)
             {
                 <OptionSelect @bind-Value="part.LoanId" Label="Darlehensrate (statt Kostenposition)" Options="options.Loans.Select(o => (o.Id, o.Text)).ToList()" />
                 @if (part.LoanId is not null)
@@ -278,7 +292,7 @@ else if (options is not null)
                 }
             }
 
-            @if (!Income && part.LoanId is null)
+            @if (!Income && part.LoanId is null && part.ReversedPaymentId is null)
             {
                 <CostTypeSelect @bind-Value="part.CostType" />
                 <OptionSelect @bind-Value="part.PropertyId" Label="Objekt" Options="options!.Properties.Select(o => (o.Id, o.Name)).ToList()" />

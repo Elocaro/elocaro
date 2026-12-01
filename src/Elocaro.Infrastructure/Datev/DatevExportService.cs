@@ -221,7 +221,7 @@ internal sealed class DatevExportService(ElocaroDbContext db, TimeProvider clock
                 bookings.Add(new DatevBooking(share.Date, share.Amount, true, bank, accounts[DatevAccountKeys.Income(category)], "", charge.Name, $"payment:{share.CreditId}:{share.ClaimId}"));
             }
 
-            foreach (var payout in leasePayments.Where(p => p.Amount < 0 && p.Date >= from && p.Date <= to))
+            foreach (var payout in leasePayments.Where(p => p.Amount < 0 && !p.IsReversal && p.Date >= from && p.Date <= to))
             {
                 bookings.Add(new DatevBooking(payout.Date, -payout.Amount, false, bank, accounts[DatevAccountKeys.Income(AnlageVCategory.Refunds)], "", payout.Purpose ?? "Auszahlung an Mieter", $"payout:{payout.Id}"));
             }

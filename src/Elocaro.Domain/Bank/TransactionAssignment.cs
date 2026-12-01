@@ -36,6 +36,9 @@ public sealed class TransactionAssignment : Entity
     /// <summary>Interest share of the instalment; the rest (<c>|Amount| - LoanInterest</c>) repays the loan.</summary>
     public decimal? LoanInterest { get; set; }
 
+    /// <summary>A returned direct debit: the fee claim against the tenant created with the assignment (removed again on undo).</summary>
+    public Guid? ChargeId { get; set; }
+
     /// <summary>The receipt was created with the assignment (and is removed again on undo if it stays empty).</summary>
     public bool ReceiptCreated { get; set; }
 

@@ -33,13 +33,19 @@ public sealed record LeaseCandidate(
 /// <summary>Earlier expense assignment, used to recognize recurring payees.</summary>
 public sealed record ExpenseHistory(string? CounterpartyIban, string? CounterpartyName, string CostType, Guid PropertyId, Guid? UnitId, bool Allocable);
 
-public sealed record MatchContext(IReadOnlyList<MatchRule> Rules, IReadOnlyList<LeaseCandidate> Leases, IReadOnlyList<ExpenseHistory> History);
+/// <summary>An incoming payment of a lease that a returned direct debit could take back (not yet cancelled).</summary>
+public sealed record ReversiblePayment(Guid PaymentId, Guid LeaseId, decimal Amount, DateOnly Date);
+
+public sealed record MatchContext(IReadOnlyList<MatchRule> Rules, IReadOnlyList<LeaseCandidate> Leases, IReadOnlyList<ExpenseHistory> History, IReadOnlyList<ReversiblePayment>? Returnable = null);
 
 public enum SuggestionKind
 {
     Lease = 0,
     Expense = 1,
     Ignore = 2,
+
+    /// <summary>The bank returned a direct debit: the transaction takes back <see cref="MatchSuggestion.PaymentId"/>.</summary>
+    DebitReturn = 3,
 }
 
 /// <summary>Part of an incoming payment; with <see cref="ChargeId"/> the part settles exactly this charge, otherwise the allocation order decides.</summary>
@@ -54,6 +60,9 @@ public sealed record MatchSuggestion(SuggestionKind Kind, int Score, IReadOnlyLi
     public Guid? LeaseId { get; init; }
 
     public IReadOnlyList<SuggestedPart> Parts { get; init; } = [];
+
+    /// <summary>Returned direct debit: the payment it cancels.</summary>
+    public Guid? PaymentId { get; init; }
 
     public string? CostType { get; init; }
 
@@ -103,12 +112,79 @@ public static class PaymentMatcher
                 .OrderByDescending(s => s.Score).ThenBy(s => s.LeaseId)
                 .Take(MaxSuggestions));
         }
-        else if (transaction.Amount < 0 && rule is null && FromHistory(transaction, context.History) is { } history)
+        else if (transaction.Amount < 0)
         {
-            result.Add(history);
+            result.AddRange(ReturnedDebits(transaction, context));
+            if (rule is null && result.Count == 0 && FromHistory(transaction, context.History) is { } history)
+            {
+                result.Add(history);
+            }
         }
 
         return result.Take(MaxSuggestions).ToList();
+    }
+
+    /// <summary>Largest fee a bank may charge on top of a returned direct debit that still counts as the same booking.</summary>
+    private const decimal MaxReturnFee = 25m;
+
+    private static readonly string[] ReturnMarkers =
+    [
+        "rücklastschrift", "ruecklastschrift", "rucklastschrift", "rückbelastung", "ruckbelastung", "rueckbelastung", "lastschriftrückgabe", "lastschriftrueckgabe",
+        "retoure", "returned debit", "return debit", "sepa return", "rücklast", "ruecklast",
+    ];
+
+    /// <summary>
+    /// A returned direct debit: the text names a return (Rücklastschrift, Rückbelastung, return) and an earlier payment fits the amount. The amount of the
+    /// return may exceed the payment by the bank fee; the name of the tenant and the age of the payment add to the score.
+    /// </summary>
+    private static IEnumerable<MatchSuggestion> ReturnedDebits(MatchInput transaction, MatchContext context)
+    {
+        var text = $"{transaction.Purpose} {transaction.CounterpartyName}";
+        var marked = ReturnMarkers.Any(marker => text.Contains(marker, StringComparison.OrdinalIgnoreCase)) || TextMatching.Tokens(text).Any(t => t is "return" or "rtrn");
+        if (!marked || context.Returnable is not { Count: > 0 } payments)
+        {
+            return [];
+        }
+
+        var returned = -transaction.Amount;
+        var counterTokens = TextMatching.Tokens(transaction.CounterpartyName);
+        var purposeTokens = TextMatching.Tokens(transaction.Purpose);
+        return payments
+            .Where(p => p.Amount <= returned && returned - p.Amount <= MaxReturnFee && p.Date <= transaction.BookingDate)
+            .Select(p =>
+            {
+                var lease = context.Leases.FirstOrDefault(l => l.LeaseId == p.LeaseId);
+                var reasons = new List<string> { "Rücklastschrift im Text" };
+                var score = 40;
+                if (returned == p.Amount)
+                {
+                    score += 30;
+                    reasons.Add("Betrag gleich der Zahlung");
+                }
+                else
+                {
+                    score += 20;
+                    reasons.Add($"Betrag {(returned - p.Amount).ToString("N2", CultureInfo.GetCultureInfo("de-DE"))} € über der Zahlung (Bankgebühr)");
+                }
+
+                if (lease is not null && lease.Tenants.Any(t => NameScore(t, counterTokens).Points > 0 || NameScore(t, purposeTokens).Points > 0))
+                {
+                    score += 20;
+                    reasons.Add("Mieter genannt");
+                }
+
+                var age = transaction.BookingDate.DayNumber - p.Date.DayNumber;
+                if (age <= 60)
+                {
+                    score += 10;
+                    reasons.Add($"Zahlung vom {p.Date.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture)}");
+                }
+
+                return new MatchSuggestion(SuggestionKind.DebitReturn, Math.Min(score, 100), reasons) { LeaseId = p.LeaseId, PaymentId = p.PaymentId };
+            })
+            .Where(s => s.Score >= MinimumScore)
+            .OrderByDescending(s => s.Score).ThenBy(s => s.PaymentId)
+            .Take(2);
     }
 
     private static MatchSuggestion? FromRule(MatchRule rule, MatchInput transaction, MatchContext context, IReadOnlyList<DateOnly> months)

@@ -31,6 +31,12 @@ public sealed class AssignmentPartForm
     /// <summary>Interest share of a loan instalment; <c>null</c> = according to the repayment plan.</summary>
     public decimal? LoanInterest { get; set; }
 
+    /// <summary>Returned direct debit: the payment this booking takes back.</summary>
+    public Guid? ReversedPaymentId { get; set; }
+
+    /// <summary>Returned direct debit: fee charged to the tenant; <c>null</c> = the excess of the returned amount.</summary>
+    public decimal? ReturnFee { get; set; }
+
     public string? Note { get; set; }
 
     public AssignmentPartForm Copy() => (AssignmentPartForm)MemberwiseClone();
@@ -65,6 +71,8 @@ public sealed class AssignmentPartForm
             ReceiptId = ReceiptId,
             LoanId = LoanId,
             LoanInterest = LoanId is null ? null : LoanInterest,
+            ReversedPaymentId = ReversedPaymentId,
+            ReturnFee = ReversedPaymentId is null ? null : ReturnFee,
             Note = string.IsNullOrWhiteSpace(Note) ? null : Note.Trim(),
         };
     }

@@ -79,7 +79,16 @@ internal sealed class PaymentAssignment(ElocaroDbContext db) : IPaymentAssignmen
                 var part = inputs[i];
                 try
                 {
-                    if (part.IsLoan)
+                    if (part.IsReturn)
+                    {
+                        if (part.LeaseId is not null || part.ChargeId is not null || part.IsCost || part.IsLoan)
+                        {
+                            throw new RuleViolationException("Eine Rücklastschrift lässt sich nicht zugleich einem Mieter, einer Kostenart oder einem Darlehen zuordnen.");
+                        }
+
+                        await AddReturnAsync(transaction, part, amounts[i], cancellationToken);
+                    }
+                    else if (part.IsLoan)
                     {
                         if (part.LeaseId is not null || part.ChargeId is not null || part.IsCost)
                         {
@@ -138,6 +147,8 @@ internal sealed class PaymentAssignment(ElocaroDbContext db) : IPaymentAssignmen
                     await db.SaveChangesAsync(cancellationToken);
                     return tracked.Id;
                 });
+            case SuggestionKind.DebitReturn:
+                return await AssignAsync(transactionId, [new AssignmentPartInput { ReversedPaymentId = suggestion.PaymentId }], cancellationToken);
             case SuggestionKind.Expense:
                 return await AssignAsync(transactionId,
                 [
@@ -164,6 +175,17 @@ internal sealed class PaymentAssignment(ElocaroDbContext db) : IPaymentAssignmen
 
             var assignments = await db.Set<TransactionAssignment>().Where(a => a.TransactionId == transactionId).ToListAsync(cancellationToken);
             var paymentIds = assignments.Where(a => a.PaymentId is not null).Select(a => a.PaymentId!.Value).ToList();
+            if (await db.Set<Payment>().AnyAsync(z => z.ReversesPaymentId != null && paymentIds.Contains(z.ReversesPaymentId.Value), cancellationToken))
+            {
+                throw new RuleViolationException("Die Zahlung dieses Umsatzes wurde durch eine Rücklastschrift storniert. Machen Sie zuerst die Zuordnung der Rücklastschrift rückgängig.");
+            }
+
+            var feeIds = assignments.Where(a => a.ChargeId is not null).Select(a => a.ChargeId!.Value).ToList();
+            foreach (var fee in await db.Set<Charge>().Where(s => feeIds.Contains(s.Id)).ToListAsync(cancellationToken))
+            {
+                db.Remove(fee);
+            }
+
             foreach (var payment in await db.Set<Payment>().Where(z => paymentIds.Contains(z.Id)).ToListAsync(cancellationToken))
             {
                 db.Remove(payment);
@@ -216,6 +238,10 @@ internal sealed class PaymentAssignment(ElocaroDbContext db) : IPaymentAssignmen
         var payments = await db.Set<Payment>().AsNoTracking().Where(z => paymentIds.Contains(z.Id)).ToDictionaryAsync(z => z.Id, cancellationToken);
         var leaseIds = payments.Values.Select(z => z.LeaseId).Distinct().ToList();
         var leases = await LeaseTextsAsync(leaseIds, cancellationToken);
+        var reversedIds = payments.Values.Where(z => z.ReversesPaymentId is not null).Select(z => z.ReversesPaymentId!.Value).ToList();
+        var reversed = await db.Set<Payment>().AsNoTracking().Where(z => reversedIds.Contains(z.Id)).ToDictionaryAsync(z => z.Id, cancellationToken);
+        var feeIds = assignments.Where(a => a.ChargeId is not null).Select(a => a.ChargeId!.Value).ToList();
+        var feeCharges = await db.Set<Charge>().AsNoTracking().Where(s => feeIds.Contains(s.Id)).ToDictionaryAsync(s => s.Id, s => s.Amount, cancellationToken);
         var chargeIds = payments.Values.Where(z => z.ChargeId is not null).Select(z => z.ChargeId!.Value).ToList();
         var charges = await db.Set<Charge>().AsNoTracking().Where(s => chargeIds.Contains(s.Id)).ToDictionaryAsync(s => s.Id, s => s.Name, cancellationToken);
 
@@ -231,9 +257,12 @@ internal sealed class PaymentAssignment(ElocaroDbContext db) : IPaymentAssignmen
         {
             if (a.PaymentId is { } paymentId && payments.TryGetValue(paymentId, out var payment))
             {
-                result.Add(new AssignmentView(a.Id, a.Amount, payment.Amount < 0 ? "Auszahlung" : "Zahlung", leases.GetValueOrDefault(payment.LeaseId, "?"),
-                    payment.ChargeId is { } chargeId && charges.TryGetValue(chargeId, out var charge) ? $"auf Forderung „{charge}“" : "Verrechnung nach Reihenfolge",
-                    $"/verwaltung/vertraege/{payment.LeaseId}/konto", false));
+                var detail = payment.ReversesPaymentId is { } reversedId
+                    ? $"storniert die Zahlung vom {(reversed.TryGetValue(reversedId, out var original) ? $"{original.Date.ToString("dd.MM.yyyy", German)} über {Money(original.Amount)}" : "?")}"
+                        + (a.ChargeId is { } feeId && feeCharges.TryGetValue(feeId, out var fee) ? $", Gebühr {Money(fee)} als Forderung gebucht" : "")
+                    : payment.ChargeId is { } chargeId && charges.TryGetValue(chargeId, out var charge) ? $"auf Forderung „{charge}“" : "Verrechnung nach Reihenfolge";
+                result.Add(new AssignmentView(a.Id, a.Amount, payment.IsReversal ? "Rücklastschrift" : payment.Amount < 0 ? "Auszahlung" : "Zahlung", leases.GetValueOrDefault(payment.LeaseId, "?"),
+                    detail, $"/verwaltung/vertraege/{payment.LeaseId}/konto", false));
             }
             else if (a.ReceiptId is { } receiptId && receipts.TryGetValue(receiptId, out var receipt) && receipt.Items.FirstOrDefault(p => p.Id == a.CostItemId) is { } item)
             {
@@ -275,10 +304,67 @@ internal sealed class PaymentAssignment(ElocaroDbContext db) : IPaymentAssignmen
                                  join o in db.Set<Property>().AsNoTracking() on d.PropertyId equals o.Id
                                  orderby o.Name, d.Bank
                                  select new { d.Id, d.Bank, d.LoanNumber, Property = o.Name }).ToListAsync(cancellationToken);
+        var alreadyReversed = await db.Set<Payment>().AsNoTracking().Where(z => z.ReversesPaymentId != null).Select(z => z.ReversesPaymentId!.Value).ToListAsync(cancellationToken);
+        var recent = await db.Set<Payment>().AsNoTracking().Where(z => z.Amount > 0 && z.ReversesPaymentId == null && !alreadyReversed.Contains(z.Id))
+            .OrderByDescending(z => z.Date).ThenByDescending(z => z.Id).Take(200).ToListAsync(cancellationToken);
+        var recentTexts = await LeaseTextsAsync([.. recent.Select(z => z.LeaseId).Distinct()], cancellationToken);
+        var reversible = recent.Select(z => new ReversiblePaymentOption(z.Id, z.LeaseId,
+            $"{recentTexts.GetValueOrDefault(z.LeaseId, "?")} · {Money(z.Amount)} vom {z.Date.ToString("dd.MM.yyyy", German)}", z.Amount)).ToList();
         return new AssignmentOptions(leases, charges, properties, units.Select(e => new ReferenceOption(e.Id, $"{e.Name} ({e.Property})")).ToList(), receipts)
         {
+            ReversiblePayments = reversible,
             Loans = loanOptions.Select(d => new LoanOption(d.Id, $"{d.Bank}{(string.IsNullOrWhiteSpace(d.LoanNumber) ? "" : $" ({d.LoanNumber})")} · {d.Property}")).ToList(),
         };
+    }
+
+    private async Task AddReturnAsync(Transaction transaction, AssignmentPartInput part, decimal amount, CancellationToken cancellationToken)
+    {
+        if (amount >= 0)
+        {
+            throw new RuleViolationException("Nur ein Ausgang (die Rückbuchung der Bank) lässt sich als Rücklastschrift zuordnen.");
+        }
+
+        var original = await db.Set<Payment>().AsNoTracking().SingleOrDefaultAsync(z => z.Id == part.ReversedPaymentId, cancellationToken)
+            ?? throw new RuleViolationException("Die zu stornierende Zahlung wurde nicht gefunden.");
+        if (await db.Set<Payment>().AnyAsync(z => z.ReversesPaymentId == original.Id, cancellationToken))
+        {
+            throw new RuleViolationException("Diese Zahlung wurde schon durch eine Rücklastschrift storniert.");
+        }
+
+        var returned = -amount;
+        if (original.Amount <= 0 || original.IsReversal)
+        {
+            throw new RuleViolationException("Nur eine eingegangene Zahlung lässt sich durch eine Rücklastschrift stornieren.");
+        }
+
+        if (returned < original.Amount)
+        {
+            throw new RuleViolationException($"Die Rückbuchung ({Money(returned)}) ist kleiner als die Zahlung ({Money(original.Amount)}). Teilrückbuchungen lassen sich nicht zuordnen.");
+        }
+
+        var fee = part.ReturnFee ?? returned - original.Amount;
+        if (fee < 0 || decimal.Round(fee, 2) != fee)
+        {
+            throw new RuleViolationException("Die Rücklastschriftgebühr darf nicht negativ sein und höchstens zwei Nachkommastellen haben.");
+        }
+
+        var date = transaction.ValueDate ?? transaction.BookingDate;
+        var reversal = Payment.ReversalOf(original, date);
+        var purpose = string.IsNullOrWhiteSpace(part.Note) ? transaction.Purpose : $"{part.Note.Trim()} ({transaction.Purpose})";
+        reversal.Purpose = string.IsNullOrWhiteSpace(purpose) ? null : purpose.Length > 500 ? purpose[..500] : purpose;
+        db.Add(reversal);
+        var assignment = new TransactionAssignment(transaction.Id, amount) { PaymentId = reversal.Id };
+        if (fee > 0)
+        {
+            var charge = new Charge(original.LeaseId, ChargeType.ReturnedDebitFee, date, fee, "Rücklastschriftgebühr")
+            {
+                Note = $"Rücklastschrift der Zahlung vom {original.Date:dd.MM.yyyy} über {Money(original.Amount)}.",
+            };
+            db.Add(charge);
+            assignment.ChargeId = charge.Id;
+        }
+
+        db.Add(assignment);
     }
 
     private async Task AddLoanInstalmentAsync(Transaction transaction, AssignmentPartInput part, decimal amount, CancellationToken cancellationToken)
@@ -463,6 +549,8 @@ internal sealed class PaymentAssignment(ElocaroDbContext db) : IPaymentAssignmen
         {
             case SuggestionKind.Ignore:
                 return new SuggestionView(s.Kind, s.Score, s.Confidence, s.Reasons, "Ignorieren (privat)", []);
+            case SuggestionKind.DebitReturn:
+                return new SuggestionView(s.Kind, s.Score, s.Confidence, s.Reasons, "Rücklastschrift: " + context.Leases.GetValueOrDefault(s.LeaseId ?? Guid.Empty, "?"), []);
             case SuggestionKind.Expense:
                 var costType = CostTypes.Find(s.CostType ?? "")?.Name ?? s.CostType ?? "?";
                 var property = s.PropertyId is { } p ? context.Properties.GetValueOrDefault(p, "?") : "Objekt noch wählen";
@@ -487,7 +575,10 @@ internal sealed class PaymentAssignment(ElocaroDbContext db) : IPaymentAssignmen
         var defaults = (await db.Set<BankAccount>().AsNoTracking().ToListAsync(cancellationToken))
             .Where(k => k.PropertyIds.Count == 1).ToDictionary(k => k.Id, k => k.PropertyIds[0]);
         var properties = await db.Set<Property>().AsNoTracking().ToDictionaryAsync(o => o.Id, o => o.Name, cancellationToken);
-        return new AssignmentContext(new MatchContext(rules, data.Candidates, history), data.Descriptions, defaults, properties);
+        var returnable = (await db.Set<Payment>().AsNoTracking().Where(z => z.Amount > 0 && z.ReversesPaymentId == null && !db.Set<Payment>().Any(r => r.ReversesPaymentId == z.Id))
+                .OrderByDescending(z => z.Date).Take(500).ToListAsync(cancellationToken))
+            .Select(z => new ReversiblePayment(z.Id, z.LeaseId, z.Amount, z.Date)).ToList();
+        return new AssignmentContext(new MatchContext(rules, data.Candidates, history, returnable), data.Descriptions, defaults, properties);
     }
 
     private async Task<LeaseData> LoadLeasesAsync(CancellationToken cancellationToken)

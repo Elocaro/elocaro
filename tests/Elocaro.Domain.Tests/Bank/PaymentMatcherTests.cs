@@ -21,6 +21,23 @@ public class PaymentMatcherTests
         new(new DateOnly(2026, month, 4), amount, name, iban, purpose);
 
     [Fact]
+    public void A_returned_direct_debit_is_recognized_from_the_text_and_proposes_the_payment_with_the_matching_amount()
+    {
+        var anna = Lease(Guid.NewGuid(), "Wohnung 2", "Anna", "Schmidt", 770m, null, IbanA);
+        var paid = new ReversiblePayment(Guid.NewGuid(), anna.LeaseId, 770m, new DateOnly(2026, 3, 3));
+        var other = new ReversiblePayment(Guid.NewGuid(), anna.LeaseId, 400m, new DateOnly(2026, 2, 3));
+        var context = new MatchContext([], [anna], [], [other, paid]);
+
+        var best = Assert.Single(PaymentMatcher.Suggest(new MatchInput(new DateOnly(2026, 3, 8), -775.50m, "Anna Schmidt", IbanA, "RUECKLASTSCHRIFT Miete 03/26 Konto nicht gedeckt"), context));
+
+        Assert.Equal((SuggestionKind.DebitReturn, paid.PaymentId, anna.LeaseId), (best.Kind, best.PaymentId, best.LeaseId));
+        Assert.True(best.Score >= 70);
+        Assert.Contains(best.Reasons, r => r.Contains("Bankgebühr", StringComparison.Ordinal));
+        // without a return marker in the text nothing is proposed
+        Assert.Empty(PaymentMatcher.Suggest(new MatchInput(new DateOnly(2026, 3, 8), -770m, "Anna Schmidt", IbanA, "Rückzahlung Kaution"), context));
+    }
+
+    [Fact]
     public void Counter_IBAN_name_amount_and_purpose_lead_to_a_high_score_with_reasons()
     {
         var anna = Lease(Guid.NewGuid(), "Wohnung 2", "Anna", "Schmidt", 770m, [Rent(2026, 3, 620m), Rent(2026, 3, 150m, "Nebenkosten")], IbanA);
