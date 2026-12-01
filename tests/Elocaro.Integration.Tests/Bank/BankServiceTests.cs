@@ -82,6 +82,20 @@ public class BankServiceTests(PostgresFixture postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Abandoned_previews_do_not_pile_up_in_the_log()
+    {
+        var account = await AccountAsync();
+        var first = Validate(await WithAsync(b => b.CreatePreviewAsync(account, "mt940.sta", TestFile("mt940.sta"), null, Ct)));
+
+        var again = Validate(await WithAsync(b => b.CreatePreviewAsync(account, "mt940.sta", TestFile("mt940.sta"), null, Ct)));
+
+        Assert.NotEqual(first, again);
+        var log = await WithAsync(b => b.ImportsAsync(account, Ct));
+        Assert.Equal([again], log.Select(i => i.Id));
+        Assert.Null(await WithAsync(b => b.PreviewAsync(first, Ct)));
+    }
+
+    [Fact]
     public async Task Unreadable_file_is_rejected()
     {
         var account = await AccountAsync();

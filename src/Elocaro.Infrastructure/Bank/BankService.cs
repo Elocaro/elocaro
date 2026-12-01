@@ -17,10 +17,13 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Elocaro.Infrastructure.Bank;
 
-internal sealed class BankService(ElocaroDbContext db, IDataProtectionProvider protection) : IBankService
+internal sealed class BankService(ElocaroDbContext db, IDataProtectionProvider protection, TimeProvider clock) : IBankService
 {
     /// <summary>Bank statements are small; larger files are almost certainly something else.</summary>
     internal const int MaxFileSize = 10 * 1024 * 1024;
+
+    /// <summary>Previews older than this are removed when the next file is uploaded.</summary>
+    private const int StalePreviewDays = 7;
 
     public async Task<IReadOnlyList<BankAccountRow>> AccountsAsync(CancellationToken cancellationToken = default)
     {
@@ -100,6 +103,12 @@ internal sealed class BankService(ElocaroDbContext db, IDataProtectionProvider p
 
             var read = await ReadAsync(content, string.IsNullOrWhiteSpace(profile) ? null : profile, cancellationToken);
             var import = new BankImport(bankAccountId, Path.GetFileName(fileName), content, read.Format, read.Profile);
+
+            // Previews that were never imported or discarded would pile up in the log: drop a repeated upload of the same file and old leftovers.
+            var name = import.FileName;
+            var stale = clock.GetUtcNow().AddDays(-StalePreviewDays);
+            db.RemoveRange(await db.Set<BankImport>()
+                .Where(i => i.BankAccountId == bankAccountId && i.Status == ImportStatus.Preview && (i.FileName == name || i.CreatedAt < stale)).ToListAsync(cancellationToken));
             db.Add(import);
             await db.SaveChangesAsync(cancellationToken);
             return import.Id;

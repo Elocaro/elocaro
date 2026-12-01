@@ -345,7 +345,7 @@ var datei = await pdfErzeugung.ErzeugenUndAblegenAsync(auftrag, "Abrechnung 2025
 
 ### Bank: Konten & Datei-Import
 
-- `BankAccount` (IBAN geprüft und eindeutig, Typ Mietkonto/Darlehen/Rücklage, Objekte als `uuid[]`), `Transaction` (Betrag positiv = Eingang, Gegenseite, Verwendungszweck, EREF/MREF/CRED, Status offen/zugeordnet/ignoriert), `BankImport` (Vorschau → importiert, Importprotokoll; die Datei liegt nur bis zum Import in der Datenbank).
+- `BankAccount` (IBAN geprüft und eindeutig, Typ Mietkonto/Darlehen/Rücklage, Objekte als `uuid[]`), `Transaction` (Betrag positiv = Eingang, Gegenseite, Verwendungszweck, EREF/MREF/CRED, Status offen/zugeordnet/ignoriert), `BankImport` (Vorschau → importiert, Importprotokoll; die Datei liegt nur bis zum Import in der Datenbank). Eine nie importierte Vorschau bleibt im Protokoll, bis dieselbe Datei erneut hochgeladen wird oder die Vorschau älter als 7 Tage ist; beim nächsten Hochladen auf dasselbe Konto wird sie entfernt.
 - Parser in `Infrastructure/Bank/Import` (`BankFileReader` erkennt das Format):
   - **camt.053** (`Camt053Parser`): Elemente über den lokalen Namen, daher .001.02 bis .08; vorgemerkte Einträge (PDNG) übersprungen, Sammler je `TxDtls` zerlegt; XML ohne DTD/externe Entitäten.
   - **MT940** (`Mt940Parser`): Feld 61 (Valuta, Buchungsdatum über den Jahreswechsel), Feld 86 strukturiert (?00, ?20–?29/?60–?63, ?30–?33).
