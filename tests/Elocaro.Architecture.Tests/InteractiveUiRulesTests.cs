@@ -99,11 +99,40 @@ public partial class InteractiveUiRulesTests
         AssertNone(violations, "Own components take simple parameters and EventCallbacks, no MudBlazor types, so that they can be replaced (docs/ui.md, Interaktive Seiten)");
     }
 
+    [Fact]
+    public void Actions_that_return_a_Task_run_through_ActionGate()
+    {
+        // A second click starts the same handler again while the first one awaits; the gate (docs/ui.md, "Aktionen sperren während der Ausführung") refuses it.
+        var violations = Files
+            .Where(f => !f.Path.StartsWith("Account/", StringComparison.Ordinal) && f.Path is not ("Common/FormDialog.razor" or "Common/Wizard.razor") && !f.Text.Contains("FormName=", StringComparison.Ordinal))
+            .SelectMany(f => UngatedHandlers().Matches(f.Markup)
+                .Select(m => (f, name: m.Groups["name"].Value))
+                .Where(x => !x.name.StartsWith("Cancel", StringComparison.Ordinal) && Regex.IsMatch(x.f.Text, $@"Task(<[^>]*>)?\s+{x.name}\s*\(", RegexOptions.None, TimeSpan.FromSeconds(1)))
+                .Select(x => $"{x.f.Path}: {x.name}"))
+            .Distinct()
+            .Order(StringComparer.Ordinal)
+            .ToList();
+        AssertNone(violations, "Bind handlers that save, send or delete as OnClick=\"@(() => gate.RunAsync(Handler))\" / OnValidSubmit=\"@(() => gate.RunAsync(Handler))\" with a page-level ActionGate, so that a double click does not run them twice");
+    }
+
+    [Fact]
+    public void FormDialog_and_Wizard_refuse_a_second_submit_in_the_handler()
+    {
+        foreach (var path in new[] { "Common/FormDialog.razor", "Common/Wizard.razor" })
+        {
+            var text = Files.Single(f => f.Path == path).Text;
+            Assert.True(Regex.IsMatch(text, @"if \((saving|busy)\)\s*\{\s*return;", RegexOptions.None, TimeSpan.FromSeconds(1)), $"{path} must check its busy flag at the start of the handler, not only through disabled buttons");
+        }
+    }
+
     private static bool UsesMudBlazor(Type type) =>
         type.Assembly.GetName().Name == "MudBlazor" || (type.HasElementType && UsesMudBlazor(type.GetElementType()!)) || type.GetGenericArguments().Any(UsesMudBlazor);
 
     private static void AssertNone(List<string> violations, string advice) =>
         Assert.True(violations.Count == 0, $"{advice}:\n{string.Join("\n", violations)}");
+
+    [GeneratedRegex(@"(?:OnClick|OnValidSubmit|OnSubmit)=""(?<name>\w+)""", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex UngatedHandlers();
 
     [GeneratedRegex(@"SupplyParameterFromForm|@formname", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
     private static partial Regex FormBinding();

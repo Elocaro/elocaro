@@ -240,6 +240,28 @@ public class FinanceBrowserTests(PostgresFixture postgres) : BrowserTestBasis(po
     }
 
     [Fact]
+    public async Task A_double_click_on_Zahlung_buchen_books_the_payment_only_once()
+    {
+        await SetUpAsync(monthsAgo: 1, new FinanceSettingsInput { AccountingStart = FirstOfMonth(-1) });
+        var lease = await LeaseIdAsync();
+        var page = await OpenAsync($"/verwaltung/vertraege/{lease}/konto?zahlung=erfassen");
+
+        await WithScreenshotOnFailureAsync(page, async () =>
+        {
+            var dialog = page.Locator(".mud-dialog");
+            await dialog.GetByLabel("Betrag", new() { Exact = true }).FillAsync("100,5");
+            // Both clicks leave the browser before the server answers the first one (a real double click is slower, but the same race).
+            await dialog.GetByRole(AriaRole.Button, new() { Name = "Zahlung buchen" }).EvaluateAsync("button => { button.click(); button.click(); }");
+            await ExpectSnackbarAsync(page, "Die Zahlung wurde gebucht.");
+            await Assertions.Expect(dialog).ToBeHiddenAsync();
+
+            var payments = 0;
+            await App.WithDbAsync(async db => payments = await db.Set<Elocaro.Domain.Finance.Payment>().CountAsync(TestContext.Current.CancellationToken));
+            Assert.Equal(1, payments);
+        });
+    }
+
+    [Fact]
     public async Task Approval_sends_the_reminder_by_mail_and_offers_the_pdf()
     {
         await SetUpAsync(monthsAgo: 1, new FinanceSettingsInput { AccountingStart = FirstOfMonth(-1), ReminderFee = 0m });

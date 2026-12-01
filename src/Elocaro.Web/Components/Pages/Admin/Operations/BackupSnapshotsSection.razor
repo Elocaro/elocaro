@@ -86,7 +86,6 @@
 
 @code {
     private readonly ActionGate gate = new();
-
     /// <summary><see cref="TargetId"/> is <c>null</c> for the target of the server configuration.</summary>
     private sealed record SnapshotEntry(Guid? TargetId, string TargetName, BackupSnapshotRow Row);
 
@@ -211,11 +210,6 @@
 
     private async Task RunAsync(Func<Task> work)
     {
-        if (busy)
-        {
-            return;
-        }
-
         busy = true;
         try
         {

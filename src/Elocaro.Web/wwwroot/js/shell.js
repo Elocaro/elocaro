@@ -233,7 +233,10 @@
 
     document.addEventListener('submit', (event) => {
         const form = event.target;
-        if (!(form instanceof HTMLFormElement) || form.method.toLowerCase() !== 'post' || form.hasAttribute('data-allow-resubmit')) {
+        // Only forms the server handles on its own (an action URL, or a named form of a static page). The EditForm of an interactive
+        // page or dialog also says method="post", but the circuit handles it and the page locks it with ActionGate.
+        const isStatic = form instanceof HTMLFormElement && (form.hasAttribute('action') || form.querySelector('input[name="_handler"]') !== null);
+        if (!isStatic || form.method.toLowerCase() !== 'post' || form.hasAttribute('data-allow-resubmit')) {
             return;
         }
 

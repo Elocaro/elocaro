@@ -264,7 +264,6 @@ else
 
 @code {
     private readonly ActionGate gate = new();
-
     /// <summary>The total of all rent components at each date on which one of them changes.</summary>
     private List<ChartPoint> RentHistory => [.. lease!.Components.Select(c => c.Validity.From).Distinct().Order()
         .Select(day => new ChartPoint(Format.Date(day), lease.Components.Where(c => c.Validity.Contains(day)).Sum(c => c.Amount)))];
