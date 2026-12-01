@@ -106,6 +106,22 @@ public class MeterTests
     }
 
     [Fact]
+    public void A_reading_date_in_the_future_is_rejected_when_recording_and_correcting()
+    {
+        var today = D(2026, 6, 1);
+        var meter = WaterMeter(D(2025, 12, 31), 100m);
+        var existing = meter.RecordReading(D(2026, 3, 1), 120m, ReadingType.Reading, "Max", today: today);
+
+        var recording = Assert.Throws<RuleViolationException>(() => meter.RecordReading(D(2027, 1, 1), 130m, ReadingType.Reading, "Max", today: today));
+        Assert.Contains("Zukunft", recording.Message, StringComparison.Ordinal);
+        Assert.Throws<RuleViolationException>(() => meter.UpdateReading(existing.Id, D(2026, 6, 2), 120m, ReadingType.Reading, null, today));
+        Assert.Equal(2, meter.Readings.Count);
+
+        meter.RecordReading(today, 130m, ReadingType.Reading, "Max", today: today);
+        meter.UpdateReading(existing.Id, D(2026, 3, 2), 120m, ReadingType.Reading, null, today);
+    }
+
+    [Fact]
     public void Readings_before_installation_or_duplicates_are_rejected()
     {
         var meter = WaterMeter(D(2025, 12, 31), 100m);

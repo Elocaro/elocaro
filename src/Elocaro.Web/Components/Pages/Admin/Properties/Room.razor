@@ -92,7 +92,7 @@ else
 
     private async Task DeleteAsync()
     {
-        if (!await Confirm.AskAsync("Zimmer löschen", "Das Zimmer wird gelöscht. Fortfahren?", "Ja, löschen"))
+        if (!await Confirm.AskAsync("Zimmer löschen", $"„{room!.Data.Name}“ ({room.UnitName}, {room.PropertyName}) wird gelöscht, ebenso seine Fotos. Fortfahren?", "Ja, löschen"))
         {
             return;
         }

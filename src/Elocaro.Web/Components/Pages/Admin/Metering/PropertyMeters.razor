@@ -19,7 +19,7 @@ else if (property is null)
 }
 else
 {
-    <PageHeader Title="Zähler" Back="@($"/verwaltung/objekte/{PropertyId}")" BackText="@property.Data.Name">
+    <PageHeader Title="Zähler" Subtitle="Zähler des Objekts, ihre letzten Stände und fällige Eichungen" Back="@($"/verwaltung/objekte/{PropertyId}")" BackText="@property.Data.Name">
         <Actions>
             <MudButton Variant="@(meter.Count == 0 ? Variant.Filled : Variant.Outlined)" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="@(() => gate.RunAsync(CreateAsync))" Disabled="@gate.Busy">Zähler hinzufügen</MudButton>
             @if (meter.Count > 0)

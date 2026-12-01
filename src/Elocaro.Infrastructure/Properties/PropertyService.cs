@@ -110,6 +110,12 @@ internal sealed class PropertyService(ElocaroDbContext db, IOccupancyLookup occu
             return Result.Failed("Das Objekt hat noch Einheiten. Bitte zuerst die Einheiten löschen.");
         }
 
+        var dependents = await DependentsAsync(id, cancellationToken);
+        if (dependents.Count > 0)
+        {
+            return Result.Failed($"Zum Objekt gehören noch {string.Join(", ", dependents)}. Bitte zuerst löschen oder einem anderen Objekt zuordnen, sonst bleiben sie ohne Objekt zurück.");
+        }
+
         db.RemoveRange(await db.Set<PropertyAssignment>().Where(z => z.PropertyId == id).ToListAsync(cancellationToken));
         db.Remove(property);
         await db.SaveChangesAsync(cancellationToken);
@@ -275,6 +281,46 @@ internal sealed class PropertyService(ElocaroDbContext db, IOccupancyLookup occu
             db.RemoveRange(db.Set<UnitPhoto>().Where(p => p.RentalUnitId == id).ToList());
         }, cancellationToken);
     }
+
+    /// <summary>Records that hang on a property and would be left without it (looked up by name so that the module needs no reference to the others).</summary>
+    private static readonly (string Type, string Label)[] DependentRecords =
+    [
+        ("Meter", "Zähler"),
+        ("Receipt", "Belege"),
+        ("Document", "Dokumente"),
+        ("Notice", "Aushänge"),
+        ("Ticket", "Meldungen"),
+        ("Loan", "Darlehen"),
+        ("SupplyContract", "Versorgungsverträge"),
+        ("BillingStatement", "Nebenkostenabrechnungen"),
+        ("MaintenanceDistribution", "Erhaltungsaufwand"),
+    ];
+
+    private async Task<IReadOnlyList<string>> DependentsAsync(Guid propertyId, CancellationToken cancellationToken)
+    {
+        var found = new List<string>();
+        var count = typeof(PropertyService).GetMethod(nameof(CountForPropertyAsync), System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+        foreach (var (name, label) in DependentRecords)
+        {
+            var type = db.Model.GetEntityTypes().FirstOrDefault(t => t.ClrType.Name == name && t.FindProperty("PropertyId") is not null);
+            if (type is null)
+            {
+                continue;
+            }
+
+            var number = await (Task<int>)count.MakeGenericMethod(type.ClrType).Invoke(this, [propertyId, cancellationToken])!;
+            if (number > 0)
+            {
+                found.Add($"{number} {label}");
+            }
+        }
+
+        return found;
+    }
+
+    private Task<int> CountForPropertyAsync<T>(Guid propertyId, CancellationToken cancellationToken)
+        where T : class =>
+        db.Set<T>().Where(e => EF.Property<Guid?>(e, "PropertyId") == propertyId).CountAsync(cancellationToken);
 
     private Task<bool> HasLeasesAsync(Guid rentalUnitId, CancellationToken cancellationToken) =>
         occupancies.HasLeasesAsync(rentalUnitId, cancellationToken);

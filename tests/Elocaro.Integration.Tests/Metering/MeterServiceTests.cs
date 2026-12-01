@@ -31,6 +31,7 @@ public class MeterServiceTests(PostgresFixture postgres) : IAsyncLifetime
     public async ValueTask InitializeAsync()
     {
         environment = await InfrastructureEnvironment.CreateAsync(postgres);
+        environment.Clock.SetUtcNow(new DateTimeOffset(2027, 2, 1, 9, 0, 0, TimeSpan.Zero)); // the readings of the tests lie in 2026 and early 2027
         await using var scope = environment.Services.CreateAsyncScope();
         var properties = scope.ServiceProvider.GetRequiredService<IPropertyService>();
         propertyId = Validate(await properties.CreateAsync(new PropertyInput { Name = "Lindenweg 3", Street = "Lindenweg 3", PostalCode = "50667", City = "Köln" }, Ct));
@@ -176,6 +177,34 @@ public class MeterServiceTests(PostgresFixture postgres) : IAsyncLifetime
         Assert.True(confirmed.Succeeded);
         var lastReading = (await WithAsync(v => v.GetAsync(meter, Ct)))!.Readings[0];
         Assert.Equal(("system", "Zähler klemmte"), (lastReading.ReadBy, lastReading.Note));
+    }
+
+    [Fact]
+    public async Task A_reading_in_the_future_is_refused_by_the_service_even_when_confirmed()
+    {
+        var meter = await CreateAsync("Kaltwasser Bad", "WZ-1", apartment1, main, 10m);
+        var tomorrow = GermanTime.Today(environment.Clock.GetUtcNow()).AddDays(1);
+
+        var result = await WithAsync(v => v.RecordReadingAsync(meter, new ReadingInput { Date = tomorrow, Value = 50m, Confirmed = true }, null, Ct));
+
+        Assert.False(result.Succeeded);
+        Assert.Contains("Zukunft", string.Join(' ', result.Errors), StringComparison.Ordinal);
+        Assert.Single((await WithAsync(v => v.GetAsync(meter, Ct)))!.Readings);
+    }
+
+    [Fact]
+    public async Task The_old_meter_of_a_replaced_meter_cannot_be_deleted_while_its_successor_exists()
+    {
+        var old = await CreateAsync("Kaltwasser Bad", "WZ-1", apartment1, main, 10m);
+        Validate(await WithAsync(v => v.ReplaceAsync(old, new ReplacementInput { Date = new DateOnly(2026, 2, 1), FinalReading = 20m, NewNumber = "WZ-2", InitialReading = 0m }, Ct)));
+        var successor = (await WithAsync(v => v.ListAsync(propertyId, false, Ct))).Single(z => z.Number == "WZ-2").Id;
+
+        var blocked = await WithAsync(v => v.DeleteAsync(old, Ct));
+
+        Assert.False(blocked.Succeeded);
+        Assert.Contains("WZ-2", string.Join(' ', blocked.Errors), StringComparison.Ordinal);
+        Validate(await WithAsync(v => v.DeleteAsync(successor, Ct)));
+        Validate(await WithAsync(v => v.DeleteAsync(old, Ct)));
     }
 
     [Fact]

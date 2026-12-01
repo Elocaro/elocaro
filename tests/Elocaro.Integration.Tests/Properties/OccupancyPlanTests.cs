@@ -71,6 +71,22 @@ public class OccupancyPlanTests(PostgresFixture postgres) : IAsyncLifetime
         Assert.Equal(["Zimmer 1"], details.Rooms!.Select(r => r.Name));
     }
 
+    [Fact]
+    public async Task A_room_that_is_only_an_additional_room_of_a_lease_cannot_be_deleted()
+    {
+        var house = Validate(await WithAsync<IPropertyService, Result>(s => s.CreateAsync(new PropertyInput { Name = "Lindenweg 3", Street = "Lindenweg 3", PostalCode = "50667", City = "Köln" }, Ct)));
+        var wg = Validate(await WithAsync<IPropertyService, Result>(s => s.CreateUnitAsync(house, new UnitInput { Name = "WG" }, Ct)));
+        var room1 = Validate(await WithAsync<IPropertyService, Result>(s => s.CreateRoomAsync(wg, new RoomInput { Name = "Zimmer 1" }, Ct)));
+        var room2 = Validate(await WithAsync<IPropertyService, Result>(s => s.CreateRoomAsync(wg, new RoomInput { Name = "Zimmer 2" }, Ct)));
+        var anna = Validate(await WithAsync<IPersonService, Result>(s => s.CreateAsync(new PersonInput { FirstName = "Anna", LastName = "Schmidt" }, null, Ct)));
+        Validate(await WithAsync<ILeaseService, Result>(s => s.CreateAsync(new LeaseCreation { RentalUnitId = room1, AdditionalRoomIds = [room2], Start = new DateOnly(2026, 1, 1), TenantIds = [anna], BaseRent = 500m }, Ct)));
+
+        var result = await WithAsync<IPropertyService, Result>(s => s.DeleteRoomAsync(room2, Ct));
+
+        Assert.False(result.Succeeded);
+        Assert.Contains("Mietverträge", string.Join(' ', result.Errors), StringComparison.Ordinal);
+    }
+
     private static Guid Validate(Result result)
     {
         Assert.True(result.Succeeded, string.Join(", ", result.Errors));

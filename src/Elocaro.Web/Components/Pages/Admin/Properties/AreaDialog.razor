@@ -39,6 +39,10 @@
     [Parameter]
     public string? AdditionalHint { get; set; }
 
+    /// <summary>The second value (heated area) is empty while it equals the first one, so it moves along with a changed living area instead of staying at the old value.</summary>
+    [Parameter]
+    public bool SecondaryFollowsArea { get; set; }
+
     /// <summary>The current values are pre-filled; the user only enters the cut-off date.</summary>
     [Parameter]
     public AreaReading? Current { get; set; }
@@ -46,7 +50,11 @@
     [CascadingParameter]
     private IMudDialogInstance MudDialog { get; set; } = default!;
 
-    protected override void OnInitialized() => input = new AreaInput { Area = Current?.Area, SecondaryArea = Current?.SecondaryArea };
+    protected override void OnInitialized() => input = new AreaInput
+    {
+        Area = Current?.Area,
+        SecondaryArea = SecondaryFollowsArea && Current is { } current && current.SecondaryArea == current.Area ? null : Current?.SecondaryArea,
+    };
 
     private void Cancel() => MudDialog.Cancel();
 

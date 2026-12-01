@@ -45,6 +45,7 @@
     private ReadingInput data = new();
     private IReadOnlyList<string>? errors;
     private IReadOnlyList<string>? warnings;
+    private (DateOnly? Date, decimal? Value) warned;
     private bool fixedDate;
 
     [Parameter, EditorRequired]
@@ -73,7 +74,13 @@
 
     private async Task SaveAsync()
     {
-        data.Confirmed = warnings is { Count: > 0 };
+        // A confirmation only counts for the value that was warned about; a changed date or value is checked again.
+        data.Confirmed = warnings is { Count: > 0 } && warned == (data.Date, data.Value);
+        if (!data.Confirmed)
+        {
+            warnings = null;
+        }
+
         var result = await Meters.UpdateReadingAsync(MeterId, Reading.Id, data);
         if (result.Succeeded)
         {
@@ -84,5 +91,6 @@
 
         errors = result.Errors.Count > 0 ? result.Errors : null;
         warnings = result.NeedsConfirmation ? result.Warnings : null;
+        warned = (data.Date, data.Value);
     }
 }

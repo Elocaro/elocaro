@@ -30,7 +30,7 @@ else if (property is null)
 else
 {
 
-<PageHeader Title="Übersicht" Back="/verwaltung/objekte" BackText="Alle Objekte">
+<PageHeader Title="Übersicht" Subtitle="Einheiten, Flächen, Eigentümer und Kennzahlen des Objekts." Back="/verwaltung/objekte" BackText="Alle Objekte">
     <Actions>
         <MudButton Variant="Variant.Outlined" OnClick="@(() => gate.RunAsync(EditAsync))" StartIcon="@Icons.Material.Outlined.Edit" Disabled="@gate.Busy">Bearbeiten</MudButton>
         @if (ModuleState.IsEnabled(AppModule.Receipts) || property.Units.Count == 0)
@@ -116,7 +116,7 @@ else
     {
         <div class="table-wrapper">
             <table class="data-table">
-                <thead><tr><th>Einheit</th><th>Lage</th><th class="number">Wohnfläche</th><th>Mietobjekt</th><th>Belegung</th></tr></thead>
+                <thead><tr><th>Einheit</th><th>Lage</th><th class="number">Fläche</th><th>Mietobjekt</th><th>Belegung</th></tr></thead>
                 <tbody>
                     @foreach (var unit in property.Units)
                     {
@@ -175,7 +175,7 @@ else
             <p class="small">Die Abrechnung verteilt nach den Flächen der Einheiten. Gesamt- und Gemeinschaftsfläche oben dienen nur der Plausibilitätsprüfung.</p>
             <div class="table-wrapper">
                 <table class="data-table">
-                    <thead><tr><th>Einheit</th><th class="number">Wohnfläche</th></tr></thead>
+                    <thead><tr><th>Einheit</th><th class="number">Fläche</th></tr></thead>
                     <tbody>
                         @foreach (var unit in property.Units)
                         {

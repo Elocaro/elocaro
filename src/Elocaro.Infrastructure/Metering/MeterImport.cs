@@ -1,4 +1,5 @@
 using Elocaro.Application.Metering;
+using Elocaro.Domain.Common;
 using Elocaro.Domain.Metering;
 using Elocaro.Infrastructure.Common;
 using Elocaro.Infrastructure.Persistence;
@@ -6,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Elocaro.Infrastructure.Metering;
 
-internal sealed class MeterImport(ElocaroDbContext db) : IMeterImport
+internal sealed class MeterImport(ElocaroDbContext db, TimeProvider clock) : IMeterImport
 {
     private const string ReadBy = "Funkzähler-Import";
 
@@ -29,7 +30,7 @@ internal sealed class MeterImport(ElocaroDbContext db) : IMeterImport
         var imported = 0;
         foreach (var row in preview.Rows.Where(r => r.Status == ImportRowStatus.New).OrderBy(r => r.Date))
         {
-            meters[row.MeterNumber.ToLowerInvariant()].RecordReading(row.Date!.Value, row.Value!.Value, ReadingType.Reading, ReadBy);
+            meters[row.MeterNumber.ToLowerInvariant()].RecordReading(row.Date!.Value, row.Value!.Value, ReadingType.Reading, ReadBy, today: GermanTime.Today(clock.GetUtcNow()));
             imported++;
         }
 
@@ -58,13 +59,13 @@ internal sealed class MeterImport(ElocaroDbContext db) : IMeterImport
         var added = new Dictionary<(string Number, DateOnly Date), decimal>();
         foreach (var row in raw.OrderBy(r => r.Date).ThenBy(r => r.Line))
         {
-            rows.Add(Check(row, meters, added));
+            rows.Add(Check(row, meters, added, GermanTime.Today(clock.GetUtcNow())));
         }
 
         return (new ReadingImportPreview(rows.OrderBy(r => r.Line).ToList(), []), meters);
     }
 
-    private static ImportRow Check(ReadingCsv.Row row, Dictionary<string, Meter> meters, Dictionary<(string Number, DateOnly Date), decimal> added)
+    private static ImportRow Check(ReadingCsv.Row row, Dictionary<string, Meter> meters, Dictionary<(string Number, DateOnly Date), decimal> added, DateOnly today)
     {
         ImportRow Make(ImportRowStatus status, string? note, string? name = null) => new(row.Line, row.Number, name, row.Date, row.Value, status, note);
         if (row.Problem is not null)
@@ -79,6 +80,11 @@ internal sealed class MeterImport(ElocaroDbContext db) : IMeterImport
 
         var date = row.Date!.Value;
         var value = row.Value!.Value;
+        if (date > today)
+        {
+            return Make(ImportRowStatus.Rejected, $"Das Ablesedatum {date:dd.MM.yyyy} liegt in der Zukunft.", meter.Name);
+        }
+
         if (meter.Readings.FirstOrDefault(s => s.Date == date) is { } existing)
         {
             return existing.Value == value

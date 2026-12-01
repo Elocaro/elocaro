@@ -17,6 +17,19 @@ internal sealed class MeterService(ElocaroDbContext db, ICurrentUser user, IEnum
 {
     private DateOnly Today => GermanTime.Today(clock.GetUtcNow());
 
+    private string? FutureError(DateOnly date)
+    {
+        try
+        {
+            Meter.EnsureNotInFuture(date, Today);
+            return null;
+        }
+        catch (RuleViolationException ex)
+        {
+            return ex.Message;
+        }
+    }
+
     public async Task<IReadOnlyList<MeterRow>> ListAsync(Guid propertyId, bool includeRemoved = false, CancellationToken cancellationToken = default)
     {
         var meter = await WithReadings().Where(z => z.PropertyId == propertyId && (includeRemoved || z.RemovedOn == null)).ToListAsync(cancellationToken);
@@ -127,6 +140,11 @@ internal sealed class MeterService(ElocaroDbContext db, ICurrentUser user, IEnum
         Command.ExecuteAsync(async () =>
         {
             var meter = await db.Set<Meter>().SingleOrDefaultAsync(z => z.Id == id, cancellationToken) ?? throw new NotFoundException();
+            if (await db.Set<Meter>().AsNoTracking().Where(z => z.PredecessorId == id).Select(z => z.Name + " (Nr. " + z.Number + ")").FirstOrDefaultAsync(cancellationToken) is { } successor)
+            {
+                throw new RuleViolationException($"Der Zähler wurde gegen „{successor}“ getauscht. Löscht man ihn, verliert der neue Zähler seine Vorgeschichte und der Verbrauch früherer Jahre fehlt. Bitte zuerst den neuen Zähler löschen oder den Zähler behalten.");
+            }
+
             var users = new List<string>();
             users.AddRange((await db.Set<Meter>().AsNoTracking()
                 .Where(z => z.MainMeterId == id || z.Terms.Any(t => t.SourceMeterId == id)).Select(z => z.Name).ToListAsync(cancellationToken)).Select(n => $"Zähler „{n}“"));
@@ -176,6 +194,11 @@ internal sealed class MeterService(ElocaroDbContext db, ICurrentUser user, IEnum
             return new ReadingResult(false, ["Bitte Datum und Zählerstand angeben."], []);
         }
 
+        if (FutureError(date) is { } future)
+        {
+            return new ReadingResult(false, [future], []);
+        }
+
         var warnings = meter.Validate(date, value);
         if (warnings.Count > 0 && !input.Confirmed)
         {
@@ -184,7 +207,7 @@ internal sealed class MeterService(ElocaroDbContext db, ICurrentUser user, IEnum
 
         var result = await Command.ExecuteAsync(async () =>
         {
-            meter.RecordReading(date, value, input.Kind, user.Identifier, photoFileId, input.Note);
+            meter.RecordReading(date, value, input.Kind, user.Identifier, photoFileId, input.Note, Today);
             await db.SaveChangesAsync(cancellationToken);
             return id;
         });
@@ -205,6 +228,11 @@ internal sealed class MeterService(ElocaroDbContext db, ICurrentUser user, IEnum
             return new ReadingResult(false, ["Bitte Datum und Zählerstand angeben."], []);
         }
 
+        if (FutureError(date) is { } future)
+        {
+            return new ReadingResult(false, [future], []);
+        }
+
         var warnings = meter.Validate(date, value, ignoring: readingId);
         if (warnings.Count > 0 && !input.Confirmed)
         {
@@ -213,7 +241,7 @@ internal sealed class MeterService(ElocaroDbContext db, ICurrentUser user, IEnum
 
         var result = await Command.ExecuteAsync(async () =>
         {
-            meter.UpdateReading(readingId, date, value, input.Kind, input.Note);
+            meter.UpdateReading(readingId, date, value, input.Kind, input.Note, Today);
             await db.SaveChangesAsync(cancellationToken);
             return id;
         });

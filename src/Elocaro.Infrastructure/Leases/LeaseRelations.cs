@@ -33,7 +33,7 @@ internal sealed class LeaseOccupancy(ElocaroDbContext db) : IOccupancyLookup
     }
 
     public Task<bool> HasLeasesAsync(Guid rentalUnitId, CancellationToken cancellationToken = default) =>
-        db.Set<Lease>().AnyAsync(v => v.RentalUnitId == rentalUnitId, cancellationToken);
+        db.Set<Lease>().AnyAsync(v => v.RentalUnitId == rentalUnitId || v.ExtraRooms.Any(r => r.RoomId == rentalUnitId), cancellationToken);
 }
 
 /// <summary>Tenants and guarantors from the leases: role display, deletion lock and retention period.</summary>

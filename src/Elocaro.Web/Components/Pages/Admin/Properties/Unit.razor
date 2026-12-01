@@ -29,12 +29,16 @@ else
 <PageHeader Title="@unit.Data.Name" Subtitle="@Subtitle" Back="@($"/verwaltung/objekte/{unit.PropertyId}")" BackText="@unit.PropertyName">
     <Actions>
         <MudButton Variant="Variant.Outlined" OnClick="@(() => gate.RunAsync(EditAsync))" StartIcon="@Icons.Material.Outlined.Edit" Disabled="@gate.Busy">Bearbeiten</MudButton>
-        @if (!unit.IsSharedFlat)
-        {
-            <MudMenu Icon="@Icons.Material.Filled.MoreVert" AriaLabel="Weitere Aktionen" Dense="true">
+        <MudMenu Icon="@Icons.Material.Filled.MoreVert" AriaLabel="Weitere Aktionen" Dense="true">
+            @if (unit.IsSharedFlat)
+            {
+                <MudMenuItem Disabled="true">Einheit löschen (zuerst die Zimmer löschen)</MudMenuItem>
+            }
+            else
+            {
                 <MudMenuItem OnClick="@(() => gate.RunAsync(DeleteAsync))" Disabled="@gate.Busy">Einheit löschen</MudMenuItem>
-            </MudMenu>
-        }
+            }
+        </MudMenu>
     </Actions>
 </PageHeader>
 
@@ -139,7 +143,7 @@ else
     </MudTabPanel>
     <MudTabPanel Text="Flächen">
 <AreaSection Save="input => Admin.SetUnitAreaAsync(Id, input)" OnSaved="LoadAsync" Current="unit.Area" History="unit.AreaHistory"
-                 AreaText="Wohnfläche" AdditionalText="Heizfläche" AdditionalHint="Leer lassen, wenn gleich der Wohnfläche." />
+                 AreaText="Wohnfläche" AdditionalText="Heizfläche" AdditionalHint="Leer lassen, wenn gleich der Wohnfläche. Dann folgt sie einer geänderten Wohnfläche." SecondaryFollowsArea="true" />
 
     </MudTabPanel>
     <MudTabPanel Text="Fotos">

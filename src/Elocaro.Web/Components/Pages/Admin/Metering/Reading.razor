@@ -110,6 +110,7 @@ else
     private IReadOnlyList<MeterRow> round = [];
     private IReadOnlyList<string>? errors;
     private IReadOnlyList<string>? warnings;
+    private (DateOnly? Date, decimal? Value) warned;
     private ReadingInput entry = new();
     private FileSelection? photo;
     private Guid? photoId;
@@ -192,7 +193,13 @@ else
             }
         }
 
-        entry.Confirmed = warnings is { Count: > 0 };
+        // A confirmation only counts for the value that was warned about; a changed date or value is checked again.
+        entry.Confirmed = warnings is { Count: > 0 } && warned == (entry.Date, entry.Value);
+        if (!entry.Confirmed)
+        {
+            warnings = null;
+        }
+
         var meter = round[step];
         var result = await Admin.RecordReadingAsync(meter.Id, entry, photoId);
         if (result.Succeeded)
@@ -204,6 +211,7 @@ else
         else if (result.NeedsConfirmation)
         {
             warnings = result.Warnings;
+            warned = (entry.Date, entry.Value);
             errors = null;
         }
         else

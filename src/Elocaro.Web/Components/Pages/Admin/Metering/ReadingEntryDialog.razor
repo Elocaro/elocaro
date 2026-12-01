@@ -47,6 +47,7 @@
     private ReadingInput data = new();
     private IReadOnlyList<string>? errors;
     private IReadOnlyList<string>? warnings;
+    private (DateOnly? Date, decimal? Value) warned;
     private FileSelection? photo;
     private Guid? photoId;
 
@@ -94,7 +95,13 @@
         }
 
         // After warnings the second click confirms.
-        data.Confirmed = warnings is { Count: > 0 };
+        // A confirmation only counts for the value that was warned about; a changed date or value is checked again.
+        data.Confirmed = warnings is { Count: > 0 } && warned == (data.Date, data.Value);
+        if (!data.Confirmed)
+        {
+            warnings = null;
+        }
+
         var result = await Meters.RecordReadingAsync(MeterId, data, photoId);
         if (result.Succeeded)
         {
@@ -105,5 +112,6 @@
 
         errors = result.Errors.Count > 0 ? result.Errors : null;
         warnings = result.NeedsConfirmation ? result.Warnings : null;
+        warned = (data.Date, data.Value);
     }
 }

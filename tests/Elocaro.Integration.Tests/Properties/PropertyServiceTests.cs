@@ -155,6 +155,24 @@ public class PropertyServiceTests(PostgresFixture postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_property_with_meters_cannot_be_deleted_and_the_message_names_them()
+    {
+        var propertyId = Validate(await WithAsync(v => v.CreateAsync(new PropertyInput { Name = "Birkenallee 9", Street = "Birkenallee 9", PostalCode = "50667", City = "Köln" }, Ct)));
+        await using (var scope = environment.Services.CreateAsyncScope())
+        {
+            var meter = new Elocaro.Domain.Metering.Meter(propertyId, Elocaro.Domain.Metering.MeterType.ColdWater, "Hauptzähler", "HWZ-1", Today, 0m);
+            var db = scope.ServiceProvider.GetRequiredService<ElocaroDbContext>();
+            db.Add(meter);
+            await db.SaveChangesAsync(Ct);
+        }
+
+        var blocked = await WithAsync(v => v.DeleteAsync(propertyId, Ct));
+
+        Assert.False(blocked.Succeeded);
+        Assert.Contains("1 Zähler", string.Join(' ', blocked.Errors), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Caretaker_gets_only_assigned_properties()
     {
         var houseA = await SampleHouseAsync();

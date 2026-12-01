@@ -173,8 +173,10 @@ public sealed class Meter : Entity
     /// Records a reading. Errors (e.g. before installation) throw; anomalies (backward running, outliers) are returned by
     /// <see cref="Validate"/> beforehand so that the UI can ask for confirmation.
     /// </summary>
-    public MeterReading RecordReading(DateOnly date, decimal value, ReadingType kind, string? readBy, Guid? photoFileId = null, string? note = null)
+    /// <param name="today">Today; when given, a reading date after it is refused (typing error in the year, CSV with future dates).</param>
+    public MeterReading RecordReading(DateOnly date, decimal value, ReadingType kind, string? readBy, Guid? photoFileId = null, string? note = null, DateOnly? today = null)
     {
+        EnsureNotInFuture(date, today);
         if (kind is ReadingType.Installation or ReadingType.Removal)
         {
             throw new RuleViolationException("Einbau- und Ausbaustände entstehen beim Ein- bzw. Ausbau des Zählers.");
@@ -201,7 +203,7 @@ public sealed class Meter : Entity
     }
 
     /// <summary>Corrects a reading (typing errors): date, value, kind and note. Installation and removal readings keep their date and kind.</summary>
-    public MeterReading UpdateReading(Guid readingId, DateOnly date, decimal value, ReadingType kind, string? note)
+    public MeterReading UpdateReading(Guid readingId, DateOnly date, decimal value, ReadingType kind, string? note, DateOnly? today = null)
     {
         var entry = Readings.SingleOrDefault(s => s.Id == readingId) ?? throw new RuleViolationException("Der Stand wurde nicht gefunden.");
         if (IsDerived)
@@ -220,6 +222,7 @@ public sealed class Meter : Entity
             throw new RuleViolationException("Einbau- und Ausbaustände entstehen beim Ein- bzw. Ausbau des Zählers.");
         }
 
+        EnsureNotInFuture(date, today);
         if (!IsActiveOn(date))
         {
             throw new RuleViolationException($"Der Zähler war am {date:dd.MM.yyyy} nicht eingebaut.");
@@ -232,6 +235,15 @@ public sealed class Meter : Entity
 
         entry.Correct(date, EnsureValid(value), kind, note);
         return entry;
+    }
+
+    /// <summary>Refuses a reading date after <paramref name="today"/>: such a reading would later block real readings as "backward running".</summary>
+    public static void EnsureNotInFuture(DateOnly date, DateOnly? today)
+    {
+        if (today is { } day && date > day)
+        {
+            throw new RuleViolationException($"Das Ablesedatum {date:dd.MM.yyyy} liegt in der Zukunft. Bitte das Datum prüfen.");
+        }
     }
 
     public void RemoveReading(Guid readingId)

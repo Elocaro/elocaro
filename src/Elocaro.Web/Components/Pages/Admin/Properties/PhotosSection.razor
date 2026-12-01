@@ -92,7 +92,11 @@
 
         var result = await Photos.RemoveAsync(id);
         errors = result.Succeeded ? null : result.Errors;
-        Notify.Success("Das Foto wurde entfernt.");
+        if (result.Succeeded)
+        {
+            Notify.Success("Das Foto wurde entfernt.");
+        }
+
         rows = await Photos.ListAsync(RentalUnitId);
     }
 }

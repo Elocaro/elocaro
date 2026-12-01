@@ -19,6 +19,7 @@ public class MeterImportTests(PostgresFixture postgres) : IAsyncLifetime
     public async ValueTask InitializeAsync()
     {
         environment = await InfrastructureEnvironment.CreateAsync(postgres);
+        environment.Clock.SetUtcNow(new DateTimeOffset(2026, 6, 1, 9, 0, 0, TimeSpan.Zero));
         await using var scope = environment.Services.CreateAsyncScope();
         var properties = scope.ServiceProvider.GetRequiredService<IPropertyService>();
         propertyId = Validate(await properties.CreateAsync(new PropertyInput { Name = "Lindenweg 3", Street = "Lindenweg 3", PostalCode = "50667", City = "Köln" }, Ct));
@@ -34,6 +35,19 @@ public class MeterImportTests(PostgresFixture postgres) : IAsyncLifetime
     public async ValueTask DisposeAsync() => await environment.DisposeAsync();
 
     private static byte[] Csv(params string[] lines) => Encoding.UTF8.GetBytes(string.Join("\r\n", lines) + "\r\n");
+
+    [Fact]
+    public async Task Rows_with_a_date_in_the_future_are_not_taken_over()
+    {
+        var csv = Csv("Zählernummer;Datum;Zählerstand;Einheit", "WMZ-4711;31.01.2026;1.250,5;kWh", "WMZ-4711;31.01.2027;1.300,0;kWh");
+
+        var preview = await WithAsync<ReadingImportPreview>(i => i.PreviewAsync(propertyId, csv, Ct));
+
+        Assert.Equal([ImportRowStatus.New, ImportRowStatus.Rejected], preview.Rows.Select(r => r.Status));
+        Assert.Contains("Zukunft", preview.Rows[1].Note, StringComparison.Ordinal);
+        var outcome = await WithAsync<ReadingImportOutcome>(i => i.ImportAsync(propertyId, csv, Ct));
+        Assert.Equal((1, 1), (outcome.Imported, outcome.Skipped));
+    }
 
     [Fact]
     public async Task Readings_of_a_csv_export_are_previewed_and_imported_and_a_second_import_changes_nothing()

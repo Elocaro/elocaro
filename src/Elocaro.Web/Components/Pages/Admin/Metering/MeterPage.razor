@@ -2,6 +2,7 @@
 @rendermode InteractiveServer
 @using MudBlazor
 @inject IMeterService Admin
+@inject TimeProvider Clock
 @inject IPropertyService Properties
 @inject NavigationManager Navigation
 @inject Notifier Notify
@@ -134,7 +135,7 @@ else
                     <tr>
                         <td>@year.Year</td>
                         <td class="number">@Format.Quantity(year.Consumption.Quantity, Labels.From(meter.Meter.MeasurementUnit))</td>
-                        <td class="small">@(year.Consumption.MissingReason ?? (year.Consumption.ContainsInterpolation ? "enthält interpolierte Stände" : ""))</td>
+                        <td class="small">@ConsumptionHint(year)</td>
                     </tr>
                 }
             </tbody>
@@ -251,6 +252,22 @@ else
         }
 
         loaded = true;
+    }
+
+    private string ConsumptionHint(AnnualConsumption year)
+    {
+        var thisYear = Elocaro.Domain.Common.GermanTime.Today(Clock.GetUtcNow()).Year;
+        if (year.Consumption.Quantity is null && year.Year >= thisYear)
+        {
+            return "Das Jahr läuft noch. Der Verbrauch steht mit der Ablesung zum Jahresende fest.";
+        }
+
+        if (year.Consumption.Quantity < 0)
+        {
+            return "Negativer Verbrauch: Ein Stand läuft rückwärts. Bei einem Zählertausch bitte „Zähler tauschen“ verwenden, sonst die Stände prüfen.";
+        }
+
+        return year.Consumption.MissingReason ?? (year.Consumption.ContainsInterpolation ? "enthält interpolierte Stände" : "");
     }
 
     private async Task RecordReadingAsync()
