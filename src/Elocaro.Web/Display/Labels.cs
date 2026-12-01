@@ -281,7 +281,7 @@ public static class Labels
     public static string From(RentComponentType value) => value switch
     {
         RentComponentType.BaseRent => "Kaltmiete",
-        RentComponentType.OperatingCostPrepayment => "Betriebskosten-Vorauszahlung",
+        RentComponentType.OperatingCostPrepayment => "Nebenkosten-Vorauszahlung",
         RentComponentType.HeatingCostPrepayment => "Heizkosten-Vorauszahlung",
         RentComponentType.OperatingCostFlatRate => "Betriebskostenpauschale",
         RentComponentType.ParkingSpace => "Stellplatz",

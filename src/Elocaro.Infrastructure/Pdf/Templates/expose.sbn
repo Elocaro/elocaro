@@ -29,7 +29,7 @@
 <table>
   <tbody>
     <tr><td>Kaltmiete</td><td class="number">{{ money rent }}</td></tr>
-    {{~ if operating_costs ~}}<tr><td>Betriebskosten-Vorauszahlung</td><td class="number">{{ money operating_costs }}</td></tr>{{ end ~}}
+    {{~ if operating_costs ~}}<tr><td>Nebenkosten-Vorauszahlung</td><td class="number">{{ money operating_costs }}</td></tr>{{ end ~}}
     {{~ if heating_costs ~}}<tr><td>Heizkosten-Vorauszahlung</td><td class="number">{{ money heating_costs }}</td></tr>{{ end ~}}
   </tbody>
   <tfoot><tr><td>Gesamtmiete</td><td class="number">{{ money total }}</td></tr></tfoot>

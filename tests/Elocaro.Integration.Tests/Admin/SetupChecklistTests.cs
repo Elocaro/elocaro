@@ -30,7 +30,7 @@ public class SetupChecklistTests(PostgresFixture postgres) : IAsyncLifetime
         var todos = await ChecklistAsync(Administrator);
 
         Assert.Equal(
-            ["Vermieterprofil anlegen", "Erstes Objekt anlegen", "Erste Einheit anlegen", "Wohnfläche eintragen", "Ersten Mieter anlegen", "Ersten Mietvertrag anlegen", "Bankkonto anlegen"],
+            ["Vermieterprofil anlegen", "Erstes Objekt anlegen", "Erste Einheit anlegen", "Wohnfläche eintragen", "Ersten Mieter anlegen", "Ersten Vertrag anlegen", "Bankkonto anlegen"],
             todos.Select(t => t.Title));
         Assert.Equal(Urgency.Soon, todos[0].Urgency);
         Assert.All(todos.Skip(1), t => Assert.Equal(Urgency.Info, t.Urgency));
@@ -50,7 +50,7 @@ public class SetupChecklistTests(PostgresFixture postgres) : IAsyncLifetime
         var unit = Validate(await properties.CreateUnitAsync(house, new UnitInput { Name = "Wohnung 1" }, Ct));
 
         var todos = await ChecklistAsync(Administrator);
-        Assert.Equal(["Wohnfläche eintragen", "Ersten Mieter anlegen", "Ersten Mietvertrag anlegen", "Bankkonto anlegen"], todos.Select(t => t.Title));
+        Assert.Equal(["Wohnfläche eintragen", "Ersten Mieter anlegen", "Ersten Vertrag anlegen", "Bankkonto anlegen"], todos.Select(t => t.Title));
         Assert.Equal($"/verwaltung/einheiten/{unit}", todos[0].Link);
         Assert.Equal(new TodoProgress(3, 7), todos[0].Progress);
 
@@ -71,7 +71,7 @@ public class SetupChecklistTests(PostgresFixture postgres) : IAsyncLifetime
 
         var todos = await ChecklistAsync(manager);
 
-        Assert.Equal(["Erstes Objekt anlegen", "Erste Einheit anlegen", "Wohnfläche eintragen", "Ersten Mieter anlegen", "Ersten Mietvertrag anlegen"], todos.Select(t => t.Title));
+        Assert.Equal(["Erstes Objekt anlegen", "Erste Einheit anlegen", "Wohnfläche eintragen", "Ersten Mieter anlegen", "Ersten Vertrag anlegen"], todos.Select(t => t.Title));
         Assert.Equal(new TodoProgress(0, 5), todos[0].Progress);
     }
 

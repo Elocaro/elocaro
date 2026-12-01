@@ -573,7 +573,7 @@ internal sealed class EmergencyFolderContent(
     private static string ComponentName(RentComponent component) => component.Kind switch
     {
         RentComponentType.BaseRent => "Kaltmiete",
-        RentComponentType.OperatingCostPrepayment => "Betriebskosten-Vorauszahlung",
+        RentComponentType.OperatingCostPrepayment => "Nebenkosten-Vorauszahlung",
         RentComponentType.HeatingCostPrepayment => "Heizkosten-Vorauszahlung",
         RentComponentType.OperatingCostFlatRate => "Betriebskostenpauschale",
         RentComponentType.ParkingSpace => "Stellplatz",

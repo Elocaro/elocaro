@@ -49,7 +49,7 @@ internal sealed class SetupChecklistTodos(ElocaroDbContext db, ILandlordProfileS
 
         steps.Add((await db.Set<Person>().AsNoTracking().AnyAsync(p => p.AnonymizedAt == null, cancellationToken), "Ersten Mieter anlegen", "/verwaltung/personen/neu",
             "Name und E-Mail genügen; alles Weitere lässt sich später ergänzen."));
-        steps.Add((await db.Set<Lease>().AsNoTracking().AnyAsync(cancellationToken), "Ersten Mietvertrag anlegen", "/verwaltung/vertraege/neu",
+        steps.Add((await db.Set<Lease>().AsNoTracking().AnyAsync(cancellationToken), "Ersten Vertrag anlegen", "/verwaltung/vertraege/neu",
             "Laufzeit, Mieter und Miete; daraus entstehen Mieterkonto und Vertragsdokument."));
         if (modules.IsEnabled(AppModule.Bank) && (user.IsInRole(Roles.Admin) || user.HasClaim(Permissions.ClaimType, nameof(AccessRight.Finance))))
         {

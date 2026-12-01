@@ -171,7 +171,7 @@ public class StatementPagesTests(PostgresFixture postgres) : AccountTestBase(pos
         Assert.Contains("per E-Mail am", status, StringComparison.Ordinal);
         Assert.Contains("Zugang nicht bestätigt", status, StringComparison.Ordinal);
         Assert.Contains("Schreiben herunterladen", status, StringComparison.Ordinal);
-        Assert.Contains("Betriebskosten-Vorauszahlung", sent.Document.QuerySelector("#proposals")!.TextContent, StringComparison.Ordinal);
+        Assert.Contains("Nebenkosten-Vorauszahlung", sent.Document.QuerySelector("#proposals")!.TextContent, StringComparison.Ordinal);
 
         var proposalId = await App.WithScopeAsync(async sp =>
         {
