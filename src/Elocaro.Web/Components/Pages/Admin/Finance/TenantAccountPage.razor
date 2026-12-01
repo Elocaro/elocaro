@@ -5,6 +5,7 @@
 @using Elocaro.Domain.Leases
 @inject ITenantAccounts Accounts
 @inject IDunning Dunning
+@inject Elocaro.Application.Admin.IModuleState Modules
 @inject Notifier Notify
 @inject Confirmations Confirm
 @inject IDialogService Dialogs
@@ -42,11 +43,11 @@ else
     {
         <Notice Level="NoticeLevel.Warning">
             <strong>Hinweis Kündigungsrelevanz:</strong> Mietrückstand @Format.Money(hint.OpenRent) bei einer Monatsmiete von @Format.Money(hint.MonthlyRent)
-            (§ 543 Abs. 2 Nr. 3 BGB). Nur ein Hinweis, keine Automatik; bitte rechtlich prüfen lassen.
+            (@(hint.Relevance.TwoMonthlyRents ? "mindestens zwei Monatsmieten" : "mehr als eine Monatsmiete in zwei aufeinanderfolgenden Terminen"), § 543 Abs. 2 Nr. 3 BGB). Nur ein Hinweis, keine Automatik; bitte rechtlich prüfen lassen.
         </Notice>
     }
 
-    @if (dunning?.Proposal is { } proposal)
+    @if (dunningOn && dunning?.Proposal is { } proposal)
     {
         <Notice Level="NoticeLevel.Info" id="dunning-proposal">
             Mahnvorschlag: <strong>@Labels.From(proposal.Level)</strong> über @Format.Money(proposal.Principal).
@@ -115,6 +116,10 @@ else
                                     var isOpen = expandedMonths.Contains(e.Date);
                                     <MudButton Variant="Variant.Text" OnClick="() => ToggleMonth(e.Date)" aria-expanded="@(isOpen ? "true" : "false")" aria-label="@($"{(isOpen ? "Weniger" : "Details")}: Bestandteile von {e.Text}")">@(isOpen ? "Weniger" : "Details")</MudButton>
                                 }
+                                else if (!context.IsPart && e.Origin is PaymentOrigin.Bank)
+                                {
+                                    <span class="small">Bankumsatz. Die Zuordnung ändern Sie unter <a href="/verwaltung/bank/zuordnung">Bank → Zuordnung</a>.</span>
+                                }
                                 else if (!context.IsPart && !e.Automatic && e.Origin is null or PaymentOrigin.Manual)
                                 {
                                     <MudButton Variant="Variant.Text" OnClick="@(() => gate.RunAsync(() => EditAsync(e)))" aria-label="@($"{e.Text} bearbeiten")" Disabled="@gate.Busy">Bearbeiten</MudButton>
@@ -135,7 +140,7 @@ else
             </section>
         </MudTabPanel>
 
-        <MudTabPanel Text="@(dunning?.Proposal is null ? "Mahnwesen" : "Mahnwesen (Vorschlag)")">
+        <MudTabPanel Text="@(dunning?.Proposal is null ? "Mahnwesen" : "Mahnwesen (Vorschlag)")" Visible="@dunningOn">
             <section id="mahnwesen" aria-label="Mahnwesen">
                 @if (dunning is not null)
                 {
@@ -253,6 +258,8 @@ else
     private List<ChartBar> InflowRows => [.. account!.AnnualValues.GroupBy(v => v.Year).OrderBy(g => g.Key)
         .Select(g => new ChartBar(g.Key.ToString(System.Globalization.CultureInfo.InvariantCulture), g.Sum(v => v.Inflow)))];
 
+    private bool dunningOn => Modules.IsEnabled(Elocaro.Application.Admin.AppModule.Dunning);
+
     private TenantAccount? account;
     private LeaseDunning? dunning;
     private IReadOnlyList<string>? errors;
@@ -369,7 +376,7 @@ else
     {
         charge = new();
         RenderFragment fields = @<text>
-            <AppSelect @bind-Value="charge.Kind" Label="Art" Items="Enum.GetValues<ChargeType>().Where(a => a is not (ChargeType.Rent or ChargeType.PrepaymentSettlement)).ToList()" Text="@(v => Labels.From(v))" />
+            <AppSelect @bind-Value="charge.Kind" Label="Art" Items="Enum.GetValues<ChargeType>().Where(a => a is not (ChargeType.Rent or ChargeType.PrepaymentSettlement or ChargeType.RentReduction)).ToList()" Text="@(v => Labels.From(v))" Hint="Eine Mietminderung erfassen Sie im Tab „Minderung“." />
             <AppDateField @bind-Value="charge.Due" Label="Fällig am" Required="true" />
             <AppNumberField T="decimal?" @bind-Value="charge.Amount" Label="Betrag" Suffix="€" Required="true" Hint="Immer positiv, eine Erstattung wird als Guthaben gebucht." />
             <AppTextField @bind-Value="charge.Name" Label="Bezeichnung" Hint="z. B. „Nachzahlung Betriebskosten 2025“" />

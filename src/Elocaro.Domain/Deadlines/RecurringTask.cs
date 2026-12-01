@@ -45,6 +45,9 @@ public sealed class RecurringTask : Entity
     /// <summary>Months between two occurrences; 0 = one-off.</summary>
     public int IntervalMonths { get; private set; }
 
+    /// <summary>Day of the month the task was set up for (0 = day of <see cref="DueOn"/>); shorter months do not shift it for good (31 → 28 → 31).</summary>
+    public int AnchorDay { get; private set; }
+
     /// <summary>Days of notice for the reminder mail; empty = default of the settings.</summary>
     public int? LeadDays { get; set; }
 
@@ -70,6 +73,11 @@ public sealed class RecurringTask : Entity
 
         Title = title;
         Kind = kind;
+        if (dueOn != DueOn || AnchorDay == 0)
+        {
+            AnchorDay = dueOn.Day;
+        }
+
         DueOn = dueOn;
         IntervalMonths = intervalMonths;
     }
@@ -90,10 +98,15 @@ public sealed class RecurringTask : Entity
             return completion;
         }
 
-        var next = DueOn;
+        // Every step is counted from the anchor day, not from the previous (possibly shortened) date.
+        var anchor = AnchorDay > 0 ? AnchorDay : DueOn.Day;
+        var months = 0;
+        DateOnly next;
         do
         {
-            next = next.AddMonths(IntervalMonths);
+            months += IntervalMonths;
+            var first = new DateOnly(DueOn.Year, DueOn.Month, 1).AddMonths(months);
+            next = new DateOnly(first.Year, first.Month, Math.Min(anchor, DateTime.DaysInMonth(first.Year, first.Month)));
         }
         while (next <= doneOn);
         DueOn = next;

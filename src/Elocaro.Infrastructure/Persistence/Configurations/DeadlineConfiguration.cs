@@ -14,6 +14,7 @@ internal sealed class RecurringTaskConfiguration : IEntityTypeConfiguration<Recu
         builder.Property(t => t.Title).HasMaxLength(200).UseCollation(ElocaroDbContext.GermanCollation);
         builder.Property(t => t.Kind).HasConversion<string>().HasMaxLength(30);
         builder.Property(t => t.Note).HasMaxLength(2000);
+        builder.Property(t => t.AnchorDay).HasDefaultValue(0);
         builder.HasOne<Property>().WithMany().HasForeignKey(t => t.PropertyId).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(t => t.DueOn).HasFilter("active AND NOT deleted");
     }

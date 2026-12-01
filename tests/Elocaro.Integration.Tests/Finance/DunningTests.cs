@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Elocaro.Application.Accounts;
+using Elocaro.Application.Admin;
 using Elocaro.Application.Common;
 using Elocaro.Application.Files;
 using Elocaro.Application.Finance;
@@ -57,6 +58,18 @@ public class DunningTests(PostgresFixture postgres, GotenbergFixture gotenberg) 
     }
 
     public async ValueTask DisposeAsync() => await environment.DisposeAsync();
+
+    [Fact]
+    public async Task Without_the_dunning_module_arrears_lead_to_no_proposal()
+    {
+        await environment.Services.GetRequiredService<IModuleState>()
+            .SaveAsync([.. Enum.GetValues<AppModule>().Where(m => m != AppModule.Dunning)], completeSetup: true, cancellationToken: Ct);
+        Now(2026, 3, 20);
+        await GenerateChargesAsync();
+
+        Assert.Equal(0, await WithAsync(d => d.RefreshAsync(null, Ct)));
+        Assert.Empty((await WithAsync(d => d.OverviewAsync(Ct))).Proposals);
+    }
 
     [Fact]
     public async Task Arrears_lead_to_a_proposal_but_nothing_is_created_or_sent_without_approval()

@@ -34,10 +34,17 @@ internal sealed class DunningService(
     IPdfGenerator pdf,
     IMailSender mail,
     IDocumentLibrary documents,
+    IModuleState modules,
     TimeProvider clock) : IDunning
 {
     public async Task<int> RefreshAsync(Guid? leaseId = null, CancellationToken cancellationToken = default)
     {
+        // Whoever switched dunning off gets no proposals, neither from the job nor from a page that opens an account.
+        if (!modules.IsEnabled(AppModule.Dunning))
+        {
+            return 0;
+        }
+
         var today = GermanTime.Today(clock.GetUtcNow());
         var rules = (await FinanceSettingsService.GetOrCreateAsync(db, cancellationToken)).DunningRules;
         var open = leaseId is { } only ? await accounts.OpenItemsForLeaseAsync(only, cancellationToken) : await accounts.OpenItemsAsync(cancellationToken);

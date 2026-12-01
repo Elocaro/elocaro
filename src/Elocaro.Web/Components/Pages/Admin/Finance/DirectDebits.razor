@@ -17,6 +17,8 @@
     nennt die Frist, üblich sind 14 Tage; Elocaro verschickt keine Ankündigung). Die Datei enthält IBANs: sicher aufbewahren und nach dem Hochladen löschen.
 </p>
 
+<Notice Level="NoticeLevel.Warning" id="prenotification">Vor dem Einzug müssen die Mieter angekündigt sein (Vorabankündigung). Elocaro verschickt sie nicht: Senden Sie sie selbst, etwa mit der Briefvorlage „Vorabankündigung Lastschrift“.</Notice>
+
 @if (!string.IsNullOrWhiteSpace(Error))
 {
     <Notice Level="NoticeLevel.Error">@Error</Notice>
@@ -31,8 +33,8 @@ else if (candidates is not null)
     <form method="post" action="@DirectDebitEndpoint.Path" data-enhance="false">
         <AntiforgeryToken />
         <div class="table-wrapper">
-            <table class="data-table">
-                <thead><tr><th></th><th>Mieter</th><th>Mietobjekt</th><th>Fällig</th><th>Mandat</th><th class="number">Betrag</th></tr></thead>
+            <table class="data-table" id="debit-table">
+                <thead><tr><th><input type="checkbox" class="row-select" data-select-all="#debit-table .row-select" aria-label="Alle wählbaren Mieten auswählen" /></th><th>Mieter</th><th>Mietobjekt</th><th>Fällig</th><th>Mandat</th><th class="number">Betrag</th></tr></thead>
                 <tbody>
                     @foreach (var candidate in candidates)
                     {
@@ -69,8 +71,8 @@ else if (candidates is not null)
             <h2>Datei erstellen</h2>
             <div class="field">
                 <label for="einzugstag">Einzugstag</label>
-                <input type="date" id="einzugstag" name="einzugstag" value="@Suggested.ToString("yyyy-MM-dd")" min="@Tomorrow.ToString("yyyy-MM-dd")" required />
-                <span class="field-hint">Tag, an dem die Bank einziehen soll: nicht vor der Fälligkeit und mindestens morgen. Eingezogen wird auf das Konto im Vermieterprofil, mit der dort hinterlegten Gläubiger-ID.</span>
+                <input type="date" lang="de" id="einzugstag" name="einzugstag" value="@Suggested.ToString("yyyy-MM-dd")" min="@Tomorrow.ToString("yyyy-MM-dd")" required />
+                <span class="field-hint">Vorgeschlagen: @Format.Date(Suggested). Tag, an dem die Bank einziehen soll: nicht vor der Fälligkeit und mindestens morgen. Eingezogen wird auf das Konto im Vermieterprofil, mit der dort hinterlegten Gläubiger-ID.</span>
             </div>
             <button type="submit" class="button button-primary">Lastschriftdatei herunterladen</button>
         </section>

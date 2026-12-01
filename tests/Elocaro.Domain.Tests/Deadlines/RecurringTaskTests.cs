@@ -29,6 +29,40 @@ public class RecurringTaskTests
     }
 
     [Fact]
+    public void A_short_month_does_not_move_the_due_day_for_good()
+    {
+        var task = new RecurringTask("Rauchmelder prüfen", TaskKind.SmokeDetectors, new DateOnly(2026, 1, 31), 1);
+
+        task.Complete(new DateOnly(2026, 1, 31), null, null);
+        Assert.Equal(new DateOnly(2026, 2, 28), task.DueOn);
+
+        task.Complete(new DateOnly(2026, 2, 28), null, null);
+        Assert.Equal(new DateOnly(2026, 3, 31), task.DueOn);
+    }
+
+    [Fact]
+    public void Skipping_several_occurrences_in_one_completion_keeps_the_due_day()
+    {
+        var task = new RecurringTask("Heizung warten", TaskKind.HeatingService, new DateOnly(2026, 1, 31), 1);
+
+        task.Complete(new DateOnly(2026, 3, 15), null, null);
+
+        Assert.Equal(new DateOnly(2026, 3, 31), task.DueOn);
+    }
+
+    [Fact]
+    public void Editing_the_title_does_not_reset_the_due_day()
+    {
+        var task = new RecurringTask("Rauchmelder prüfen", TaskKind.SmokeDetectors, new DateOnly(2026, 1, 31), 1);
+        task.Complete(new DateOnly(2026, 1, 31), null, null);
+
+        task.Update("Rauchmelder", TaskKind.SmokeDetectors, task.DueOn, 1);
+        task.Complete(new DateOnly(2026, 2, 28), null, null);
+
+        Assert.Equal(new DateOnly(2026, 3, 31), task.DueOn);
+    }
+
+    [Fact]
     public void One_off_task_is_closed_by_completion()
     {
         var task = new RecurringTask("Dach prüfen", TaskKind.Other, new DateOnly(2026, 10, 1), 0);

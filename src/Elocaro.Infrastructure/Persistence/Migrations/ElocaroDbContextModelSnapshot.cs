@@ -17,7 +17,7 @@ partial class ElocaroDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261201001043_ReturnedDirectDebits";
+    public override string LastMigrationId => "20261201060347_TaskAnchorDay";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1504,6 +1504,12 @@ partial class ElocaroDbContextModelSnapshot : ModelSnapshot
                 b.Property<bool>("Active")
                     .HasColumnType("boolean")
                     .HasColumnName("active");
+
+                b.Property<int>("AnchorDay")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer")
+                    .HasDefaultValue(0)
+                    .HasColumnName("anchor_day");
 
                 b.Property<DateTimeOffset>("CreatedAt")
                     .HasColumnType("timestamp with time zone")

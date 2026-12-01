@@ -90,6 +90,20 @@
         }
     });
 
+    // Select-all box of a static table: <input type="checkbox" data-select-all="#form .row-select"> ticks every enabled box of that selector.
+    document.addEventListener('change', (event) => {
+        const all = event.target instanceof Element ? event.target.closest('[data-select-all]') : null;
+        if (!all) {
+            return;
+        }
+
+        document.querySelectorAll(all.getAttribute('data-select-all')).forEach((box) => {
+            if (box instanceof HTMLInputElement && !box.disabled) {
+                box.checked = all.checked;
+            }
+        });
+    });
+
     // Copy buttons: <button data-copy="#selector"> copies the text of that element (secrets that are shown only once).
     document.addEventListener('click', async (event) => {
         const button = event.target instanceof Element ? event.target.closest('[data-copy]') : null;

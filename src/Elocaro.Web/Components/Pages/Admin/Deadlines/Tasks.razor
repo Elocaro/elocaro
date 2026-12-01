@@ -45,6 +45,21 @@
 
     private IReadOnlyList<TaskListItem>? tasks;
     private IReadOnlyList<PropertyOverview> properties = [];
+    private bool createOpened;
+
+    /// <summary>"1" opens the dialog on arrival (link "Wartung eintragen" of the deadlines).</summary>
+    [SupplyParameterFromQuery(Name = "neu")]
+    private string? NewRequest { get; set; }
+
+    // Not on the first render: the tasks are still loading then.
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!createOpened && tasks is not null && NewRequest == "1")
+        {
+            createOpened = true;
+            await gate.RunAsync(CreateAsync);
+        }
+    }
 
     protected override async Task OnInitializedAsync()
     {
