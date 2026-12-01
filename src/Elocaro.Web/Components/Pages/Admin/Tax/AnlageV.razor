@@ -179,16 +179,27 @@ else
         await LoadAsync();
     }
 
+    // Year, owner and forecast change while a load is still running; the loads share one DbContext and must not overlap.
+    private readonly SemaphoreSlim loading = new(1, 1);
+
     private async Task LoadAsync()
     {
-        report = ownerId is { } person
-            ? await Admin.GetForOwnerAsync(PropertyId, year, person, forecast) ?? await Admin.GetAsync(PropertyId, year, forecast)
-            : await Admin.GetAsync(PropertyId, year, forecast);
-        previous = ownerId is { } earlierOwner
-            ? await Admin.GetForOwnerAsync(PropertyId, year - 1, earlierOwner, forecast) ?? await Admin.GetAsync(PropertyId, year - 1, forecast)
-            : await Admin.GetAsync(PropertyId, year - 1, forecast);
-        localRent = report?.LocalRent;
-        loaded = true;
+        await loading.WaitAsync();
+        try
+        {
+            report = ownerId is { } person
+                ? await Admin.GetForOwnerAsync(PropertyId, year, person, forecast) ?? await Admin.GetAsync(PropertyId, year, forecast)
+                : await Admin.GetAsync(PropertyId, year, forecast);
+            previous = ownerId is { } earlierOwner
+                ? await Admin.GetForOwnerAsync(PropertyId, year - 1, earlierOwner, forecast) ?? await Admin.GetAsync(PropertyId, year - 1, forecast)
+                : await Admin.GetAsync(PropertyId, year - 1, forecast);
+            localRent = report?.LocalRent;
+            loaded = true;
+        }
+        finally
+        {
+            loading.Release();
+        }
     }
 
     private async Task SaveLocalRentAsync()
