@@ -37,7 +37,8 @@ internal sealed class TicketService(ElocaroDbContext db, IMailSender mail, IOpti
             .Where(t => !openOnly || t.Status != TicketStatus.Closed)
             .OrderBy(t => t.Status == TicketStatus.Closed).ThenByDescending(t => t.Urgency).ThenByDescending(t => t.ReportedAt)
             .ToListAsync(cancellationToken);
-        return await RowsAsync(tickets, cancellationToken);
+        var rows = await RowsAsync(tickets, cancellationToken);
+        return viewer == Viewer.Service ? [.. rows.Select(TicketPrivacy.ForService)] : rows;
     }
 
     public async Task<TicketView?> GetAsync(ClaimsPrincipal user, Guid id, CancellationToken cancellationToken = default)
@@ -50,11 +51,17 @@ internal sealed class TicketService(ElocaroDbContext db, IMailSender mail, IOpti
         }
 
         var row = (await RowsAsync([ticket], cancellationToken))[0];
+        var reporterUser = viewer == Viewer.Service ? await TicketPrivacy.ReporterUserAsync(db, ticket, cancellationToken) : null;
+        if (viewer == Viewer.Service)
+        {
+            row = TicketPrivacy.ForService(row);
+        }
+
         var comments = await db.Set<TicketComment>().AsNoTracking()
             .Where(c => c.TicketId == id && (viewer == Viewer.Admin || !c.IsInternal)).OrderBy(c => c.CreatedAt).ToListAsync(cancellationToken);
         var photos = await db.Set<TicketPhoto>().AsNoTracking().Where(p => p.TicketId == id).OrderBy(p => p.CreatedAt).ToListAsync(cancellationToken);
         var commentIds = comments.Select(c => c.Id).ToHashSet();
-        var views = comments.Select(c => new TicketCommentView(c.Id, c.AuthorName, c.Text, c.IsInternal, c.CreatedAt, photos.Where(p => p.CommentId == c.Id).Select(p => p.FileId).ToList())).ToList();
+        var views = comments.Select(c => new TicketCommentView(c.Id, viewer == Viewer.Service ? TicketPrivacy.AuthorFor(c, reporterUser) : c.AuthorName, c.Text, c.IsInternal, c.CreatedAt, photos.Where(p => p.CommentId == c.Id).Select(p => p.FileId).ToList())).ToList();
         var canComment = ticket.Status != TicketStatus.Closed;
         IReadOnlyList<TicketStatus> statuses = viewer switch
         {
@@ -141,10 +148,14 @@ internal sealed class TicketService(ElocaroDbContext db, IMailSender mail, IOpti
             ArgumentNullException.ThrowIfNull(input);
             await RequireAdminAsync(user, cancellationToken);
             var propertyId = input.PropertyId ?? throw new RuleViolationException("Bitte das Objekt wählen.");
-            if (!await db.Set<Property>().AnyAsync(o => o.Id == propertyId, cancellationToken)
-                || (input.UnitId is { } unitId && !await db.Set<Unit>().AnyAsync(e => e.Id == unitId && e.PropertyId == propertyId, cancellationToken)))
+            if (!await db.Set<Property>().AnyAsync(o => o.Id == propertyId, cancellationToken))
             {
-                throw new RuleViolationException("Objekt oder Einheit wurde nicht gefunden.");
+                throw new RuleViolationException("Das Objekt wurde nicht gefunden.");
+            }
+
+            if (input.UnitId is { } unitId && !await db.Set<Unit>().AnyAsync(e => e.Id == unitId && e.PropertyId == propertyId, cancellationToken))
+            {
+                throw new RuleViolationException("Die Einheit gehört nicht zu diesem Objekt.");
             }
 
             var ticket = new Ticket(input.Title, input.Description, input.Category, input.Urgency, propertyId, input.UnitId, null, null, clock.GetUtcNow()) { Location = Clean(input.Location) };
@@ -229,7 +240,13 @@ internal sealed class TicketService(ElocaroDbContext db, IMailSender mail, IOpti
             }
 
             var changed = ticket.AssigneeId != assigneeId;
+            var appointmentChanged = ticket.AppointmentOn != appointmentOn;
             ticket.Assign(assigneeId, appointmentOn);
+            if (!changed && appointmentChanged && assigneeId is not null)
+            {
+                await NotifyAsync(ticket, appointmentOn is { } day ? $"Der Termin hat sich geändert: {day:dd.MM.yyyy}." : "Der Termin wurde aufgehoben.", assigneeOnly: true, cancellationToken);
+            }
+
             if (changed && assigneeId is not null)
             {
                 if (ticket.Status is TicketStatus.New or TicketStatus.InReview)

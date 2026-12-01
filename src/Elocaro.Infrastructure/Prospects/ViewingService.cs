@@ -63,6 +63,16 @@ internal sealed class ViewingService(ElocaroDbContext db, ILeaseService leases, 
             }
 
             var slot = new ViewingSlot(unit, start, input.Minutes);
+
+            // Dates of one unit must not overlap (the longest date is four hours, so look that far back).
+            var nearby = await db.Set<ViewingSlot>().AsNoTracking()
+                .Where(s => s.RentalUnitId == unit && s.StartsAt < slot.EndsAt && s.StartsAt > start.AddMinutes(-ViewingSlot.MaxMinutes))
+                .ToListAsync(cancellationToken);
+            if (nearby.FirstOrDefault(s => s.EndsAt > start) is { } clash)
+            {
+                throw new RuleViolationException($"Zu diesem Zeitpunkt gibt es schon einen Termin von {TimeZoneInfo.ConvertTime(clash.StartsAt, GermanTime.Germany):HH:mm} bis {TimeZoneInfo.ConvertTime(clash.EndsAt, GermanTime.Germany):HH:mm} Uhr.");
+            }
+
             db.Add(slot);
             await db.SaveChangesAsync(cancellationToken);
             return slot.Id;
@@ -133,6 +143,18 @@ internal sealed class ViewingService(ElocaroDbContext db, ILeaseService leases, 
             }
 
             var contact = input.Contact.Trim();
+
+            // One booking per person and link: otherwise one person (or a bot) can block all dates.
+            var booked = await (from s in db.Set<ViewingSlot>().AsNoTracking()
+                                join p in db.Set<Prospect>().AsNoTracking() on s.ProspectId equals p.Id
+                                where s.RentalUnitId == link.RentalUnitId && s.StartsAt > now
+                                select new { p.Email, p.Phone }).ToListAsync(cancellationToken);
+            var already = booked.Any(b => string.Equals(b.Email, contact, StringComparison.OrdinalIgnoreCase) || b.Phone == contact);
+            if (already)
+            {
+                throw new RuleViolationException("Mit dieser Kontaktangabe ist für diese Wohnung schon ein Termin gebucht. Wenn Sie ihn ändern oder absagen möchten, wenden Sie sich bitte an den Vermieter.");
+            }
+
             var prospect = new Prospect(link.RentalUnitId, input.Name.Trim());
             if (contact.Contains('@', StringComparison.Ordinal))
             {

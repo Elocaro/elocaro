@@ -148,8 +148,71 @@ public class ProspectTests(PostgresFixture postgres) : IAsyncLifetime
 
         var rows = (await With<IProspects, IReadOnlyList<ProspectRow>>(s => s.ListAsync(null, Ct))).ToDictionary(r => r.Id);
         Assert.Equal(new DateOnly(2027, 6, 20), rows[other].DeleteOn);
-        Assert.Equal(ProspectStatus.Inquiry, rows[other].Status);
+        Assert.Equal(ProspectStatus.Declined, rows[other].Status);
         Assert.Equal(new DateOnly(2027, 5, 16), rows[elsewhere].DeleteOn);
+    }
+
+    [Fact]
+    public async Task Changing_the_unit_of_a_prospect_is_saved_and_frees_the_date_booked_for_the_old_unit()
+    {
+        var id = Validate(await With<IProspects, Result>(s => s.CreateAsync(Input(), Ct)));
+        var slot = Validate(await With<IViewings, Result>(s => s.AddAsync(new ViewingInput { RentalUnitId = unit, Day = new DateOnly(2026, 11, 20), Time = new TimeOnly(10, 0), Minutes = 30 }, Ct)));
+        await BookAsync(slot, id);
+
+        var input = (await With<IProspects, ProspectInput?>(s => s.GetAsync(id, Ct)))!;
+        input.RentalUnitId = otherUnit;
+        Validate(await With<IProspects, Result>(s => s.UpdateAsync(id, input, Ct)));
+
+        Assert.Equal(otherUnit, Assert.Single(await With<IProspects, IReadOnlyList<ProspectRow>>(s => s.ListAsync(null, Ct))).RentalUnitId);
+        Assert.Null(Assert.Single(await With<IViewings, IReadOnlyList<ViewingRow>>(s => s.ListAsync(null, Ct))).ProspectId);
+    }
+
+    [Fact]
+    public async Task A_rejection_frees_the_booked_date_so_it_can_be_deleted()
+    {
+        var id = Validate(await With<IProspects, Result>(s => s.CreateAsync(Input(), Ct)));
+        var slot = Validate(await With<IViewings, Result>(s => s.AddAsync(new ViewingInput { RentalUnitId = unit, Day = new DateOnly(2026, 11, 20), Time = new TimeOnly(10, 0), Minutes = 30 }, Ct)));
+        await BookAsync(slot, id);
+        Assert.False((await With<IViewings, Result>(s => s.DeleteAsync(slot, Ct))).Succeeded);
+
+        Validate(await With<IProspects, Result>(s => s.SetStatusAsync(id, ProspectStatus.Declined, Ct)));
+
+        Assert.Null(Assert.Single(await With<IViewings, IReadOnlyList<ViewingRow>>(s => s.ListAsync(null, Ct))).ProspectId);
+        Validate(await With<IViewings, Result>(s => s.DeleteAsync(slot, Ct)));
+    }
+
+    [Fact]
+    public async Task Awarding_the_unit_rejects_the_others_and_ends_their_dates_and_links()
+    {
+        var chosen = Validate(await With<IProspects, Result>(s => s.CreateAsync(Input("Eva Erst"), Ct)));
+        var other = Validate(await With<IProspects, Result>(s => s.CreateAsync(Input("Finn Zweit"), Ct)));
+        var slot = Validate(await With<IViewings, Result>(s => s.AddAsync(new ViewingInput { RentalUnitId = unit, Day = new DateOnly(2026, 11, 20), Time = new TimeOnly(10, 0), Minutes = 30 }, Ct)));
+        await BookAsync(slot, other);
+        var token = TokenOf(await With<ISelfDisclosures, DisclosureLink>(s => s.CreateLinkAsync(other, 14, Ct)));
+
+        Validate(await With<IProspects, Result>(s => s.AdoptAsync(chosen, Ct)));
+
+        Assert.Null(await With<ISelfDisclosures, DisclosureForm?>(s => s.ForFormAsync(token, Ct)));
+        Assert.Null(Assert.Single(await With<IViewings, IReadOnlyList<ViewingRow>>(s => s.ListAsync(null, Ct))).ProspectId);
+    }
+
+    [Theory]
+    [InlineData("Anna Maria Schütz", "Anna Maria", "Schütz")]
+    [InlineData("Schütz", null, "Schütz")]
+    [InlineData("Muster GmbH", null, "Muster GmbH")]
+    [InlineData("Hausverwaltung Meier & Söhne", null, "Hausverwaltung Meier & Söhne")]
+    [InlineData("Peter Muster e.V.", null, "Peter Muster e.V.")]
+    public void A_name_is_split_into_first_and_family_name_but_a_company_is_kept_whole(string name, string? first, string last)
+    {
+        Assert.Equal((first, last), ProspectService.SplitName(name));
+    }
+
+    private async Task BookAsync(Guid slot, Guid prospect)
+    {
+        await using var scope = environment.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ElocaroDbContext>();
+        (await db.Set<ViewingSlot>().SingleAsync(s => s.Id == slot, Ct)).Book(prospect);
+        await db.SaveChangesAsync(Ct);
     }
 
     private static string TokenOf(DisclosureLink link) => link.Url![(link.Url!.LastIndexOf('/') + 1)..];

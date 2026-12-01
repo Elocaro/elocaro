@@ -67,6 +67,17 @@ public sealed class Prospect : Entity
     /// <summary>The person created from the prospect when the prospect became a tenant.</summary>
     public Guid? PersonId { get; private set; }
 
+    /// <summary>The prospect is interested in another unit; dates booked for the old one no longer apply (the caller releases them).</summary>
+    public void MoveToUnit(Guid rentalUnitId)
+    {
+        if (PersonId is not null && rentalUnitId != RentalUnitId)
+        {
+            throw new RuleViolationException("Der Interessent wurde schon als Mieter übernommen. Das Mietobjekt lässt sich nicht mehr ändern.");
+        }
+
+        RentalUnitId = rentalUnitId;
+    }
+
     public void Rename(string name)
     {
         Name = name;

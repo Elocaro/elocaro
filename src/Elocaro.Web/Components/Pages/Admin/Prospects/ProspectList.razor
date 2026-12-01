@@ -5,6 +5,7 @@
 @using MudBlazor
 @inject IProspects ProspectService
 @inject NavigationManager Navigation
+@inject Confirmations Confirm
 
 <InteractiveShell>
     <PageHeader Title="Interessenten" Subtitle="Wer sich für welche Einheit interessiert und wie weit der Kontakt ist.">
@@ -81,6 +82,15 @@
 
     private async Task AdoptAsync(ProspectRow row)
     {
+        var others = rows!.Count(r => r.RentalUnitId == row.RentalUnitId && r.Id != row.Id && r.Status is not (ProspectStatus.Accepted or ProspectStatus.Declined));
+        var consequence = others == 0
+            ? $"Für {row.RentalUnit} gibt es keine weiteren offenen Interessenten."
+            : $"Die {others} anderen offenen Interessenten für {row.RentalUnit} werden auf Absage gesetzt: ihre Selbstauskunft-Links enden, gebuchte Besichtigungstermine werden frei, und ihre Angaben werden nach {Prospect.RetentionMonthsAfterRejection} Monaten gelöscht.";
+        if (!await Confirm.AskAsync("Als Mieter übernehmen", $"{row.Name} wird als Person angelegt, danach geht es zum Mietvertrag. {consequence}", "Ja, übernehmen"))
+        {
+            return;
+        }
+
         var result = await ProspectService.AdoptAsync(row.Id);
         if (result.Succeeded && result.Id is { } person)
         {

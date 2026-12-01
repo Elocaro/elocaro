@@ -4,6 +4,7 @@
 @using Elocaro.Application.Deadlines
 @using Elocaro.Application.Documents
 @using Elocaro.Application.Files
+@using Elocaro.Application.Properties
 @using Elocaro.Application.Tickets
 @using Elocaro.Domain.Tickets
 @using Elocaro.Web.Components.Controls
@@ -11,6 +12,7 @@
 @inject IDeadlines Deadlines
 @inject IDocumentLibrary Documents
 @inject IFileStore Files
+@inject IPropertyService PropertyService
 @inject NavigationManager Navigation
 
 <InteractiveShell>
@@ -23,8 +25,8 @@
         <EditForm Model="input" OnValidSubmit="@(() => gate.RunAsync(SubmitAsync))" novalidate>
             <DataAnnotationsValidator />
             <div class="form-grid">
-                <AppSelect T="Guid?" @bind-Value="input.PropertyId" Label="Objekt" Required="true" Items="options.Properties.Select(o => (Guid?)o.Id).ToList()" Text="@(id => options.Properties.FirstOrDefault(o => o.Id == id)?.Name ?? "")" />
-                <AppSelect T="Guid?" @bind-Value="input.UnitId" Label="Einheit" EmptyText="Allgemeinflächen" Items="options.Units.Select(o => (Guid?)o.Id).ToList()" Text="@(id => options.Units.FirstOrDefault(o => o.Id == id)?.Name ?? "")" />
+                <AppSelect T="Guid?" Value="input.PropertyId" ValueChanged="PropertyChangedAsync" Label="Objekt" Required="true" Items="options.Properties.Select(o => (Guid?)o.Id).ToList()" Text="@(id => options.Properties.FirstOrDefault(o => o.Id == id)?.Name ?? "")" />
+                <AppSelect T="Guid?" @bind-Value="input.UnitId" Label="Einheit" EmptyText="Allgemeinflächen" Items="units.Select(o => (Guid?)o.Id).ToList()" Text="@(id => units.FirstOrDefault(o => o.Id == id)?.Name ?? "")" Hint="Nur Einheiten des gewählten Objekts" />
                 <AppTextField @bind-Value="input.Title" Label="Titel" Required="true" />
                 <AppSelect T="TicketCategory" @bind-Value="input.Category" Label="Kategorie" Items="Enum.GetValues<TicketCategory>()" Text="@(v => Labels.From(v))" />
                 <AppSelect T="TicketUrgency" @bind-Value="input.Urgency" Label="Dringlichkeit" Items="Enum.GetValues<TicketUrgency>()" Text="@(v => Labels.From(v))" />
@@ -36,6 +38,10 @@
             <div class="form-row">
                 <AppFileUpload Text="Fotos wählen" Accept="image/*" Multiple="true" OnSelectedMany="files => selected = files" />
             </div>
+            @if (selected.Count > Ticket.MaxPhotos)
+            {
+                <Notice Level="NoticeLevel.Warning">Es werden nur die ersten @Ticket.MaxPhotos Fotos gespeichert, Sie haben @selected.Count gewählt.</Notice>
+            }
             <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" Disabled="busy">Anlegen</MudButton>
             <MudButton Variant="Variant.Text" Href="/verwaltung/tickets">Abbrechen</MudButton>
         </EditForm>
@@ -54,6 +60,14 @@
     private IReadOnlyList<FileSelection> selected = [];
     private IReadOnlyList<string>? errors;
     private bool busy;
+    private IReadOnlyList<UnitRow> units = [];
+
+    private async Task PropertyChangedAsync(Guid? id)
+    {
+        input.PropertyId = id;
+        input.UnitId = null;
+        units = id is { } propertyId ? (await PropertyService.GetAsync(propertyId))?.Units ?? [] : [];
+    }
 
     [SupplyParameterFromQuery(Name = "objekt")]
     private Guid? PropertyId { get; set; }
@@ -65,7 +79,7 @@
     {
         options = await Documents.ReferenceOptionsAsync();
         assignees = await Tickets.AssigneesAsync();
-        input.PropertyId = PropertyId;
+        await PropertyChangedAsync(PropertyId);
         if (TaskId is { } taskId && await Deadlines.TaskAsync(taskId) is { } task)
         {
             MaintenanceTicket.Prefill(input, task.Task);

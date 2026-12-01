@@ -39,6 +39,18 @@ public class TicketTests
     }
 
     [Fact]
+    public void Removing_the_assignee_of_a_commissioned_ticket_sets_it_back_to_review()
+    {
+        var ticket = NewTicket();
+        ticket.Assign(Guid.NewGuid(), null);
+        ticket.SetStatus(TicketStatus.Commissioned, Now);
+
+        ticket.Assign(null, null);
+
+        Assert.Equal(TicketStatus.InReview, ticket.Status);
+    }
+
+    [Fact]
     public void Assigning_sets_assignee_and_appointment()
     {
         var ticket = NewTicket();

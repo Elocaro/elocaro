@@ -58,6 +58,34 @@ public class ViewingTests(PostgresFixture postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Dates_of_one_unit_must_not_overlap()
+    {
+        await AddSlotAsync(20, 10); // 10:00 to 10:30
+
+        var overlapping = await With<IViewings, Result>(s => s.AddAsync(new ViewingInput { RentalUnitId = unit, Day = new DateOnly(2026, 11, 20), Time = new TimeOnly(10, 15), Minutes = 30 }, Ct));
+        var identical = await With<IViewings, Result>(s => s.AddAsync(new ViewingInput { RentalUnitId = unit, Day = new DateOnly(2026, 11, 20), Time = new TimeOnly(10, 0), Minutes = 30 }, Ct));
+        var directlyAfter = await With<IViewings, Result>(s => s.AddAsync(new ViewingInput { RentalUnitId = unit, Day = new DateOnly(2026, 11, 20), Time = new TimeOnly(10, 30), Minutes = 30 }, Ct));
+
+        Assert.Contains("10:00 bis 10:30", Assert.Single(overlapping.Errors), StringComparison.Ordinal);
+        Assert.False(identical.Succeeded);
+        Assert.True(directlyAfter.Succeeded);
+    }
+
+    [Fact]
+    public async Task One_person_can_book_only_one_date_over_a_link()
+    {
+        var first = await AddSlotAsync(20, 10);
+        var second = await AddSlotAsync(20, 11);
+        var token = await LinkAsync();
+        Validate(await With<IViewings, Result>(s => s.BookAsync(token, new BookingInput { SlotId = first, Name = "Ben Weber", Contact = "Ben@Example.org" }, Ct)));
+
+        var again = await With<IViewings, Result>(s => s.BookAsync(token, new BookingInput { SlotId = second, Name = "B. Weber", Contact = "ben@example.org" }, Ct));
+
+        Assert.Contains("schon ein Termin gebucht", Assert.Single(again.Errors), StringComparison.Ordinal);
+        Assert.Single((await With<IViewings, ViewingOffer?>(s => s.OfferAsync(token, Ct)))!.Slots);
+    }
+
+    [Fact]
     public async Task The_calendar_file_has_the_time_in_utc_and_a_new_link_withdraws_the_old_one()
     {
         var slot = await AddSlotAsync(20, 10); // 10:00 in Germany (CET) = 09:00 UTC

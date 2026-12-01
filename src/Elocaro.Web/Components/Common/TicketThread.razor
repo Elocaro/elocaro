@@ -6,6 +6,7 @@
 @inject ITickets Tickets
 @inject IFileStore Files
 @inject Notifier Notify
+@inject Confirmations Confirm
 
 @* Report, photos, status and comments of a ticket for administration, tenant or assignee. What is offered depends on the account. *@
 @if (!loaded)
@@ -43,7 +44,7 @@ else
     @if (view.CanSetStatus.Count > 0)
     {
         <div class="form-row">
-            <AppSelect T="TicketStatus?" Value="null" ValueChanged="SetStatusAsync" Label="Status ändern" Items="view.CanSetStatus.Select(s => (TicketStatus?)s).ToList()" Text="@(s => s is { } v ? Labels.From(v) : "")" />
+            <AppSelect T="TicketStatus?" Value="null" ValueChanged="@(s => gate.RunAsync(() => SetStatusAsync(s)))" Label="Status ändern" Items="view.CanSetStatus.Select(s => (TicketStatus?)s).ToList()" Text="@(s => s is { } v ? Labels.From(v) : "")" />
         </div>
     }
 
@@ -125,6 +126,12 @@ else
     private async Task SetStatusAsync(TicketStatus? status)
     {
         if (status is not { } value)
+        {
+            return;
+        }
+
+        if (value == TicketStatus.Closed
+            && !await Confirm.AskAsync("Ticket schließen", $"Das Ticket „{view?.Row.Title}“ wird geschlossen. Das lässt sich nicht rückgängig machen: Kommentare und Arbeitseinträge sind danach gesperrt, und alle Handwerker-Links zu diesem Ticket enden.", "Ja, schließen"))
         {
             return;
         }

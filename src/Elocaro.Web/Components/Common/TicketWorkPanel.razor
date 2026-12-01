@@ -1,3 +1,4 @@
+@using Elocaro.Domain.Common
 @using MudBlazor
 @using Elocaro.Application.Files
 @using Elocaro.Application.Tickets
@@ -55,7 +56,7 @@
         <ul class="todos">
             @foreach (var invoice in View.Invoices)
             {
-                <li class="todo"><a href="@FileBase/@invoice.FileId" target="_blank" rel="noopener">Rechnung vom @Format.Date(DateOnly.FromDateTime(invoice.At.LocalDateTime))</a> <span class="small">von @invoice.UploadedBy</span></li>
+                <li class="todo"><a href="@FileBase/@invoice.FileId" target="_blank" rel="noopener">Rechnung öffnen</a> <span class="small">hochgeladen am @Format.Date(GermanTime.Today(invoice.At)) von @invoice.UploadedBy</span></li>
             }
         </ul>
     }

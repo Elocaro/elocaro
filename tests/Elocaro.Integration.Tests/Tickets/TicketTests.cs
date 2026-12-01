@@ -139,6 +139,41 @@ public class TicketTests(PostgresFixture postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Caretakers_and_contractor_links_do_not_learn_the_name_of_the_reporting_tenant()
+    {
+        var id = Validate(await With<ITickets, Result>(t => t.ReportAsync(anna, Report("Wasserhahn tropft"), [], Ct)));
+        Validate(await With<ITickets, Result>(t => t.AssignAsync(admin, id, caretakerPerson, null, Ct)));
+        Validate(await With<ITickets, Result>(t => t.CommentAsync(anna, id, "Ich bin ab 18 Uhr da.", false, [], Ct)));
+        Validate(await With<ITickets, Result>(t => t.CommentAsync(admin, id, "Der Hausmeister kommt.", false, [], Ct)));
+        var created = await With<IContractorLinks, LinkCreation>(l => l.CreateAsync(admin, id, "Firma Müller", 7, Ct));
+        var token = created.Url![(created.Url!.LastIndexOf('/', StringComparison.Ordinal) + 1)..];
+
+        var asService = (await With<ITickets, TicketView?>(t => t.GetAsync(caretaker, id, Ct)))!;
+        var asAdmin = (await With<ITickets, TicketView?>(t => t.GetAsync(admin, id, Ct)))!;
+        var viaLink = (await With<IContractorLinks, ContractorTicket?>(l => l.GetAsync(token, Ct)))!;
+
+        Assert.Equal("Mieter", asService.Row.Reporter);
+        Assert.Equal("Mieter", asService.Comments[0].Author);
+        Assert.NotEqual("Mieter", asService.Comments[1].Author);
+        Assert.Equal("Mieter", viaLink.Comments[0].Author);
+        Assert.Equal("Anna Schmidt", asAdmin.Row.Reporter);
+        Assert.Equal("Mieter", (await With<ITickets, IReadOnlyList<TicketRow>>(t => t.ListAsync(caretaker, true, Ct))).Single().Reporter);
+    }
+
+    [Fact]
+    public async Task Removing_the_assignee_puts_a_commissioned_ticket_back_into_review_and_a_new_appointment_is_announced()
+    {
+        var id = Validate(await With<ITickets, Result>(t => t.ReportAsync(anna, Report("Fenster klemmt"), [], Ct)));
+        Validate(await With<ITickets, Result>(t => t.AssignAsync(admin, id, caretakerPerson, new DateOnly(2026, 3, 5), Ct)));
+        Validate(await With<ITickets, Result>(t => t.AssignAsync(admin, id, caretakerPerson, new DateOnly(2026, 3, 9), Ct)));
+        Assert.Contains(await WithDbAsync(db => db.Set<OutgoingMail>().Where(m => m.Template == "ticket-update").ToListAsync(Ct)), m => m.To.Contains("hans@example.de") && m.Html.Contains("09.03.2026", StringComparison.Ordinal));
+
+        Validate(await With<ITickets, Result>(t => t.AssignAsync(admin, id, null, null, Ct)));
+
+        Assert.Equal(TicketStatus.InReview, (await With<ITickets, TicketView?>(t => t.GetAsync(admin, id, Ct)))!.Row.Status);
+    }
+
+    [Fact]
     public async Task Only_caretakers_and_tradespeople_with_an_account_can_be_assigned()
     {
         var id = Validate(await With<ITickets, Result>(t => t.ReportAsync(anna, Report("Klingel defekt"), [], Ct)));

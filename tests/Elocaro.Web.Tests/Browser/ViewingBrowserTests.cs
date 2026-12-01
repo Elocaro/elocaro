@@ -33,6 +33,7 @@ public class ViewingBrowserTests(PostgresFixture postgres) : BrowserTestBasis(po
             await Assertions.Expect(admin.Locator("main")).ToContainTextAsync("frei");
 
             await admin.GetByRole(AriaRole.Button, new() { Name = "Link für die Einheit erzeugen" }).ClickAsync();
+            await admin.Locator(".mud-message-box").GetByRole(AriaRole.Button, new() { Name = "Ja, neuen Link erzeugen" }).ClickAsync();
             var link = admin.GetByLabel("Link zur Terminbuchung");
             await Assertions.Expect(link).ToBeVisibleAsync();
             var url = await link.InputValueAsync();

@@ -3,21 +3,24 @@
 @using MudBlazor
 @using Elocaro.Application.Documents
 @using Elocaro.Application.Tickets
+@using Elocaro.Domain.Common
 @using Elocaro.Domain.Tickets
 @inject ICareRoutines Routines
 @inject IDocumentLibrary Documents
 @inject Notifier Notify
 @inject IDialogService Dialogs
+@inject Confirmations Confirm
+@inject TimeProvider Clock
 
 <InteractiveShell>
     <PageHeader Title="Hausmeister-Aufgaben" Subtitle="Regelmäßige Aufgaben je Objekt, vom Hausmeister im Service-Bereich abgehakt.">
         <Actions>
             <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="@(() => gate.RunAsync(CreateAsync))" Disabled="options is null">Aufgabe anlegen</MudButton>
             <MudMenu Label="Nachweis exportieren" Variant="Variant.Outlined" EndIcon="@Icons.Material.Filled.ArrowDropDown" Dense="true">
-                <MudMenuItem Href="@($"/verwaltung/tickets/routinen.pdf?jahr={DateTime.Today.Year}")">@DateTime.Today.Year als PDF</MudMenuItem>
-                <MudMenuItem Href="@($"/verwaltung/tickets/routinen.csv?jahr={DateTime.Today.Year}")">@DateTime.Today.Year als CSV</MudMenuItem>
-                <MudMenuItem Href="@($"/verwaltung/tickets/routinen.pdf?jahr={DateTime.Today.Year - 1}")">@(DateTime.Today.Year - 1) als PDF</MudMenuItem>
-                <MudMenuItem Href="@($"/verwaltung/tickets/routinen.csv?jahr={DateTime.Today.Year - 1}")">@(DateTime.Today.Year - 1) als CSV</MudMenuItem>
+                <MudMenuItem Href="@($"/verwaltung/tickets/routinen.pdf?jahr={Year}")">@Year als PDF</MudMenuItem>
+                <MudMenuItem Href="@($"/verwaltung/tickets/routinen.csv?jahr={Year}")">@Year als CSV</MudMenuItem>
+                <MudMenuItem Href="@($"/verwaltung/tickets/routinen.pdf?jahr={Year - 1}")">@(Year - 1) als PDF</MudMenuItem>
+                <MudMenuItem Href="@($"/verwaltung/tickets/routinen.csv?jahr={Year - 1}")">@(Year - 1) als CSV</MudMenuItem>
             </MudMenu>
         </Actions>
     </PageHeader>
@@ -33,7 +36,7 @@
         {
             <div class="table-wrapper">
                 <table class="data-table">
-                    <thead><tr><th>Aufgabe</th><th>Objekt</th><th>Rhythmus</th><th>Zuletzt</th><th>Erledigt @DateTime.Today.Year</th><th></th></tr></thead>
+                    <thead><tr><th>Aufgabe</th><th>Objekt</th><th>Rhythmus</th><th>Zuletzt</th><th>Erledigt @Year</th><th></th></tr></thead>
                     <tbody>
                         @foreach (var row in rows)
                         {
@@ -91,8 +94,16 @@
         }
     }
 
+    private int Year => GermanTime.Today(Clock.GetUtcNow()).Year;
+
     private async Task DeactivateAsync(Guid id)
     {
+        var routine = rows?.FirstOrDefault(r => r.Id == id);
+        if (!await Confirm.AskAsync("Aufgabe beenden", $"Die Aufgabe „{routine?.Title}“ ({routine?.Property}) wird beendet. Der Hausmeister sieht sie nicht mehr; die bisherigen Nachweise bleiben im Export erhalten.", "Ja, beenden"))
+        {
+            return;
+        }
+
         var result = await Routines.DeactivateAsync(await UserAsync(), id);
         errors = result.Succeeded ? null : result.Errors;
         await LoadAsync();

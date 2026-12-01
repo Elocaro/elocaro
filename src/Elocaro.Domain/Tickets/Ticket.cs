@@ -117,6 +117,12 @@ public sealed class Ticket : Entity
 
         AssigneeId = assigneeId;
         AppointmentOn = appointmentOn;
+
+        // Without anybody responsible a commissioned ticket is back to being reviewed, so it does not vanish from the administration's view.
+        if (assigneeId is null && Status == TicketStatus.Commissioned)
+        {
+            Status = TicketStatus.InReview;
+        }
     }
 
     public void Validate()

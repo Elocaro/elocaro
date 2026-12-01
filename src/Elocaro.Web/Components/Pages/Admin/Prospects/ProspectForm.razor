@@ -42,6 +42,7 @@
                 <p>Aktuell: <strong>@Label(status)</strong>@($" – Angaben werden am {Format.Date(deleteOn)} gelöscht")</p>
                 @if (personId is null)
                 {
+                    <p class="small">Status setzen auf:</p>
                     <div class="actions">
                         @foreach (var next in Steps)
                         {
@@ -52,6 +53,7 @@
                 else
                 {
                     <p class="small">Als Mieter übernommen: <a href="/verwaltung/personen/@personId">Person öffnen</a></p>
+                    <MudButton Variant="Variant.Outlined" Href="@($"/verwaltung/vertraege/neu?mietobjekt={data.RentalUnitId}&person={personId}")">Mietvertrag anlegen</MudButton>
                 }
             </section>
             <section>

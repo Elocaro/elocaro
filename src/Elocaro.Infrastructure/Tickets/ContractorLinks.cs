@@ -79,7 +79,8 @@ internal sealed class ContractorLinks(ElocaroDbContext db, IMailSender mail, IOp
         var unit = ticket.UnitId is { } u ? await db.Set<Unit>().AsNoTracking().Where(e => e.Id == u).Select(e => e.Name).FirstOrDefaultAsync(cancellationToken) : null;
         var comments = await db.Set<TicketComment>().AsNoTracking().Where(c => c.TicketId == ticket.Id && !c.IsInternal).OrderBy(c => c.CreatedAt).ToListAsync(cancellationToken);
         var photos = await db.Set<TicketPhoto>().AsNoTracking().Where(p => p.TicketId == ticket.Id).OrderBy(p => p.CreatedAt).ToListAsync(cancellationToken);
-        var commentViews = comments.Select(c => new TicketCommentView(c.Id, c.AuthorName, c.Text, false, c.CreatedAt, photos.Where(p => p.CommentId == c.Id).Select(p => p.FileId).ToList())).ToList();
+        var reporterUser = await TicketPrivacy.ReporterUserAsync(db, ticket, cancellationToken);
+        var commentViews = comments.Select(c => new TicketCommentView(c.Id, TicketPrivacy.AuthorFor(c, reporterUser), c.Text, false, c.CreatedAt, photos.Where(p => p.CommentId == c.Id).Select(p => p.FileId).ToList())).ToList();
         return new ContractorTicket(
             ticket.Title,
             ticket.Description,
