@@ -222,6 +222,9 @@ else
     private ExtractionOutcome? outcome;
     private IReadOnlySet<string>? uncertain;
     private bool loaded;
+
+    // An extraction suggestion pre-fills the form without saving. Other actions (position, page) reload the receipt and must not drop it.
+    private bool suggestionPending;
     private IReadOnlyList<ReceiptTicket> tickets = [];
 
     [Parameter]
@@ -237,7 +240,7 @@ else
     {
         receipt = await Receipts.GetAsync(Id);
         tickets = await TicketWork.ForReceiptAsync((await Authentication).User, Id);
-        if (receipt is not null)
+        if (receipt is not null && !suggestionPending)
         {
             data = receipt.Data;
         }
@@ -258,6 +261,7 @@ else
         {
             data = SuggestionMapping.Apply(SuggestionMapping.Copy(receipt.Data), suggestion, outcome.SupplierId);
             uncertain = suggestion.UncertainFields();
+            suggestionPending = true;
             errors = null;
         }
         else
@@ -266,7 +270,12 @@ else
         }
     }
 
-    private Task SaveAsync() => ExecuteAsync(Receipts.UpdateAsync(Id, data), "Die Angaben wurden gespeichert.");
+    private Task SaveAsync() => ExecuteAsync(Receipts.UpdateAsync(Id, data), "Die Angaben wurden gespeichert.", () =>
+    {
+        suggestionPending = false;
+        outcome = null;
+        uncertain = null;
+    });
 
     private async Task AddItemAsync()
     {

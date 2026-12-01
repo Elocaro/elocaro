@@ -34,6 +34,17 @@
                 <AppTextField @bind-Value="data.CounterpartyContains" Label="Name der Gegenseite enthält" />
                 <AppTextField @bind-Value="data.PurposeContains" Label="Verwendungszweck enthält" />
             </div>
+            <p class="help" id="rule-matches" aria-live="polite">
+                <MudButton Variant="Variant.Text" Size="Size.Small" OnClick="@(() => gate.RunAsync(CountAsync))" Disabled="@gate.Busy">Treffer prüfen</MudButton>
+                @if (matchCount is { } count)
+                {
+                    <span>Passt auf @count @(count == 1 ? "vorhandenen Umsatz" : "vorhandene Umsätze").</span>
+                }
+                else if (countChecked)
+                {
+                    <span>Noch keine gültige Bedingung eingetragen.</span>
+                }
+            </p>
 
             <h2>Ziel</h2>
             <div class="form-grid">
@@ -74,6 +85,8 @@
     private IReadOnlyList<string>? errors;
     private bool exists = true;
     private bool loaded;
+    private bool countChecked;
+    private int? matchCount;
 
     [Parameter]
     public Guid? Id { get; set; }
@@ -108,6 +121,16 @@
         }
 
         loaded = true;
+        if (Id is not null || data.CounterpartyIban is not null || data.CounterpartyContains is not null)
+        {
+            await CountAsync();
+        }
+    }
+
+    private async Task CountAsync()
+    {
+        matchCount = await MatchRules.CountMatchesAsync(data);
+        countChecked = true;
     }
 
     private async Task SaveAsync()

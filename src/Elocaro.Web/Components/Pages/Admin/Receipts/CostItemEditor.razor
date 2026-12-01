@@ -25,6 +25,8 @@
 }
 
 @code {
+    private static readonly IReadOnlyList<bool?> allocableChoices = [true, false];
+
     private static readonly IReadOnlyList<HeatingCostKind?> heatingKinds = Enum.GetValues<HeatingCostKind>().Select(k => (HeatingCostKind?)k).ToList();
 
     [Parameter, EditorRequired]
@@ -55,7 +57,7 @@
 
     private bool DetailsOpen =>
         Position.SubtypeId is not null || Position.UnitId is not null || Position.From is not null || Position.To is not null
-        || Position.HeatingKind is not null || Position.Section35a != Section35a.None || Position.LaborCosts is not null;
+        || Position.HeatingKind is not null || Position.Allocable is not null || Position.Section35a != Section35a.None || Position.LaborCosts is not null;
 
     private RenderFragment Details => @<text>
         @if (Options.Subtypes.Count > 0)
@@ -66,6 +68,7 @@
         {
             <AppSelect T="HeatingCostKind?" @bind-Value="Position.HeatingKind" Label="Art der Heizkosten" Hint="Brennstoff, Betriebsstrom, Wartung … Die CO₂-Kosten laut Lieferant als eigene Position erfassen." Items="heatingKinds" Text="@(v => v is { } k ? Labels.From(k) : "")" EmptyText="– automatisch –" />
         }
+        <AppSelect T="bool?" @bind-Value="Position.Allocable" Label="Umlagefähig" Hint="Nur ändern, wenn diese Position von der Kostenart abweicht." Items="allocableChoices" Text="@(v => v switch { true => "ja", false => "nein", _ => "nach Kostenart" })" EmptyText="nach Kostenart" />
         <OptionSelect @bind-Value="Position.UnitId" Label="Nur Einheit" Options="Options.Units.Select(e => (e.Id, e.Name)).ToList()" />
         <AppDateField @bind-Value="Position.From" Label="Abrechnungszeitraum von" Hint="Leer = Leistungszeitraum bzw. Kalenderjahr" />
         <AppDateField @bind-Value="Position.To" Label="bis" />

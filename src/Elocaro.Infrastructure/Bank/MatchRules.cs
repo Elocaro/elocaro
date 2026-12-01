@@ -1,6 +1,7 @@
 using Elocaro.Application.Bank;
 using Elocaro.Application.Common;
 using Elocaro.Domain.Bank;
+using Elocaro.Domain.Bank.Matching;
 using Elocaro.Domain.Common;
 using Elocaro.Domain.Properties;
 using Elocaro.Domain.Receipts;
@@ -92,6 +93,35 @@ internal sealed class MatchRules(ElocaroDbContext db) : IMatchRules
             await db.SaveChangesAsync(cancellationToken);
             return id;
         });
+
+    public async Task<int?> CountMatchesAsync(MatchRuleInput data, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(data);
+        var rule = new MatchRule("Vorschau", data.Action)
+        {
+            Direction = data.Direction,
+            CounterpartyContains = TrimToNull(data.CounterpartyContains),
+            PurposeContains = TrimToNull(data.PurposeContains),
+        };
+        try
+        {
+            rule.SetCounterpartyIban(data.CounterpartyIban);
+        }
+        catch (RuleViolationException)
+        {
+            return null;
+        }
+
+        if (rule.CounterpartyIban is null && rule.CounterpartyContains is null && rule.PurposeContains is null)
+        {
+            return null;
+        }
+
+        var transactions = await db.Set<Transaction>().AsNoTracking()
+            .Select(t => new MatchInput(t.BookingDate, t.Amount, t.CounterpartyName, t.CounterpartyIban, t.Purpose, null))
+            .ToListAsync(cancellationToken);
+        return transactions.Count(rule.Matches);
+    }
 
     private static string Condition(MatchRule r)
     {

@@ -347,6 +347,22 @@ public class PaymentAssignmentTests(PostgresFixture postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_rule_preview_counts_the_existing_transactions_it_matches()
+    {
+        await TransactionAsync(new DateOnly(2026, 3, 5), -88m, "Stadtwerke Musterstadt", SupplierIban, "Abschlag Wasser");
+        await TransactionAsync(new DateOnly(2026, 3, 6), -40m, "Stadtwerke Musterstadt", SupplierIban, "Abschlag Strom");
+        await TransactionAsync(new DateOnly(2026, 3, 7), 40m, "Stadtwerke Musterstadt", SupplierIban, "Erstattung Wasser");
+
+        Task<int?> Count(MatchRuleInput input) => WithAsync<IMatchRules, int?>(r => r.CountMatchesAsync(input, Ct));
+
+        Assert.Equal(3, await Count(new MatchRuleInput { CounterpartyContains = "Stadtwerke" }));
+        Assert.Equal(2, await Count(new MatchRuleInput { CounterpartyContains = "Stadtwerke", PurposeContains = "Wasser" }));
+        Assert.Equal(1, await Count(new MatchRuleInput { CounterpartyContains = "Stadtwerke", PurposeContains = "Wasser", Direction = RuleDirection.Expense }));
+        Assert.Null(await Count(new MatchRuleInput()));
+        Assert.Null(await Count(new MatchRuleInput { CounterpartyIban = "DE00" }));
+    }
+
+    [Fact]
     public async Task Rules_apply_before_scoring_and_can_ignore_transactions()
     {
         var wasser = Validate(await WithAsync<IMatchRules, Result>(r => r.SaveAsync(null, new MatchRuleInput

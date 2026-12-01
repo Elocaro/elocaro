@@ -51,6 +51,12 @@ public interface IMatchRules
     Task<Result> SaveAsync(Guid? id, MatchRuleInput data, CancellationToken cancellationToken = default);
 
     Task<Result> DeleteAsync(Guid id, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// How many existing transactions the conditions of the (unsaved) rule match; <c>null</c> while there is no usable condition
+    /// (nothing entered yet, or an invalid IBAN).
+    /// </summary>
+    Task<int?> CountMatchesAsync(MatchRuleInput data, CancellationToken cancellationToken = default);
 }
 
 /// <summary>One part of an assignment: a payment of a lease (income) or a cost item (expense).</summary>
