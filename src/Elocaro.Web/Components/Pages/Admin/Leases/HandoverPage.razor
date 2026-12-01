@@ -3,6 +3,8 @@
 @using MudBlazor
 @using Elocaro.Web.Documents
 @inject IHandovers Handovers
+@inject ILeaseService Leases
+@inject TimeProvider Clock
 @inject TemplatePreviews Previews
 @inject Notifier Notify
 @inject IDialogService Dialogs
@@ -33,6 +35,21 @@ else
 {
     <PageHeader Title="@($"Übergabeprotokoll {TypeName}")" Subtitle="@($"{view.RentalUnit} · {view.Tenants}")" Back="@($"/verwaltung/vertraege/{Id}")" BackText="Zum Vertrag" />
     <ErrorList Errors="errors" />
+
+    @if (Type == HandoverType.MoveOut && view.Status == HandoverStatus.Draft && date is { } handoverDate && view.LeaseEnd != handoverDate)
+    {
+        <Notice Level="NoticeLevel.Warning" id="move-out-date">
+            @if (view.LeaseEnd is { } leaseEnd)
+            {
+                <text>Das Mietverhältnis endet am @Format.Date(leaseEnd), die Übergabe ist für den @Format.Date(handoverDate) eingetragen. Zählerstände werden für das Mietende aus dem Stand der Übergabe berechnet, nicht abgelesen.</text>
+            }
+            else
+            {
+                <text>Für den Vertrag ist noch kein Mietende erfasst. Ohne Mietende bleibt der Mieterwechsel offen und die Abrechnung rechnet mit einem offenen Ende.</text>
+            }
+            <a href="/verwaltung/vertraege/@Id/auszug?ende=@handoverDate.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)">Auszug mit diesem Datum erfassen</a>
+        </Notice>
+    }
 
     @if (view.Status == HandoverStatus.Completed)
     {
@@ -269,7 +286,13 @@ else
         if (valid)
         {
             await ReloadAsync();
-            date ??= DateOnly.FromDateTime(DateTime.Today);
+            if (view is null && date is null)
+            {
+                // A move-out protocol belongs to the end of the lease, a move-in protocol to its start
+                var today = Elocaro.Domain.Common.GermanTime.Today(Clock.GetUtcNow());
+                var lease = await Leases.GetAsync(Id);
+                date = (Type == HandoverType.MoveOut ? lease?.Term.To : lease?.Term.From) ?? today;
+            }
         }
 
         loaded = true;
@@ -299,7 +322,7 @@ else
 
     private async Task CreateAsync()
     {
-        var result = await Handovers.CreateAsync(Id, Type, date ?? DateOnly.FromDateTime(DateTime.Today));
+        var result = await Handovers.CreateAsync(Id, Type, date ?? Elocaro.Domain.Common.GermanTime.Today(Clock.GetUtcNow()));
         errors = result.Succeeded ? null : result.Errors;
         if (result.Succeeded)
         {

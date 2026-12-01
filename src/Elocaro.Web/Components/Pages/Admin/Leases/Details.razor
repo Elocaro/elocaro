@@ -53,6 +53,8 @@ else
 </dl>
 </div>
 
+<MoveInTrack Lease="lease" />
+
 <MudTabs Elevation="0" Rounded="false" TabPanelsClass="mt-4" Class="detail-tabs" KeepPanelsAlive="true">
     <MudTabPanel Text="Miete">
 <section>
@@ -223,6 +225,10 @@ else
                 <AppNumberField T="decimal?" @bind-Value="data.Deposit" Label="Vereinbarte Kaution" Suffix="€" />
                 <AppTextField @bind-Value="data.DepositNote" Label="Notiz zur Kaution" />
             </div>
+            @if (Lease.DepositLimitWarning(data.Deposit, lease.CurrentComponents.FirstOrDefault(c => c.Kind == RentComponentType.BaseRent)?.Amount) is { } depositWarning)
+            {
+                <Notice Level="NoticeLevel.Warning" id="deposit-limit">@depositWarning</Notice>
+            }
         }
         <h3>Sonstiges</h3>
         <AppTextField @bind-Value="data.Notes" Label="Notizen" Lines="2" />
@@ -376,7 +382,6 @@ else
     }
 
     private Task TerminateAsync() => ExecuteAsync(Admin.TerminateAsync(Id, termination), "Die Kündigung wurde erfasst.", () => termination = new());
-
     private Task RevokeTerminationAsync() => ExecuteAsync(Admin.RevokeTerminationAsync(Id), "Die Kündigung wurde aufgehoben.");
 
     private Task EditComponentAsync(ComponentVersion component) => ShowDialogAndReloadAsync<ComponentDialog>("Mietbestandteil bearbeiten", new DialogParameters { ["LeaseId"] = Id, ["Component"] = component });
@@ -457,6 +462,7 @@ else
         {
             reset?.Invoke();
             Notify.Success(success);
+            await Accounts.GenerateChargesAsync(Id);
         }
 
         await LoadAsync();

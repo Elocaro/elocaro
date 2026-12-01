@@ -111,6 +111,21 @@ public sealed class Lease : Entity
 
     public string? DepositNote { get; set; }
 
+    /// <summary>The deposit for a flat must not exceed three net rents (§ 551 Abs. 1 BGB).</summary>
+    public const int MaxDepositMonthlyRents = 3;
+
+    /// <summary>Warning if the agreed <paramref name="deposit"/> is above three net rents of <paramref name="baseRent"/> (§ 551 Abs. 1 BGB), otherwise <c>null</c>.</summary>
+    public static string? DepositLimitWarning(decimal? deposit, decimal? baseRent)
+    {
+        if (deposit is not { } amount || baseRent is not > 0 || amount <= baseRent * MaxDepositMonthlyRents)
+        {
+            return null;
+        }
+
+        var limit = baseRent.Value * MaxDepositMonthlyRents;
+        return $"Die Kaution von {amount.ToString("N2", System.Globalization.CultureInfo.GetCultureInfo("de-DE"))} € übersteigt drei Nettokaltmieten ({limit.ToString("N2", System.Globalization.CultureInfo.GetCultureInfo("de-DE"))} €). Bei Wohnraum ist mehr unzulässig (§ 551 Abs. 1 BGB); der Mieter kann den Überschuss zurückfordern.";
+    }
+
     public string? Notes { get; set; }
 
     /// <summary>Cost types (keys) that are <b>not</b> agreed as allocable in this lease; by default all allocable types are agreed.</summary>

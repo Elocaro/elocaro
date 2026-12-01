@@ -3,6 +3,7 @@
 @using MudBlazor
 @inject ILeaseService Admin
 @inject NavigationManager Navigation
+@inject Elocaro.Application.Finance.ITenantAccounts Accounts
 
 <InteractiveShell>
     @if (!loaded)
@@ -21,7 +22,7 @@
 
         <TenancyChangeTrack Lease="lease" />
 
-        @if (lease.Term.To is { } end)
+        @if (lease.Term.To is { } end && (lease.TerminationReceivedOn is not null || lease.FixedTermUntil is null))
         {
             <Notice Level="NoticeLevel.Success">Das Mietverhältnis endet am @Format.Date(end).</Notice>
             <MudButton Variant="Variant.Filled" Color="Color.Primary" Href="@($"/verwaltung/vertraege/neu?mietobjekt={lease.RentalUnitId}&beginn={end.AddDays(1).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)}")">Neuen Vertrag anlegen</MudButton>
@@ -33,6 +34,11 @@
         }
         else
         {
+            @if (lease.Term.To is { } fixedEnd)
+            {
+                <Notice Level="NoticeLevel.Info">Das Mietverhältnis ist befristet bis @Format.Date(fixedEnd). Ein Auszug ist noch nicht erfasst; ziehen die Mieter früher oder später aus, tragen Sie hier den tatsächlich letzten Tag ein.</Notice>
+            }
+
             @MoveOutForm
         }
     }
@@ -49,9 +55,18 @@
     [Parameter]
     public Guid Id { get; set; }
 
+    /// <summary>Last day of the lease from the move-out protocol ("Auszug mit diesem Datum erfassen").</summary>
+    [SupplyParameterFromQuery(Name = "ende")]
+    public DateOnly? End { get; set; }
+
     private RenderFragment MoveOutForm => @<EditForm Model="input" OnValidSubmit="@(() => gate.RunAsync(MoveOutAsync))" novalidate>
         <DataAnnotationsValidator />
         <AppDateField @bind-Value="input.End" Label="Letzter Tag des Mietverhältnisses" Required="true" />
+        @if (lease?.TerminationReceivedOn is null)
+        {
+            <p class="small">Es ist keine Kündigung erfasst: der Auszug wird als einvernehmliches Ende gespeichert. Wer gekündigt hat, tragen Sie vorher im Vertrag unter „Kündigung“ ein.</p>
+        }
+
         <h2>Neue Anschrift der Mieter</h2>
         <p class="small">Für die Zustellung der Nebenkostenabrechnung und der Kautionsabrechnung. Gilt ab dem Tag nach dem Auszug.</p>
         <div class="form-grid">
@@ -65,7 +80,7 @@
     protected override async Task OnInitializedAsync()
     {
         lease = await Admin.GetAsync(Id);
-        input.End ??= lease?.Term.To;
+        input.End ??= lease?.Term.To ?? End;
         loaded = true;
     }
 
@@ -74,6 +89,7 @@
         var result = await Admin.MoveOutAsync(Id, input);
         if (result.Succeeded)
         {
+            await Accounts.GenerateChargesAsync(Id);
             Navigation.NavigateTo($"/verwaltung/vertraege/{Id}/auszug?meldung=auszug-erfasst", forceLoad: true);
         }
         else

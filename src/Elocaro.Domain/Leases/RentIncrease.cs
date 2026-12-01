@@ -160,7 +160,7 @@ public sealed class RentIncrease : Entity
         DeclaredOn = received;
         EffectiveFrom = effectiveFrom;
         ConsentDeadline = consentDeadline;
-        Status = Kind is RentIncreaseKind.Index or RentIncreaseKind.FlatRate or RentIncreaseKind.Modernisation ? RentIncreaseStatus.InForce : RentIncreaseStatus.Declared;
+        Status = Kind is RentIncreaseKind.Index or RentIncreaseKind.FlatRate or RentIncreaseKind.Modernisation or RentIncreaseKind.Graduated ? RentIncreaseStatus.InForce : RentIncreaseStatus.Declared;
     }
 
     public void Agree(DateOnly on)

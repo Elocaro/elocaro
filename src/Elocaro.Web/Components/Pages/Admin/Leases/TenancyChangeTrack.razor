@@ -2,6 +2,7 @@
 @using Elocaro.Application.Statements
 @using Elocaro.Domain.Leases
 @inherits DataComponent
+@inject TimeProvider Clock
 
 @* The whole tenant change at a glance. Every state comes from the data, nothing is stored separately; what the data cannot tell stays a link without a check mark. *@
 <ProcessTrack Label="Stand des Mieterwechsels" Steps="steps" id="tenancy-change" />
@@ -23,8 +24,20 @@
         var history = await GetAsync<ILeaseService, IReadOnlyList<LeaseHistoryEntry>>(l => l.HistoryAsync(Lease.RentalUnitId));
         var successor = end is { } lastDay ? history.FirstOrDefault(e => !e.IsVacancy && e.Period.From > lastDay) : null;
         var moveIn = successor?.LeaseId is { } next ? await GetAsync<IHandovers, HandoverView?>(h => h.GetAsync(next, HandoverType.MoveIn)) : null;
-        var final = end is { } endDay && (await GetAsync<IStatements, IReadOnlyList<StatementSummary>>(s => s.ListAsync(Lease.PropertyId))).Any(s => s.Current && s.BillingPeriod.Contains(endDay));
-        var depositSettled = deposit is not null && deposit.Entries.Any(e => e.Kind != DepositEntryKind.Received && e.Kind != DepositEntryKind.Interest);
+        var statement = end is { } endDay ? (await GetAsync<IStatements, IReadOnlyList<StatementSummary>>(s => s.ListAsync(Lease.PropertyId))).FirstOrDefault(s => s.Current && s.BillingPeriod.Contains(endDay)) : null;
+        // Released is not delivered: the statement is done for this tenancy once a dispatch of the current revision exists
+        var dispatched = statement is not null && (await GetAsync<IStatementDispatch, DispatchOverview?>(d => d.OverviewAsync(statement.Id)))?.Tenancies.Any(t => t.LeaseId == id && t.Dispatch is not null) == true;
+        var today = Elocaro.Domain.Common.GermanTime.Today(Clock.GetUtcNow());
+        var statementDetail = statement is null
+            ? end is { } yearEnd && today <= new DateOnly(yearEnd.Year, 12, 31) ? $"frühestens nach Jahresende ({Format.Date(new DateOnly(yearEnd.Year, 12, 31))})" : null
+            : dispatched ? "an den Mieter versandt" : "freigegeben, noch nicht an den Mieter versandt";
+        // Settled: something was paid back or set off and nothing is left; a part settlement leaves money with the landlord
+        var depositSettled = deposit is not null && deposit.Entries.Any(e => e.Kind != DepositEntryKind.Received && e.Kind != DepositEntryKind.Interest) && deposit.Account.Balance <= 0;
+        var depositDetail = Lease.Data.Deposit is null ? "keine vereinbart"
+            : deposit is not null && deposit.Entries.Any(e => e.Kind is DepositEntryKind.Refund or DepositEntryKind.Deduction) && deposit.Account.Balance > 0 ? $"Rest {Format.Money(deposit.Account.Balance)} offen"
+            : null;
+        // A fixed term alone is no move-out: only a termination or a recorded move-out ends the tenancy
+        var movedOut = end is not null && (Lease.TerminationReceivedOn is not null || Lease.FixedTermUntil is null);
 
         var date = end?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
         var back = Uri.EscapeDataString($"/verwaltung/vertraege/{id}/auszug");
@@ -32,14 +45,14 @@
         var list = new List<(string Title, bool? Done, string? Detail, string? Href)>
         {
             ("Kündigung", Lease.TerminationReceivedOn is not null ? true : end is not null ? null : false, Lease.TerminationReceivedOn is { } received ? $"eingegangen {Format.Date(received)}" : null, $"/verwaltung/vertraege/{id}"),
-            ("Auszug erfasst", end is not null, end is { } to ? $"letzter Tag {Format.Date(to)}" : null, null),
+            ("Auszug erfasst", movedOut, end is { } to ? (movedOut ? $"letzter Tag {Format.Date(to)}" : $"befristet bis {Format.Date(to)}, Auszug noch nicht erfasst") : null, null),
             ("Zählerstände", round.Count == 0 ? null : read, round.Count == 0 ? "keine Zähler" : null, $"/verwaltung/objekte/{Lease.PropertyId}/ablesung?einheit={Lease.UnitId}&datum={date}&art=Zwischenablesung&zurueck={back}"),
             ("Übergabe Auszug", moveOut?.Status == HandoverStatus.Completed, null, Back($"/verwaltung/vertraege/{id}/uebergabe/auszug")),
-            ("Kaution", deposit is null || Lease.Data.Deposit is null ? null : depositSettled, Lease.Data.Deposit is null ? "keine vereinbart" : null, $"/verwaltung/vertraege/{id}"),
+            ("Kaution", deposit is null || Lease.Data.Deposit is null ? null : depositSettled, depositDetail, $"/verwaltung/vertraege/{id}#deposit"),
             ("Wohnungsgeberbestätigung", null, "für den Folgemieter", Back("/verwaltung/dokumente/schreiben")),
             ("Folgevertrag", successor is not null, successor?.Tenant, successor?.LeaseId is { } follow ? $"/verwaltung/vertraege/{follow}" : $"/verwaltung/vertraege/neu?mietobjekt={Lease.RentalUnitId}&beginn={end?.AddDays(1).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)}"),
             ("Übergabe Einzug", moveIn?.Status == HandoverStatus.Completed, null, successor?.LeaseId is { } nextLease ? $"/verwaltung/vertraege/{nextLease}/uebergabe/einzug" : null),
-            ("Abrechnung des Auszugsjahrs", final, null, $"/verwaltung/objekte/{Lease.PropertyId}/abrechnungen"),
+            ("Abrechnung des Auszugsjahrs", dispatched, statementDetail, $"/verwaltung/objekte/{Lease.PropertyId}/abrechnungen"),
         };
 
         var current = list.FindIndex(s => s.Done == false);

@@ -66,6 +66,7 @@ public static class ComparativeRent
     /// <summary>Comparative rent of a flat from the rent index: per m² times the living area, commercially rounded.</summary>
     public static decimal FromPerSquareMetre(decimal perSquareMetre, decimal area) => Math.Round(perSquareMetre * area, 2, MidpointRounding.AwayFromZero);
 
+    /// <param name="modernisationRaises">Sum of the increases after modernisation (§ 559 BGB) within the three years; they do not count towards the cap limit (§ 558 Abs. 3 Satz 2 BGB).</param>
     public static ComparativeRentAssessment Assess(
         DateOnly leaseStart,
         DateOnly? lastIncrease,
@@ -74,14 +75,16 @@ public static class ComparativeRent
         int capPercent,
         decimal? comparativeRent,
         DateOnly declarationReceived,
-        decimal newRent)
+        decimal newRent,
+        decimal modernisationRaises = 0m)
     {
         var errors = new List<string>();
         var warnings = new List<string>();
         var baseline = lastIncrease ?? leaseStart;
         var earliest = EarliestDeclaration(baseline, lastIncrease is not null);
         var effective = EffectiveFrom(declarationReceived);
-        var capLimit = CapLimit(rentThreeYearsAgo, capPercent);
+        // Increases after modernisation (§ 559 BGB) are disregarded by the cap limit (§ 558 Abs. 3 Satz 2)
+        var capLimit = CapLimit(rentThreeYearsAgo, capPercent) + modernisationRaises;
         var max = comparativeRent is { } comparative ? Math.Min(comparative, capLimit) : capLimit;
 
         if (newRent <= currentRent)
@@ -105,7 +108,7 @@ public static class ComparativeRent
 
         if (newRent > capLimit)
         {
-            errors.Add($"Die Kappungsgrenze von {capPercent} % in {CapYears} Jahren erlaubt höchstens {Euro(capLimit)} (Miete vor drei Jahren {Euro(rentThreeYearsAgo)}).");
+            errors.Add($"Die Kappungsgrenze von {capPercent} % in {CapYears} Jahren erlaubt höchstens {Euro(capLimit)} (Miete vor drei Jahren {Euro(rentThreeYearsAgo)}{(modernisationRaises > 0 ? $", zuzüglich Modernisierungserhöhungen {Euro(modernisationRaises)}" : "")}).");
         }
 
         if (lastIncrease is null)

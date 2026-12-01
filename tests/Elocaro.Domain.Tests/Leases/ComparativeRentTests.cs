@@ -125,4 +125,26 @@ public class ComparativeRentTests
 
         Assert.Contains("höher", result.Errors.Single(), StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void Increases_after_modernisation_within_three_years_do_not_count_towards_the_cap_limit()
+    {
+        // Rent 500 € three years ago, 533,33 € now after a modernisation levy of 33,33 €: 600 € + 33,33 € is allowed
+        var withLevy = ComparativeRent.Assess(new DateOnly(2020, 1, 1), null, 533.33m, 500m, 20, null, new DateOnly(2026, 3, 10), 630m, 33.33m);
+        var withoutLevy = ComparativeRent.Assess(new DateOnly(2020, 1, 1), null, 533.33m, 500m, 20, null, new DateOnly(2026, 3, 10), 630m);
+
+        Assert.True(withLevy.IsAllowed);
+        Assert.Equal(633.33m, withLevy.CapLimit);
+        Assert.False(withoutLevy.IsAllowed);
+        Assert.Equal(600m, withoutLevy.CapLimit);
+    }
+
+    [Fact]
+    public void A_deposit_above_three_net_rents_is_flagged()
+    {
+        Assert.Null(Lease.DepositLimitWarning(1500m, 500m));
+        Assert.Null(Lease.DepositLimitWarning(null, 500m));
+        Assert.Null(Lease.DepositLimitWarning(1500m, null));
+        Assert.Contains("1.500,00 €", Lease.DepositLimitWarning(1500.01m, 500m) ?? "", StringComparison.Ordinal);
+    }
 }

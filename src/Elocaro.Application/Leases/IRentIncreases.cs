@@ -136,7 +136,8 @@ public sealed record RentIncreaseOverview(
     decimal? FlatRate,
     IndexProposal? Index,
     RentStepView? NextStep,
-    IReadOnlyList<RentIncreaseRow> Increases);
+    IReadOnlyList<RentIncreaseRow> Increases,
+    decimal ModernisationRaises = 0m);
 
 public sealed record RentIncreaseRow(
     Guid Id,

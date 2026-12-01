@@ -73,7 +73,21 @@ public class LeaseServiceTests(PostgresFixture postgres) : IAsyncLifetime
         var second = await WithAsync(v => v.CreateAsync(Creation(apartment1, new DateOnly(2027, 1, 1), [ben]), Ct));
 
         Assert.False(second.Succeeded);
-        Assert.Equal("Für dieses Mietobjekt gibt es in diesem Zeitraum bereits einen Vertrag.", second.Errors.Single());
+        Assert.StartsWith("Für dieses Mietobjekt gibt es in diesem Zeitraum bereits einen Vertrag.", second.Errors.Single(), StringComparison.Ordinal);
+        Assert.Contains("Auszug", second.Errors.Single(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task The_list_shows_the_last_rent_of_an_ended_lease()
+    {
+        var id = await ApartmentLeaseAsync();
+        Validate(await WithAsync(v => v.MoveOutAsync(id, new MoveOutInput { End = new DateOnly(2026, 3, 15) }, Ct)));
+        environment.Clock.SetUtcNow(new DateTimeOffset(2026, 5, 10, 10, 0, 0, TimeSpan.Zero));
+
+        var ended = Assert.Single(await WithAsync(v => v.ListAsync(false, Ct)));
+
+        Assert.Equal(LeaseStatus.Ended, ended.Status);
+        Assert.Equal(650m + 180m + 90m, ended.MonthlyRent);
     }
 
     [Fact]

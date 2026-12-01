@@ -213,7 +213,8 @@ public class RentIncreasesTests(PostgresFixture postgres, GotenbergFixture goten
         Assert.Contains("01.04.2027", text, StringComparison.Ordinal);
 
         Validate(await WithAsync<IRentIncreases, Result>(r => r.DeclareAsync(id, new DateOnly(2026, 3, 14), Ct)));
-        Assert.Equal(RentIncreaseStatus.Declared, (await Overview(graduatedLease)).Increases.Single().Status);
+        // Nothing is left to do for the landlord: the information counts as done once received
+        Assert.Equal(RentIncreaseStatus.InForce, (await Overview(graduatedLease)).Increases.Single().Status);
         Assert.Equal(500m, (await Overview(graduatedLease)).BaseRent);
     }
 
@@ -263,6 +264,41 @@ public class RentIncreasesTests(PostgresFixture postgres, GotenbergFixture goten
         // The first levy counts against the cap of the next one.
         var second = await WithAsync<IRentIncreases, RentIncreaseCheck>(r => r.CheckAsync(standardLease, input, Ct));
         Assert.True(second.IsAllowed);
+    }
+
+    [Fact]
+    public async Task Modernisation_levy_of_the_last_three_years_does_not_lower_the_cap_limit_of_the_comparative_rent()
+    {
+        var modernisation = new RentIncreaseInput
+        {
+            Kind = RentIncreaseKind.Modernisation,
+            TemplateId = TemplateId("Modernisierung"),
+            ModernisationDescription = "Austausch der Fenster (Energieeinsparung).",
+            ModernisationCosts = 6000m,
+            MaintenanceShare = 1000m,
+        };
+        var id = Validate(await WithAsync<IRentIncreases, Result>(r => r.CreateDraftAsync(standardLease, modernisation, Ct)));
+        Validate(await WithAsync<IRentIncreases, Result>(r => r.DeclareAsync(id, new DateOnly(2026, 3, 14), Ct))); // 500 € → 533,33 € from 1 June
+
+        var comparative = ComparativeInput();
+        comparative.PerSquareMetre = 10.5m; // 630 €: above the plain cap limit of 600 €, below 600 € + 33,33 €
+        comparative.PlannedDeclaration = new DateOnly(2026, 6, 20);
+        var check = await WithAsync<IRentIncreases, RentIncreaseCheck>(r => r.CheckAsync(standardLease, comparative, Ct));
+
+        Assert.Equal((633.33m, 630m), (check.CapLimit, check.NewAmount));
+        Assert.DoesNotContain(check.Errors, e => e.Contains("Kappungsgrenze", StringComparison.Ordinal));
+        Assert.Equal(33.33m, (await Overview(standardLease)).ModernisationRaises);
+    }
+
+    [Fact]
+    public async Task An_increase_is_refused_for_a_lease_that_ends_before_it_would_take_effect()
+    {
+        Validate(await WithAsync<ILeaseService, Result>(l => l.MoveOutAsync(standardLease, new MoveOutInput { End = new DateOnly(2026, 4, 30) }, Ct)));
+
+        var check = await WithAsync<IRentIncreases, RentIncreaseCheck>(r => r.CheckAsync(standardLease, ComparativeInput(), Ct));
+
+        Assert.Contains(check.Errors, e => e.Contains("endet am 30.04.2026", StringComparison.Ordinal));
+        Assert.False((await WithAsync<IRentIncreases, Result>(r => r.CreateDraftAsync(standardLease, ComparativeInput(), Ct))).Succeeded);
     }
 
     [Fact]

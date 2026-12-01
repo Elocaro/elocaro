@@ -35,6 +35,15 @@ internal sealed class Handovers(ElocaroDbContext db, IPdfGenerator pdf, IFileSto
         }
 
         var context = await LoadAsync(leaseId, cancellationToken);
+        if (protocol.Status == HandoverStatus.Draft)
+        {
+            // Readings already entered for the day of the protocol (round of the meters) are taken over instead of being typed twice
+            foreach (var meter in protocol.Content.Meters.Where(m => m.Value is null))
+            {
+                meter.Value = (await ReadingOnAsync(meter.MeterId, protocol.Date, cancellationToken))?.Value;
+            }
+        }
+
         IReadOnlyList<HandoverDifference> differences = [];
         if (type == HandoverType.MoveOut && await db.Set<HandoverProtocol>().AsNoTracking().SingleOrDefaultAsync(p => p.LeaseId == leaseId && p.Type == HandoverType.MoveIn, cancellationToken) is { } moveIn)
         {
@@ -205,6 +214,16 @@ internal sealed class Handovers(ElocaroDbContext db, IPdfGenerator pdf, IFileSto
             var warnings = new List<string>();
             foreach (var reading in protocol.Content.Meters.Where(m => m.Value is not null))
             {
+                if (await ReadingOnAsync(reading.MeterId, protocol.Date, cancellationToken) is { } existing)
+                {
+                    if (existing.Value == reading.Value)
+                    {
+                        continue; // the same reading is already on file for the day: nothing to enter again
+                    }
+
+                    return new HandoverSignResult(false, [$"{reading.Name}: Für den {protocol.Date:dd.MM.yyyy} ist schon der Stand {existing.Value:0.###} erfasst, im Protokoll steht {reading.Value:0.###}. Bitte im Protokoll den vorhandenen Stand übernehmen oder den Zählerstand bei den Zählern korrigieren."], []);
+                }
+
                 var result = await meters.RecordReadingAsync(
                     reading.MeterId,
                     new ReadingInput
@@ -447,6 +466,9 @@ internal sealed class Handovers(ElocaroDbContext db, IPdfGenerator pdf, IFileSto
             })],
         };
     }
+
+    private async Task<ReadingView?> ReadingOnAsync(Guid meterId, DateOnly date, CancellationToken cancellationToken) =>
+        (await meters.GetAsync(meterId, cancellationToken))?.Readings.FirstOrDefault(r => r.Date == date);
 
     private async Task<List<HandoverMeterReading>> MetersAsync(Context context, CancellationToken cancellationToken)
     {

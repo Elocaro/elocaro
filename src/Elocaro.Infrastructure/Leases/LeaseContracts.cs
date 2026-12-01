@@ -54,6 +54,7 @@ internal sealed class LeaseContracts(ElocaroDbContext db, IPdfGenerator pdf, IDo
     public Task<Result> CreateDraftAsync(Guid leaseId, Guid templateId, CancellationToken cancellationToken = default) =>
         Command.ExecuteAsync(async () =>
         {
+            await EnsureNoSigningAsync(db.Set<LeaseContract>().Where(c => c.LeaseId == leaseId && c.Status == ContractStatus.Draft).Select(c => c.Id), cancellationToken);
             var template = await ContractTemplateAsync(templateId, cancellationToken);
             var request = await RequestAsync(template, leaseId, cancellationToken);
             var revisionId = (await db.Set<DocumentTemplateRevision>().AsNoTracking().SingleAsync(r => r.TemplateId == template.Id && r.Number == template.Revision, cancellationToken)).Id;
@@ -123,10 +124,27 @@ internal sealed class LeaseContracts(ElocaroDbContext db, IPdfGenerator pdf, IDo
         Command.ExecuteAsync(async () =>
         {
             var contract = await db.Set<LeaseContract>().SingleOrDefaultAsync(c => c.Id == contractId, cancellationToken) ?? throw new NotFoundException();
+            await EnsureNoSigningAsync(db.Set<LeaseContract>().Where(c => c.Id == contractId).Select(c => c.Id), cancellationToken);
             contract.Withdraw();
             await db.SaveChangesAsync(cancellationToken);
             return contract.Id;
         });
+
+    /// <summary>A draft with requests for signature must not be replaced or discarded: the links would stop working and signatures would be lost unseen.</summary>
+    private async Task EnsureNoSigningAsync(IQueryable<Guid> contractIds, CancellationToken cancellationToken)
+    {
+        var requests = await db.Set<SignatureRequest>().AsNoTracking().Where(s => contractIds.Contains(s.ContractId)).ToListAsync(cancellationToken);
+        var signed = requests.Where(s => s.IsSigned).Select(s => s.SignerName).ToList();
+        if (signed.Count > 0)
+        {
+            throw new RuleViolationException($"{string.Join(", ", signed)} {(signed.Count == 1 ? "hat" : "haben")} den Entwurf bereits unterschrieben; er lässt sich nicht ersetzen oder verwerfen. Legen Sie den Vertrag stattdessen ab („Vertrag jetzt ablegen“).");
+        }
+
+        if (requests.Count > 0)
+        {
+            throw new RuleViolationException($"Für den Entwurf sind Unterschriftslinks an {string.Join(", ", requests.Select(s => s.SignerName))} ausgegeben; sie würden ungültig. Ziehen Sie zuerst die Anfrage zur Unterschrift zurück.");
+        }
+    }
 
     private async Task<DocumentTemplate> ContractTemplateAsync(Guid templateId, CancellationToken cancellationToken)
     {

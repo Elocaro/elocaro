@@ -13,7 +13,7 @@ namespace Elocaro.Infrastructure.Leases;
 
 internal sealed class LeaseService(ElocaroDbContext db, TimeProvider clock, IModuleState modules) : ILeaseService
 {
-    private const string Overlap = "Für dieses Mietobjekt gibt es in diesem Zeitraum bereits einen Vertrag.";
+    private const string Overlap = "Für dieses Mietobjekt gibt es in diesem Zeitraum bereits einen Vertrag. Erfassen Sie beim bisherigen Vertrag den Auszug („Auszug erfassen“) oder wählen Sie einen späteren Beginn.";
 
     private DateOnly Today => GermanTime.Today(clock.GetUtcNow());
 
@@ -38,7 +38,7 @@ internal sealed class LeaseService(ElocaroDbContext db, TimeProvider clock, IMod
                 v.Start,
                 v.End,
                 v.StatusAt(today),
-                v.MonthlyRentOn(v.Start > today ? v.Start : today),
+                v.MonthlyRentOn(v.Start > today ? v.Start : v.End is { } ended && ended < today ? ended : today),
                 v.BillingType))
             .OrderBy(v => v.Property, StringComparer.CurrentCulture)
             .ThenBy(v => v.RentalUnit, StringComparer.CurrentCulture)

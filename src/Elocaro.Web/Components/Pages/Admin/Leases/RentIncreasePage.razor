@@ -11,6 +11,8 @@
 @inject Notifier Notify
 @inject IDialogService Dialogs
 @inject Confirmations Confirm
+@inject TimeProvider Clock
+@inject Elocaro.Application.Finance.ITenantAccounts Accounts
 
 <InteractiveShell>
 @if (!loaded)
@@ -31,7 +33,7 @@ else
         <dt>Mietmodell</dt><dd>@Labels.From(overview.Model)</dd>
         <dt>Grundmiete heute</dt><dd>@Format.Money(overview.BaseRent)</dd>
         <dt>Letzte Erhöhung</dt><dd>@(overview.LastIncrease is { } last ? Format.Date(last) : "keine seit Mietbeginn")</dd>
-        <dt><HelpTerm Term="Kappungsgrenze" /></dt><dd>@overview.CapPercent % in drei Jahren (am Objekt einstellbar) · Miete vor drei Jahren @Format.Money(overview.RentThreeYearsAgo)</dd>
+        <dt><HelpTerm Term="Kappungsgrenze" /></dt><dd>@overview.CapPercent % in drei Jahren (am Objekt einstellbar) · Miete vor drei Jahren @Format.Money(overview.RentThreeYearsAgo)@(overview.ModernisationRaises > 0 ? $" · zuzüglich Modernisierungserhöhungen {Format.Money(overview.ModernisationRaises)}, die die Kappungsgrenze nicht mindern (§ 558 Abs. 3 BGB)" : "")</dd>
         <dt>Wohnfläche für den Mietspiegel</dt><dd>@(overview.LivingArea is { } area ? $"{area:N2} m²" : "nicht hinterlegt")</dd>
         <dt>Frühester Zugang eines Verlangens</dt><dd>@Format.Date(overview.EarliestDeclaration)</dd>
     </dl>
@@ -226,12 +228,14 @@ else
 
         @if (acting is not null)
         {
-            <EditForm Model="this" OnSubmit="@(() => gate.RunAsync(ConfirmActAsync))" novalidate>
+            <EditForm Model="this" OnSubmit="@(() => gate.RunAsync(ConfirmActAsync))" novalidate id="increase-action">
+                <h3>@ActingTitle</h3>
                 <div class="form-grid">
                     <AppDateField @bind-Value="actDate" Label="@(step == Step.Declare ? "Zugegangen am" : "Zugestimmt am")" Required="true"
                                   Hint="@(step == Step.Declare ? "Tag, an dem der Mieter das Schreiben erhalten hat. Die Termine werden daraus berechnet." : "Der Mieter muss innerhalb der Zustimmungsfrist zugestimmt haben.")" />
                 </div>
                 <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" Disabled="@gate.Busy">@(step == Step.Declare ? "Zugang übernehmen" : "Zustimmung übernehmen")</MudButton>
+                <MudButton Variant="Variant.Text" OnClick="() => acting = null" Disabled="@gate.Busy">Abbrechen</MudButton>
             </EditForm>
         }
     </section>
@@ -350,8 +354,14 @@ else
     {
         acting = increaseId;
         step = what;
-        actDate = DateOnly.FromDateTime(DateTime.Today);
+        actDate = Elocaro.Domain.Common.GermanTime.Today(Clock.GetUtcNow());
     }
+
+    private RentIncreaseRow? ActingRow => overview?.Increases.FirstOrDefault(r => r.Id == acting);
+
+    private string ActingTitle => ActingRow is { } row
+        ? $"{(step == Step.Declare ? "Zugang erfassen" : "Zustimmung erfassen")}: {Labels.From(row.Kind)}, {Format.Money(row.CurrentAmount)} auf {Format.Money(row.NewAmount)}"
+        : "";
 
     private async Task ConfirmActAsync()
     {
@@ -361,11 +371,22 @@ else
             return;
         }
 
+        // Index, modernisation and flat rate change the rent in the lease right away: ask before, a typo in the date would change it wrongly
+        if (step == Step.Declare && ActingRow is { Kind: RentIncreaseKind.Index or RentIncreaseKind.Modernisation or RentIncreaseKind.FlatRate } immediate
+            && !await Confirm.AskAsync(
+                "Zugang übernehmen",
+                $"{Labels.From(immediate.Kind)}: Die Miete im Vertrag wird von {Format.Money(immediate.CurrentAmount)} auf {Format.Money(immediate.NewAmount)} geändert. Der Zugang beim Mieter am {Format.Date(date)} bestimmt, ab wann sie gilt; das Datum lässt sich nachträglich nur über die Mietbestandteile des Vertrags korrigieren.",
+                "Ja, übernehmen"))
+        {
+            return;
+        }
+
         var result = step == Step.Declare ? await Increases.DeclareAsync(increaseId, date) : await Increases.AgreeAsync(increaseId, date);
         errors = result.Succeeded ? null : result.Errors;
         if (result.Succeeded)
         {
             acting = null;
+            await Accounts.GenerateChargesAsync(Id);
             overview = await Increases.OverviewAsync(Id);
             Notify.Success(step == Step.Declare ? "Der Zugang wurde erfasst, die Termine sind berechnet." : "Die Zustimmung wurde erfasst, die neue Miete steht im Vertrag.");
         }

@@ -48,7 +48,7 @@ internal sealed class RentPotentialService(ElocaroDbContext db, IRentIncreases i
             rows.Add(RentPotentialCalculator.Assess(
                 new RentPotentialInput(
                     lease.Id, overview.RentalUnit, rent, overview.LivingArea, overview.RentThreeYearsAgo ?? rent, overview.CapPercent,
-                    overview.EarliestDeclaration, overview.Model == RentModel.Standard),
+                    overview.EarliestDeclaration, overview.Model == RentModel.Standard, overview.ModernisationRaises),
                 perSquareMetre,
                 today));
         }

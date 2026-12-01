@@ -41,7 +41,8 @@ internal sealed class RentIncreases(ElocaroDbContext db, IPdfGenerator pdf, IDoc
             lease.AmountAt(RentComponentType.OperatingCostFlatRate, today),
             await IndexProposalAsync(lease, baseRent, today, ignored, cancellationToken),
             lease.RentSteps.Where(s => s.AppliedAt is null && s.From > today).OrderBy(s => s.From).Select(s => new RentStepView(s.Id, s.From, s.BaseRent, s.AppliedAt)).FirstOrDefault(),
-            rows.Select(r => new RentIncreaseRow(r.Id, r.Kind, r.Status, r.CurrentAmount, r.NewAmount, r.PlannedDeclaration, r.EffectiveFrom, r.DeclaredOn, r.ConsentDeadline, r.ConsentOn, r.DocumentId, r.Summary)).ToList());
+            rows.Select(r => new RentIncreaseRow(r.Id, r.Kind, r.Status, r.CurrentAmount, r.NewAmount, r.PlannedDeclaration, r.EffectiveFrom, r.DeclaredOn, r.ConsentDeadline, r.ConsentOn, r.DocumentId, r.Summary)).ToList(),
+            await ModernisationRaisesAsync(leaseId, effective, cancellationToken));
     }
 
     public async Task<RentIncreaseCheck> CheckAsync(Guid leaseId, RentIncreaseInput input, CancellationToken cancellationToken = default)
@@ -154,17 +155,20 @@ internal sealed class RentIncreases(ElocaroDbContext db, IPdfGenerator pdf, IDoc
             {
                 case RentIncreaseKind.Comparative:
                     var assessment = ComparativeRent.Assess(lease.Start, lease.LastBaseRentChange(received, ignored), increase.CurrentAmount, RentThreeYearsBefore(lease, ComparativeRent.EffectiveFrom(received)),
-                        increase.CapPercent ?? context.Property.RentCapPercent, increase.ComparativeRentAmount, received, increase.NewAmount);
+                        increase.CapPercent ?? context.Property.RentCapPercent, increase.ComparativeRentAmount, received, increase.NewAmount,
+                        await ModernisationRaisesAsync(lease.Id, ComparativeRent.EffectiveFrom(received), cancellationToken));
                     if (!assessment.IsAllowed)
                     {
                         throw new RuleViolationException("Mit diesem Zugangsdatum ist das Verlangen nicht zulässig: " + string.Join(' ', assessment.Errors));
                     }
 
+                    EnsureLeaseRuns(lease, assessment.EffectiveFrom);
                     increase.Declare(received, assessment.EffectiveFrom, assessment.ConsentDeadline);
                     break;
 
                 case RentIncreaseKind.Index:
                     var effective = IndexedRent.EffectiveFrom(received);
+                    EnsureLeaseRuns(lease, effective);
                     var earliest = IndexedRent.EarliestEffectiveDate(lease.LastBaseRentChange(null, ignored) ?? lease.Start);
                     if (effective < earliest)
                     {
@@ -178,6 +182,7 @@ internal sealed class RentIncreases(ElocaroDbContext db, IPdfGenerator pdf, IDoc
 
                 case RentIncreaseKind.Modernisation:
                     var modernisationFrom = ModernisationLevy.EffectiveFrom(received, increase.EffectiveExtended);
+                    EnsureLeaseRuns(lease, modernisationFrom);
                     var delta = increase.NewAmount - increase.CurrentAmount;
                     lease.SetComponent(RentComponentType.BaseRent, modernisationFrom, (lease.AmountAt(RentComponentType.BaseRent, modernisationFrom) ?? increase.CurrentAmount) + delta);
                     increase.Declare(received, modernisationFrom, null);
@@ -185,6 +190,7 @@ internal sealed class RentIncreases(ElocaroDbContext db, IPdfGenerator pdf, IDoc
 
                 case RentIncreaseKind.FlatRate:
                     var flatFrom = IndexedRent.EffectiveFrom(received);
+                    EnsureLeaseRuns(lease, flatFrom);
                     lease.SetComponent(RentComponentType.OperatingCostFlatRate, flatFrom, increase.NewAmount);
                     increase.Declare(received, flatFrom, null);
                     break;
@@ -203,6 +209,7 @@ internal sealed class RentIncreases(ElocaroDbContext db, IPdfGenerator pdf, IDoc
         {
             var increase = await db.Set<RentIncrease>().SingleOrDefaultAsync(r => r.Id == id, cancellationToken) ?? throw new NotFoundException();
             var context = await LoadAsync(increase.LeaseId, cancellationToken) ?? throw new NotFoundException();
+            EnsureLeaseRuns(context.Lease, increase.EffectiveFrom);
             increase.Agree(consentedOn);
             context.Lease.SetComponent(RentComponentType.BaseRent, increase.EffectiveFrom, increase.NewAmount);
             await db.SaveChangesAsync(cancellationToken);
@@ -227,12 +234,34 @@ internal sealed class RentIncreases(ElocaroDbContext db, IPdfGenerator pdf, IDoc
             return increase.Id;
         });
 
+    private static void EnsureLeaseRuns(Lease lease, DateOnly effectiveFrom)
+    {
+        if (LeaseEndsBefore(lease, effectiveFrom) is { } message)
+        {
+            throw new RuleViolationException("Mit diesem Zugangsdatum nicht möglich: " + message + " Das Schreiben lässt sich verwerfen.");
+        }
+    }
+
     private static RentIncreaseCheck Failed(string error) => new(null, null, [error], [], null, null, null, null, null);
 
     private DateOnly Today => GermanTime.Today(clock.GetUtcNow());
 
     private Task<IReadOnlyCollection<DateOnly>> ModernisationDatesAsync(Guid leaseId, CancellationToken cancellationToken) =>
         RentIncreaseHistory.ModernisationDatesAsync(db, leaseId, cancellationToken);
+
+    /// <summary>
+    /// Sum of the increases after modernisation (§ 559 BGB) that took effect within the three years before <paramref name="effectiveFrom"/>.
+    /// They are disregarded by the cap limit (§ 558 Abs. 3 Satz 2 BGB), so they raise the limit.
+    /// </summary>
+    private async Task<decimal> ModernisationRaisesAsync(Guid leaseId, DateOnly effectiveFrom, CancellationToken cancellationToken)
+    {
+        var from = effectiveFrom.AddYears(-ComparativeRent.CapYears);
+        var rows = await db.Set<RentIncrease>().AsNoTracking()
+            .Where(r => r.LeaseId == leaseId && r.Kind == RentIncreaseKind.Modernisation && r.Status == RentIncreaseStatus.InForce && r.EffectiveFrom > from && r.EffectiveFrom <= effectiveFrom)
+            .Select(r => new { r.CurrentAmount, r.NewAmount })
+            .ToListAsync(cancellationToken);
+        return rows.Sum(r => r.NewAmount - r.CurrentAmount);
+    }
 
     /// <summary>Base rent three years before the day the increase takes effect (at the start of the lease if it is younger).</summary>
     private static decimal RentThreeYearsBefore(Lease lease, DateOnly effectiveFrom)
@@ -267,22 +296,29 @@ internal sealed class RentIncreases(ElocaroDbContext db, IPdfGenerator pdf, IDoc
         var current = lease.AmountAt(RentComponentType.BaseRent, planned < lease.Start ? lease.Start : planned) ?? 0m;
         var baseModel = BaseModel(context, input.Kind, planned);
 
-        switch (input.Kind)
+        var plan = input.Kind switch
         {
-            case RentIncreaseKind.Comparative:
-                return PlanComparative(context, input, planned, current, baseModel, errors, warnings, await ModernisationDatesAsync(context.Lease.Id, cancellationToken));
-            case RentIncreaseKind.Index:
-                return await PlanIndexAsync(context, planned, current, baseModel, errors, warnings, cancellationToken);
-            case RentIncreaseKind.Graduated:
-                return PlanGraduated(context, planned, baseModel, errors, warnings);
-            case RentIncreaseKind.Modernisation:
-                return await PlanModernisationAsync(context, input, planned, current, baseModel, errors, warnings, cancellationToken);
-            default:
-                return PlanFlatRate(context, input, planned, baseModel, errors, warnings);
+            RentIncreaseKind.Comparative => await PlanComparativeAsync(context, input, planned, current, baseModel, errors, warnings, await ModernisationDatesAsync(context.Lease.Id, cancellationToken), cancellationToken),
+            RentIncreaseKind.Index => await PlanIndexAsync(context, planned, current, baseModel, errors, warnings, cancellationToken),
+            RentIncreaseKind.Graduated => PlanGraduated(context, planned, baseModel, errors, warnings),
+            RentIncreaseKind.Modernisation => await PlanModernisationAsync(context, input, planned, current, baseModel, errors, warnings, cancellationToken),
+            _ => PlanFlatRate(context, input, planned, baseModel, errors, warnings),
+        };
+        if (plan.EffectiveFrom is { } effectiveFrom && LeaseEndsBefore(lease, effectiveFrom) is { } ended)
+        {
+            plan.Errors.Add(ended);
         }
+
+        return plan;
     }
 
-    private static Plan PlanComparative(Context context, RentIncreaseInput input, DateOnly planned, decimal current, RentIncreaseModel baseModel, List<string> errors, List<string> warnings, IReadOnlyCollection<DateOnly> ignored)
+    /// <summary>The message if the lease ends before the day the increase would take effect (it would never apply), otherwise <c>null</c>.</summary>
+    private static string? LeaseEndsBefore(Lease lease, DateOnly effectiveFrom) =>
+        lease.End is { } end && end < effectiveFrom
+            ? $"Das Mietverhältnis endet am {end:dd.MM.yyyy}, vor dem Wirksamkeitsdatum {effectiveFrom:dd.MM.yyyy}: die Erhöhung käme nicht mehr zur Wirkung. Ein späteres Mietende (z. B. erst nach Kündigung erfasst) ist vorher zu korrigieren, sonst ist keine Erhöhung nötig."
+            : null;
+
+    private async Task<Plan> PlanComparativeAsync(Context context, RentIncreaseInput input, DateOnly planned, decimal current, RentIncreaseModel baseModel, List<string> errors, List<string> warnings, IReadOnlyCollection<DateOnly> ignored, CancellationToken cancellationToken)
     {
         var lease = context.Lease;
         if (lease.RentModel != RentModel.Standard)
@@ -385,10 +421,11 @@ internal sealed class RentIncreases(ElocaroDbContext db, IPdfGenerator pdf, IDoc
         var effective = ComparativeRent.EffectiveFrom(planned);
         var rentThreeYearsAgo = RentThreeYearsBefore(lease, effective);
         var lastIncrease = lease.LastBaseRentChange(planned, ignored);
-        var capLimit = ComparativeRent.CapLimit(rentThreeYearsAgo, cap);
+        var raises = await ModernisationRaisesAsync(lease.Id, effective, cancellationToken);
+        var capLimit = ComparativeRent.CapLimit(rentThreeYearsAgo, cap) + raises;
         var provisionalMax = comparative is { } c0 ? Math.Min(c0, capLimit) : capLimit;
         var newRent = input.NewAmount ?? provisionalMax;
-        var assessment = ComparativeRent.Assess(lease.Start, lastIncrease, current, rentThreeYearsAgo, cap, comparative, planned, newRent);
+        var assessment = ComparativeRent.Assess(lease.Start, lastIncrease, current, rentThreeYearsAgo, cap, comparative, planned, newRent, raises);
         errors.AddRange(assessment.Errors);
         warnings.AddRange(assessment.Warnings);
 
@@ -486,6 +523,11 @@ internal sealed class RentIncreases(ElocaroDbContext db, IPdfGenerator pdf, IDoc
         if (lease.RentModel == RentModel.Graduated)
         {
             warnings.Add("Bei einer Staffelmiete ist eine Mieterhöhung wegen Modernisierung nur eingeschränkt möglich (§ 557a Abs. 2 BGB): bitte prüfen.");
+        }
+
+        if (lease.RentModel == RentModel.Index)
+        {
+            warnings.Add("Bei einer Indexmiete ist eine Mieterhöhung wegen Modernisierung nur zulässig, soweit die Maßnahme auf Umständen beruht, die der Vermieter nicht zu vertreten hat (§ 557b Abs. 2 BGB): bitte prüfen.");
         }
 
         if (string.IsNullOrWhiteSpace(input.ModernisationDescription))

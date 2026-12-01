@@ -25,6 +25,7 @@ public enum RentPotentialLimit
 /// <param name="RentThreeYearsAgo">Base rent three years before the increase takes effect (basis of the cap limit).</param>
 /// <param name="EarliestDeclaration">Earliest receipt of a demand (waiting periods of § 558 Abs. 1).</param>
 /// <param name="AssessableUnderSection558">Standard rent only: index and graduated rents follow other rules.</param>
+/// <param name="ModernisationRaises">Increases after modernisation (§ 559 BGB) within the three years; they do not count towards the cap limit.</param>
 public sealed record RentPotentialInput(
     Guid LeaseId,
     string Unit,
@@ -33,7 +34,8 @@ public sealed record RentPotentialInput(
     decimal RentThreeYearsAgo,
     int CapPercent,
     DateOnly EarliestDeclaration,
-    bool AssessableUnderSection558);
+    bool AssessableUnderSection558,
+    decimal ModernisationRaises = 0m);
 
 /// <param name="Potential">Possible increase per month now; 0 if there is none.</param>
 /// <param name="EffectiveFrom">Day the increase takes effect if the demand is received at the earliest day.</param>
@@ -69,7 +71,7 @@ public static class RentPotentialCalculator
         }
 
         var comparative = ComparativeRent.FromPerSquareMetre(perSquareMetre, area);
-        var capLimit = ComparativeRent.CapLimit(input.RentThreeYearsAgo, input.CapPercent);
+        var capLimit = ComparativeRent.CapLimit(input.RentThreeYearsAgo, input.CapPercent) + input.ModernisationRaises;
         var max = Math.Min(comparative, capLimit);
         var potential = Math.Max(0m, max - input.CurrentRent);
         var limit = comparative <= input.CurrentRent

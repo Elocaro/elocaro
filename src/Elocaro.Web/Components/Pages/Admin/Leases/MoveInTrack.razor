@@ -1,0 +1,54 @@
+@using Elocaro.Domain.Leases
+@inherits DataComponent
+@inject TimeProvider Clock
+
+@* The move-in at a glance. Every state comes from the data; it disappears when everything is done or the tenancy is long under way. *@
+@if (steps.Count > 0)
+{
+    <section>
+        <h2>Stand des Einzugs</h2>
+        <ProcessTrack Label="Stand des Einzugs" Steps="steps" id="move-in" />
+    </section>
+}
+
+@code {
+    private IReadOnlyList<ProcessStep> steps = [];
+
+    [Parameter, EditorRequired]
+    public LeaseDetails Lease { get; set; } = default!;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var today = Elocaro.Domain.Common.GermanTime.Today(Clock.GetUtcNow());
+        if (Lease.Status == LeaseStatus.Ended || Lease.Term.From < today.AddMonths(-6))
+        {
+            steps = [];
+            return;
+        }
+
+        var id = Lease.Id;
+        var contracts = await GetAsync<ILeaseContracts, IReadOnlyList<ContractRow>>(c => c.ListAsync(id));
+        var moveIn = await GetAsync<IHandovers, HandoverView?>(h => h.GetAsync(id, HandoverType.MoveIn));
+        var deposit = Lease.Data.Deposit is null ? null : await GetAsync<IDeposits, DepositView?>(d => d.GetAsync(id));
+        string Back(string href) => ReturnTarget.AppendTo(href, $"/verwaltung/vertraege/{id}");
+        var list = new List<(string Title, bool? Done, string? Detail, string? Href)>
+        {
+            ("Vertragsdokument", contracts.Any(c => c.Status != ContractStatus.Withdrawn), null, Back($"/verwaltung/vertraege/{id}/vertragsdokument")),
+            ("Unterschrift", contracts.Any(c => c.Status == ContractStatus.Concluded), null, Back($"/verwaltung/vertraege/{id}/vertragsdokument")),
+            ("Übergabe Einzug", moveIn?.Status == HandoverStatus.Completed, null, Back($"/verwaltung/vertraege/{id}/uebergabe/einzug")),
+            ("Kaution eingegangen", Lease.Data.Deposit is null ? null : deposit is not null && deposit.Account.Outstanding <= 0, Lease.Data.Deposit is null ? "keine vereinbart" : deposit is { } d && d.Account.Outstanding > 0 ? $"noch {Format.Money(d.Account.Outstanding)} offen" : null, $"/verwaltung/vertraege/{id}#deposit"),
+        };
+        if (list.All(s => s.Done != false))
+        {
+            steps = [];
+            return;
+        }
+
+        var current = list.FindIndex(s => s.Done == false);
+        steps = [.. list.Select((s, i) => new ProcessStep(
+            s.Title,
+            s.Done switch { true => ProcessState.Done, null => ProcessState.Unknown, _ => i == current ? ProcessState.Current : ProcessState.Open },
+            s.Detail,
+            s.Href))];
+    }
+}

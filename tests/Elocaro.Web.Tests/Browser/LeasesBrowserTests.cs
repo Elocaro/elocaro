@@ -195,6 +195,7 @@ public class LeasesBrowserTests(PostgresFixture postgres) : BrowserTestBasis(pos
             await page.GetByLabel("Erklärung geht zu am").FillAsync(German(Today));
             await page.GetByLabel("Erklärung geht zu am").PressAsync("Tab");
             await page.GetByRole(AriaRole.Button, new() { Name = "Anpassung übernehmen" }).ClickAsync();
+            await page.Locator(".mud-message-box").GetByRole(AriaRole.Button, new() { Name = "Ja, übernehmen" }).ClickAsync();
             await ExpectSnackbarAsync(page, "Die Indexanpassung wurde übernommen.");
             await Assertions.Expect(page.Locator("main")).ToContainTextAsync("676,02 €");
         });

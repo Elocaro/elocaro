@@ -93,6 +93,10 @@
                 <AppTextField @bind-Value="form.DepositNote" Label="Kaution – Notiz" Hint="z. B. „Bürgschaft Sparkasse“" />
             }
         </div>
+        @if (Lease.DepositLimitWarning(form.Deposit, form.BaseRent) is { } depositWarning)
+        {
+            <Notice Level="NoticeLevel.Warning" id="deposit-limit">@depositWarning</Notice>
+        }
         <AppTextField @bind-Value="form.Notes" Label="Notizen" Lines="2" />
         @if (rentBrake is { } brake)
         {

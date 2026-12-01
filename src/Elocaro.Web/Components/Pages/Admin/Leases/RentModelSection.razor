@@ -6,6 +6,7 @@
 @inject Notifier Notify
 @inject Confirmations Confirm
 @inject IDialogService Dialogs
+@inject Elocaro.Application.Finance.ITenantAccounts Accounts
 
 @* Rent model of a lease: standard (rent development), graduated or index-linked rent. Interactive: saves itself and reports changes. *@
 <section>
@@ -81,6 +82,7 @@
                 <Notice Level="@(suggestion.PossibleNow ? NoticeLevel.Success : NoticeLevel.Info)">
                     <p>VPI @Format.Month(suggestion.CpiMonth): @Format.Number(suggestion.CpiValue) (@(suggestion.ChangePercent >= 0 ? "+" : "")@Format.Number(suggestion.ChangePercent) %) → neue Kaltmiete <strong>@Format.Money(suggestion.NewBaseRent)</strong> statt @Format.Money(Model.BaseRent).</p>
                     <p class="small">Frühestens wirksam ab @Format.Date(suggestion.EarliestEffective) (ein Jahr nach der letzten Änderung).</p>
+                    <p class="small">Die Anpassung braucht eine Erklärung an den Mieter in Textform (§ 557b Abs. 3 BGB). Mit dem <a href="/verwaltung/vertraege/@LeaseId/mieterhoehung">Mieterhöhungs-Assistenten</a> entsteht das Schreiben samt Verlauf; hier tragen Sie die Miete nur ein.</p>
                 </Notice>
                 <EditForm Model="adjustment" OnValidSubmit="@(() => gate.RunAsync(AdjustIndexAsync))" novalidate class="form-row">
                     <DataAnnotationsValidator />
@@ -159,7 +161,19 @@
         }
     }
 
-    private Task AdjustIndexAsync() => ExecuteAsync(Admin.AdjustIndexAsync(LeaseId, adjustment), "Die Indexanpassung wurde übernommen.", () => adjustment = new());
+    private async Task AdjustIndexAsync()
+    {
+        if (Model.Index is { } suggestion && !await Confirm.AskAsync(
+                "Indexanpassung übernehmen",
+                $"Die Kaltmiete wird von {Format.Money(Model.BaseRent)} auf {Format.Money(suggestion.NewBaseRent)} geändert. Dafür muss dem Mieter die Erklärung in Textform zugegangen sein (§ 557b Abs. 3 BGB); ein Schreiben wird hier nicht erzeugt. Soll die Miete jetzt eingetragen werden?",
+                "Ja, übernehmen"))
+        {
+            return;
+        }
+
+        await ExecuteAsync(Admin.AdjustIndexAsync(LeaseId, adjustment), "Die Indexanpassung wurde übernommen.", () => adjustment = new());
+        await Accounts.GenerateChargesAsync(LeaseId);
+    }
 
     private async Task EditStepAsync(RentStepView step)
     {

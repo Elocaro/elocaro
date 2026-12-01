@@ -100,6 +100,23 @@ public class ContractSignaturesTests(PostgresFixture postgres, GotenbergFixture 
     }
 
     [Fact]
+    public async Task A_draft_with_requests_for_signature_cannot_be_replaced_or_discarded_until_the_request_is_withdrawn()
+    {
+        var links = (await WithAsync<IContractSignatures, SignatureLinks>(s => s.StartAsync(contract, false, Ct))).Links;
+        var templateId = (await WithAsync<IDocumentTemplates, IReadOnlyList<TemplateRow>>(t => t.ListAsync(Ct))).Single(t => t.Name == "Mietvertrag Wohnraum").Id;
+
+        var withLinks = await WithAsync<ILeaseContracts, Result>(c => c.WithdrawAsync(contract, Ct));
+        Assert.False(withLinks.Succeeded);
+        Assert.Contains("Anfrage", withLinks.Errors.Single(), StringComparison.Ordinal);
+
+        Assert.True((await WithAsync<IContractSignatures, SigningResult>(s => s.SignAsync(TokenOf(links[0]), Input(links[0].SignerName), Evidence, Ct))).Succeeded);
+        var replaced = await WithAsync<ILeaseContracts, Result>(c => c.CreateDraftAsync(lease, templateId, Ct));
+        Assert.False(replaced.Succeeded);
+        Assert.Contains(links[0].SignerName, replaced.Errors.Single(), StringComparison.Ordinal);
+        Assert.Equal(ContractStatus.Draft, (await WithAsync<ILeaseContracts, IReadOnlyList<ContractRow>>(c => c.ListAsync(lease, Ct))).Single(r => r.Id == contract).Status);
+    }
+
+    [Fact]
     public async Task A_typed_name_alone_is_enough_but_without_name_or_confirmation_nothing_is_signed()
     {
         var link = (await WithAsync<IContractSignatures, SignatureLinks>(s => s.StartAsync(contract, false, Ct))).Links[0];

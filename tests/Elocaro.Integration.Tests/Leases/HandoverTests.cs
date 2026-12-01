@@ -172,6 +172,30 @@ public class HandoverTests(PostgresFixture postgres, GotenbergFixture gotenberg)
     }
 
     [Fact]
+    public async Task A_reading_that_is_already_on_file_for_the_day_is_taken_over_and_does_not_block_the_signature()
+    {
+        var day = new DateOnly(2026, 9, 30);
+        var recorded = await WithAsync<IMeterService, ReadingResult>(m => m.RecordReadingAsync(meter, new ReadingInput { Date = day, Value = 40m, Kind = ReadingType.InterimReading, Confirmed = true }, null, Ct));
+        Assert.True(recorded.Succeeded, string.Join(", ", recorded.Errors));
+        var id = Validate(await WithAsync<IHandovers, Result>(h => h.CreateAsync(lease, HandoverType.MoveOut, day, Ct)));
+
+        var view = (await WithAsync<IHandovers, HandoverView?>(h => h.GetAsync(lease, HandoverType.MoveOut, Ct)))!;
+        Assert.Equal(40m, view.Content.Meters.Single().Value); // taken over, not typed twice
+
+        var different = view.Content;
+        different.Meters.Single().Value = 41m;
+        Validate(await WithAsync<IHandovers, Result>(h => h.SaveAsync(id, day, different, Ct)));
+        var refused = await WithAsync<IHandovers, HandoverSignResult>(h => h.SignAsync(id, new HandoverSignature { SignedByName = "Anna Schmidt", TenantSignature = Png }, false, Ct));
+        Assert.False(refused.Succeeded);
+        Assert.Contains("40", refused.Errors.Single(), StringComparison.Ordinal);
+
+        different.Meters.Single().Value = 40m;
+        Validate(await WithAsync<IHandovers, Result>(h => h.SaveAsync(id, day, different, Ct)));
+        var signed = await WithAsync<IHandovers, HandoverSignResult>(h => h.SignAsync(id, new HandoverSignature { SignedByName = "Anna Schmidt", TenantSignature = Png }, false, Ct));
+        Assert.True(signed.Succeeded, string.Join(", ", signed.Errors));
+    }
+
+    [Fact]
     public async Task A_signed_printout_can_be_filed_instead_of_a_signature_on_the_device()
     {
         var id = Validate(await WithAsync<IHandovers, Result>(h => h.CreateAsync(roomLease, HandoverType.MoveIn, new DateOnly(2026, 4, 1), Ct)));
