@@ -1,5 +1,7 @@
+using System.Globalization;
 using Elocaro.Application.Admin;
 using Elocaro.Application.Common;
+using Elocaro.Application.Communication;
 using Elocaro.Application.Deadlines;
 using Elocaro.Application.Leases;
 using Elocaro.Application.Prospects;
@@ -13,8 +15,10 @@ using Microsoft.Extensions.Options;
 
 namespace Elocaro.Infrastructure.Prospects;
 
-internal sealed class ViewingService(ElocaroDbContext db, ILeaseService leases, ILandlordProfileService landlord, IOptions<ApplicationOptions> app, TimeProvider clock) : IViewings
+internal sealed class ViewingService(ElocaroDbContext db, ILeaseService leases, ILandlordProfileService landlord, IMailSender mail, IOptions<ApplicationOptions> app, TimeProvider clock) : IViewings
 {
+    private static readonly CultureInfo German = CultureInfo.GetCultureInfo("de-DE");
+
     public async Task<IReadOnlyList<ViewingRow>> ListAsync(Guid? rentalUnitId = null, CancellationToken cancellationToken = default)
     {
         var now = clock.GetUtcNow();
@@ -152,7 +156,7 @@ internal sealed class ViewingService(ElocaroDbContext db, ILeaseService leases, 
             var already = booked.Any(b => string.Equals(b.Email, contact, StringComparison.OrdinalIgnoreCase) || b.Phone == contact);
             if (already)
             {
-                throw new RuleViolationException("Mit dieser Kontaktangabe ist für diese Wohnung schon ein Termin gebucht. Wenn Sie ihn ändern oder absagen möchten, wenden Sie sich bitte an den Vermieter.");
+                throw new RuleViolationException("Mit dieser Kontaktangabe ist für diese Wohnung schon ein Termin gebucht. Wenn Sie ihn ändern oder absagen möchten, nutzen Sie bitte den Absage-Link in der Bestätigungsmail oder wenden Sie sich an den Vermieter.");
             }
 
             var prospect = new Prospect(link.RentalUnitId, input.Name.Trim());
@@ -171,14 +175,51 @@ internal sealed class ViewingService(ElocaroDbContext db, ILeaseService leases, 
             await db.SaveChangesAsync(cancellationToken);
 
             // Two people may pick the same date at the same time: the update only takes a still free date.
-            var taken = await db.Set<ViewingSlot>().Where(s => s.Id == slotId && s.ProspectId == null).ExecuteUpdateAsync(s => s.SetProperty(x => x.ProspectId, prospect.Id), cancellationToken);
+            var cancelToken = ViewingLink.NewToken();
+            var cancelHash = ViewingLink.Hash(cancelToken);
+            var taken = await db.Set<ViewingSlot>().Where(s => s.Id == slotId && s.ProspectId == null)
+                .ExecuteUpdateAsync(s => s.SetProperty(x => x.ProspectId, prospect.Id).SetProperty(x => x.CancelTokenHash, cancelHash), cancellationToken);
             if (taken == 0)
             {
                 await db.Set<Prospect>().Where(p => p.Id == prospect.Id).ExecuteDeleteAsync(cancellationToken);
                 throw new RuleViolationException("Dieser Termin ist gerade vergeben worden. Bitte wählen Sie einen anderen.");
             }
 
+            if (prospect.Email is { } email)
+            {
+                await SendConfirmationAsync(prospect, email, slot, link.RentalUnitId, cancelToken, cancellationToken);
+            }
+
             return slotId;
+        });
+
+    public async Task<ViewingCancellation?> CancellationAsync(string cancelToken, CancellationToken cancellationToken = default)
+    {
+        if (await FindByCancelTokenAsync(cancelToken, asNoTracking: true, cancellationToken) is not { } slot)
+        {
+            return null;
+        }
+
+        var unit = (await leases.RentalUnitsAsync(cancellationToken)).FirstOrDefault(u => u.Id == slot.RentalUnitId);
+        return new ViewingCancellation(unit is null ? "" : $"{unit.Name}, {unit.Property}", slot.StartsAt, slot.Minutes);
+    }
+
+    public Task<Result> CancelAsync(string cancelToken, CancellationToken cancellationToken = default) =>
+        Command.ExecuteAsync(async () =>
+        {
+            var slot = await FindByCancelTokenAsync(cancelToken, asNoTracking: false, cancellationToken)
+                ?? throw new RuleViolationException("Dieser Termin ist nicht mehr gebucht oder liegt in der Vergangenheit. Bitte wenden Sie sich an den Vermieter.");
+            var prospect = slot.ProspectId is { } id ? await db.Set<Prospect>().SingleOrDefaultAsync(p => p.Id == id, cancellationToken) : null;
+            slot.Release();
+
+            // Only a prospect who has not gone further than the viewing is out; a later status (self-disclosure, acceptance) stays.
+            if (prospect is { Status: ProspectStatus.Viewing })
+            {
+                prospect.SetStatus(ProspectStatus.Declined, GermanTime.Today(clock.GetUtcNow()), Prospect.RetentionMonthsAfterRejection);
+            }
+
+            await db.SaveChangesAsync(cancellationToken);
+            return slot.Id;
         });
 
     public async Task<string?> CalendarFileAsync(string token, Guid slotId, CancellationToken cancellationToken = default)
@@ -191,6 +232,42 @@ internal sealed class ViewingService(ElocaroDbContext db, ILeaseService leases, 
         var slot = await db.Set<ViewingSlot>().AsNoTracking().SingleOrDefaultAsync(s => s.Id == slotId && s.RentalUnitId == link.RentalUnitId, cancellationToken);
         var unit = (await leases.RentalUnitsAsync(cancellationToken)).FirstOrDefault(u => u.Id == link.RentalUnitId);
         return slot is null || unit is null ? null : ICalendarWriter.WriteEvent($"viewing:{slot.Id}", slot.StartsAt, slot.EndsAt, $"Besichtigung {unit.Name}", unit.Property, clock.GetUtcNow());
+    }
+
+    /// <summary>The booked date behind the cancel link; dates that are over, free or unknown all look the same.</summary>
+    private async Task<ViewingSlot?> FindByCancelTokenAsync(string token, bool asNoTracking, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(token) || token.Length > 100)
+        {
+            return null;
+        }
+
+        var hash = ViewingLink.Hash(token);
+        var query = asNoTracking ? db.Set<ViewingSlot>().AsNoTracking() : db.Set<ViewingSlot>();
+        var now = clock.GetUtcNow();
+        return await query.SingleOrDefaultAsync(s => s.CancelTokenHash == hash && s.ProspectId != null && s.StartsAt > now, cancellationToken);
+    }
+
+    private async Task SendConfirmationAsync(Prospect prospect, string email, ViewingSlot slot, Guid rentalUnitId, string cancelToken, CancellationToken cancellationToken)
+    {
+        var unit = (await leases.RentalUnitsAsync(cancellationToken)).FirstOrDefault(u => u.Id == rentalUnitId);
+        var profile = await landlord.GetAsync(cancellationToken);
+        var start = TimeZoneInfo.ConvertTime(slot.StartsAt, GermanTime.Germany);
+        await mail.EnqueueAsync(new MailRequest(
+            [email],
+            "viewing-confirmation",
+            new
+            {
+                Salutation = $"Guten Tag {prospect.Name},",
+                Unit = unit is null ? "" : unit.Name,
+                Address = unit?.Property ?? "",
+                Day = start.ToString("dddd, dd.MM.yyyy", German),
+                Time = start.ToString("HH:mm", German),
+                slot.Minutes,
+                CancelLink = app.Value.Link($"/besichtigung/absage/{cancelToken}").ToString(),
+                SenderName = profile?.Name ?? "Ihr Vermieter",
+            },
+            Reference: $"viewing:{slot.Id}"), cancellationToken);
     }
 
     /// <summary>The link behind a token: unknown, expired and withdrawn links all look the same.</summary>

@@ -31,11 +31,11 @@ public sealed class OutgoingMail : Entity
     public const string AnonymizedAddress = "anonymisiert@example.invalid";
 
     /// <summary>
-    /// Templates whose body contains a link that works as a key (sign-in, password, signature). Their content lives only as long as
+    /// Templates whose body contains a link that works as a key (sign-in, password, signature, cancelling a viewing). Their content lives only as long as
     /// it is needed for delivery. A new template with such a link belongs here.
     /// </summary>
     public static readonly IReadOnlyList<string> SecretTemplates =
-        ["invitation-password", "invitation-link", "magic-link", "password-reset", "signature-request"];
+        ["invitation-password", "invitation-link", "magic-link", "password-reset", "signature-request", "viewing-confirmation"];
 
     private static readonly TimeSpan MaxDelay = TimeSpan.FromHours(6);
 

@@ -1,0 +1,8 @@
+{{ capture subject }}Ihre Besichtigung am {{ day }}, {{ time }} Uhr{{ end }}
+<p>{{ salutation }}</p>
+<p>vielen Dank, Ihr Besichtigungstermin ist gebucht:</p>
+<p><strong>{{ unit }}</strong>, {{ address }}<br>{{ day }} um {{ time }} Uhr ({{ minutes }} Minuten)</p>
+<p>Wenn Sie nicht kommen können, sagen Sie den Termin bitte ab, damit ihn jemand anderes bekommt. Wer einen anderen Termin möchte, sagt den gebuchten ab und bucht über den Link des Vermieters neu.</p>
+<p><a href="{{ cancel_link }}">Termin absagen</a></p>
+<p>Der Link gilt nur für diesen Termin und nur für Sie. Bitte leiten Sie ihn nicht weiter.</p>
+<p>Mit freundlichen Grüßen<br>{{ sender_name }}</p>

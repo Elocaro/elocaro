@@ -20,6 +20,7 @@ public partial class AccessRulesTests
         "Pages/NotFound.razor",
         "Pages/SelfDisclosurePage.razor",
         "Pages/ViewingPage.razor",
+        "Pages/ViewingCancelPage.razor",
         "Pages/Signing.razor",
     ];
 

@@ -211,7 +211,7 @@ public class ProspectTests(PostgresFixture postgres) : IAsyncLifetime
     {
         await using var scope = environment.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<ElocaroDbContext>();
-        (await db.Set<ViewingSlot>().SingleAsync(s => s.Id == slot, Ct)).Book(prospect);
+        (await db.Set<ViewingSlot>().SingleAsync(s => s.Id == slot, Ct)).Book(prospect, ViewingLink.Hash("test"));
         await db.SaveChangesAsync(Ct);
     }
 

@@ -27,6 +27,12 @@ public interface IViewings
     /// <summary>Books a free date: creates the prospect and fixes the date. A date is given once.</summary>
     Task<Result> BookAsync(string token, BookingInput input, CancellationToken cancellationToken = default);
 
+    /// <summary>The date behind the cancel link of the confirmation mail; <c>null</c> for unknown links and dates that are over or already cancelled.</summary>
+    Task<ViewingCancellation?> CancellationAsync(string cancelToken, CancellationToken cancellationToken = default);
+
+    /// <summary>Cancels the date for the prospect: the date is free again and the prospect is marked as declined (if the contact has not gone further).</summary>
+    Task<Result> CancelAsync(string cancelToken, CancellationToken cancellationToken = default);
+
     /// <summary>The calendar file for a date of the offer, so the prospect can save it in the calendar.</summary>
     Task<string?> CalendarFileAsync(string token, Guid slotId, CancellationToken cancellationToken = default);
 }
@@ -57,6 +63,9 @@ public sealed record ViewingLinkResult(Result Result, string? Url = null, DateTi
 public sealed record ViewingOffer(string Unit, string Controller, int RetentionMonths, IReadOnlyList<OfferedSlot> Slots);
 
 public sealed record OfferedSlot(Guid Id, DateTimeOffset StartsAt, int Minutes);
+
+/// <param name="Unit">Unit and property.</param>
+public sealed record ViewingCancellation(string Unit, DateTimeOffset StartsAt, int Minutes);
 
 public sealed class BookingInput
 {

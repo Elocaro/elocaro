@@ -16,6 +16,10 @@ else if (bookedSlot is { } booked)
 {
     <h1>Ihr Termin ist gebucht</h1>
     <Notice Level="NoticeLevel.Success">@offer.Unit: @Describe(booked). Der Vermieter erwartet Sie.</Notice>
+    @if (Input.Contact.Contains('@', StringComparison.Ordinal))
+    {
+        <p>Wir haben Ihnen eine Bestätigung an @Input.Contact geschickt. Dort finden Sie auch einen Link, falls Sie den Termin absagen müssen.</p>
+    }
     @if (calendarFile is not null)
     {
         <p><a class="button" href="data:text/calendar;charset=utf-8,@Uri.EscapeDataString(calendarFile)" download="besichtigung.ics">Termin in den Kalender übernehmen</a></p>

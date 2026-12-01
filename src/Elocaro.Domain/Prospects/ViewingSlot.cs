@@ -40,11 +40,23 @@ public sealed class ViewingSlot : Entity
     /// <summary>The prospect who booked the date; <c>null</c> = free (also after the prospect's data was deleted).</summary>
     public Guid? ProspectId { get; private set; }
 
+    /// <summary>Hash of the secret from the confirmation mail with which the prospect cancels the date; <c>null</c> while the date is free.</summary>
+    public string? CancelTokenHash { get; private set; }
+
     public bool IsFree => ProspectId is null;
 
-    public void Book(Guid prospectId) => ProspectId = IsFree ? prospectId : throw new RuleViolationException("Dieser Termin ist schon vergeben.");
+    public void Book(Guid prospectId, string cancelTokenHash)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(cancelTokenHash);
+        ProspectId = IsFree ? prospectId : throw new RuleViolationException("Dieser Termin ist schon vergeben.");
+        CancelTokenHash = cancelTokenHash;
+    }
 
-    public void Release() => ProspectId = null;
+    public void Release()
+    {
+        ProspectId = null;
+        CancelTokenHash = null;
+    }
 }
 
 /// <summary>The secret link with which prospects see and book the free dates of a unit (only its hash is stored).</summary>

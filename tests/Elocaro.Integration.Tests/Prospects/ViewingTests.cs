@@ -2,8 +2,11 @@ using Elocaro.Application.Common;
 using Elocaro.Application.Deadlines;
 using Elocaro.Application.Properties;
 using Elocaro.Application.Prospects;
+using Elocaro.Domain.Communication;
 using Elocaro.Domain.Prospects;
+using Elocaro.Infrastructure.Persistence;
 using Elocaro.Integration.Tests.Infrastructure;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Elocaro.Integration.Tests.Prospects;
@@ -133,6 +136,60 @@ public class ViewingTests(PostgresFixture postgres) : IAsyncLifetime
         var entry = Assert.Single(entries, e => e.Key == $"viewing:{slot}");
         Assert.Equal((new DateOnly(2026, 11, 20), true), (entry.Due, entry.Title.Contains("Ben Weber", StringComparison.Ordinal)));
     }
+
+    [Fact]
+    public async Task A_booking_with_an_email_gets_a_confirmation_and_the_link_in_it_cancels_the_date()
+    {
+        var slot = await AddSlotAsync(20, 10);
+        var token = await LinkAsync();
+        Validate(await With<IViewings, Result>(s => s.BookAsync(token, new BookingInput { SlotId = slot, Name = "Ben Weber", Contact = "ben@example.org" }, Ct)));
+
+        var mail = Assert.Single(await Mails());
+        Assert.Equal("ben@example.org", mail.To.Single());
+        Assert.Contains("Besichtigung am", mail.Subject, StringComparison.Ordinal);
+        var html = mail.Html;
+        var start = html.IndexOf("/besichtigung/absage/", StringComparison.Ordinal) + "/besichtigung/absage/".Length;
+        var cancelToken = html[start..html.IndexOf('"', start)];
+
+        var shown = await With<IViewings, ViewingCancellation?>(s => s.CancellationAsync(cancelToken, Ct));
+        Assert.Equal(("Wohnung 1, Lindenweg 3", 30), (shown!.Unit, shown.Minutes));
+        Validate(await With<IViewings, Result>(s => s.CancelAsync(cancelToken, Ct)));
+
+        Assert.Equal(2, (await With<IViewings, ViewingOffer?>(s => s.OfferAsync(token, Ct)))!.Slots.Count + 1);
+        var prospect = Assert.Single(await With<IProspects, IReadOnlyList<ProspectRow>>(s => s.ListAsync(null, Ct)));
+        Assert.Equal(ProspectStatus.Declined, prospect.Status);
+        Assert.Null(await With<IViewings, ViewingCancellation?>(s => s.CancellationAsync(cancelToken, Ct)));
+        Assert.False((await With<IViewings, Result>(s => s.CancelAsync(cancelToken, Ct))).Succeeded);
+        Assert.False((await With<IViewings, Result>(s => s.CancelAsync("nonsense", Ct))).Succeeded);
+    }
+
+    [Fact]
+    public async Task A_booking_with_a_phone_number_sends_no_mail_and_a_later_status_survives_the_cancellation()
+    {
+        var slot = await AddSlotAsync(20, 10);
+        var token = await LinkAsync();
+        Validate(await With<IViewings, Result>(s => s.BookAsync(token, new BookingInput { SlotId = slot, Name = "Cora Klein", Contact = "0221 1" }, Ct)));
+        Assert.Empty(await Mails());
+
+        var prospect = Assert.Single(await With<IProspects, IReadOnlyList<ProspectRow>>(s => s.ListAsync(null, Ct)));
+        Validate(await With<IProspects, Result>(s => s.SetStatusAsync(prospect.Id, ProspectStatus.SelfDisclosure, Ct)));
+        var cancelToken = "";
+        await With<ElocaroDbContext, int>(async db =>
+        {
+            // The token is only known to the mail; for the phone booking it is set directly to test the status rule.
+            cancelToken = ViewingLink.NewToken();
+            await db.Set<ViewingSlot>().Where(x => x.Id == slot).ExecuteUpdateAsync(x => x.SetProperty(y => y.CancelTokenHash, ViewingLink.Hash(cancelToken)), Ct);
+            return 0;
+        });
+
+        Validate(await With<IViewings, Result>(s => s.CancelAsync(cancelToken, Ct)));
+
+        var after = Assert.Single(await With<IProspects, IReadOnlyList<ProspectRow>>(s => s.ListAsync(null, Ct)));
+        Assert.Equal(ProspectStatus.SelfDisclosure, after.Status);
+    }
+
+    private Task<List<OutgoingMail>> Mails() =>
+        With<ElocaroDbContext, List<OutgoingMail>>(db => db.Set<OutgoingMail>().Where(m => m.Template == "viewing-confirmation").ToListAsync(Ct));
 
     private async Task<T> With<TService, T>(Func<TService, Task<T>> action)
         where TService : notnull

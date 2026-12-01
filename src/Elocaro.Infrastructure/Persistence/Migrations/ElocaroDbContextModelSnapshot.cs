@@ -17,7 +17,7 @@ partial class ElocaroDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261201060347_TaskAnchorDay";
+    public override string LastMigrationId => "20261201233632_ViewingCancelToken";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -7107,6 +7107,11 @@ partial class ElocaroDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid")
                     .HasColumnName("id");
 
+                b.Property<string>("CancelTokenHash")
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("cancel_token_hash");
+
                 b.Property<DateTimeOffset>("CreatedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("created_at");
@@ -7153,6 +7158,10 @@ partial class ElocaroDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Id")
                     .HasName("pk_viewing_slots");
+
+                b.HasIndex("CancelTokenHash")
+                    .IsUnique()
+                    .HasDatabaseName("ix_viewing_slots_cancel_token_hash");
 
                 b.HasIndex("ProspectId")
                     .HasDatabaseName("ix_viewing_slots_prospect_id");

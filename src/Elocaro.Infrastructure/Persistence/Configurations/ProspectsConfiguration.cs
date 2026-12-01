@@ -45,6 +45,8 @@ internal sealed class ViewingSlotConfiguration : IEntityTypeConfiguration<Viewin
         builder.HasOne<Prospect>().WithMany().HasForeignKey(s => s.ProspectId).OnDelete(DeleteBehavior.SetNull);
         builder.HasIndex(s => new { s.RentalUnitId, s.StartsAt });
         builder.HasIndex(s => s.ProspectId);
+        builder.Property(s => s.CancelTokenHash).HasMaxLength(64);
+        builder.HasIndex(s => s.CancelTokenHash).IsUnique();
     }
 }
 

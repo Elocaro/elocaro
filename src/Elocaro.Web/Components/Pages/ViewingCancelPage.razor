@@ -1,0 +1,60 @@
+@page "/besichtigung/absage/{Token}"
+@attribute [AllowAnonymous]
+@layout Elocaro.Web.Components.Layout.AccountLayout
+@using Elocaro.Application.Prospects
+@using Elocaro.Domain.Common
+@inject IViewings Viewings
+
+<PageTitle>Besichtigung absagen – Elocaro</PageTitle>
+
+@if (cancelled)
+{
+    <h1>Termin abgesagt</h1>
+    <Notice Level="NoticeLevel.Success">Ihr Besichtigungstermin ist abgesagt. Der Termin ist wieder frei. Wenn Sie doch einen anderen Termin möchten, buchen Sie bitte über den Link des Vermieters neu.</Notice>
+}
+else if (viewing is null)
+{
+    <h1>Link ungültig</h1>
+    <p>Dieser Termin ist nicht mehr gebucht, bereits abgesagt oder liegt in der Vergangenheit. Bitte wenden Sie sich bei Fragen an den Vermieter.</p>
+}
+else
+{
+    <h1>Besichtigung absagen</h1>
+    <p>@viewing.Unit<br />@Describe(viewing)</p>
+    <ErrorList Errors="errors" />
+    <EditForm Model="form" FormName="besichtigung-absage" OnValidSubmit="CancelAsync">
+        <button type="submit" class="button danger">Termin absagen</button>
+    </EditForm>
+    <p class="small">Mit der Absage wird der Termin für andere frei. Ihre Kontaktdaten werden nach der üblichen Frist gelöscht.</p>
+}
+
+@code {
+    [Parameter]
+    public string Token { get; set; } = "";
+
+    private readonly object form = new();
+    private ViewingCancellation? viewing;
+    private bool cancelled;
+    private IReadOnlyList<string>? errors;
+
+    protected override async Task OnInitializedAsync() => viewing = await Viewings.CancellationAsync(Token);
+
+    private async Task CancelAsync()
+    {
+        var result = await Viewings.CancelAsync(Token);
+        if (result.Succeeded)
+        {
+            cancelled = true;
+        }
+        else
+        {
+            errors = result.Errors;
+        }
+    }
+
+    private static string Describe(ViewingCancellation slot)
+    {
+        var start = TimeZoneInfo.ConvertTime(slot.StartsAt, GermanTime.Germany);
+        return $"{start:dd.MM.yyyy} um {start:HH:mm} Uhr ({slot.Minutes} Minuten)";
+    }
+}
