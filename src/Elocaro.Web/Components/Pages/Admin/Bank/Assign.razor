@@ -308,7 +308,7 @@ else if (options is not null)
                 <AppDateField @bind-Value="part.From" Label="Leistungszeitraum von" Hint="@(part.ReceiptId is null ? "Leer = Kalenderjahr der Buchung" : "Leer = Leistungszeitraum des Belegs, sonst Kalenderjahr der Rechnung")" />
                 @if (part.From is null && proposal!.Transaction.BookingDate.Month <= 3 && part.ReceiptId is null)
                 {
-                    <p class="small">Die Buchung liegt im ersten Quartal. Betrifft sie Kosten des Vorjahres (z. B. Jahresabrechnung eines Versorgers), tragen Sie den Leistungszeitraum ein, sonst zählt sie in der Betriebskostenabrechnung für @proposal.Transaction.BookingDate.Year.</p>
+                    <p class="small">Der Umsatz liegt im ersten Quartal. Betrifft sie Kosten des Vorjahres (z. B. Jahresabrechnung eines Versorgers), tragen Sie den Leistungszeitraum ein, sonst zählt sie in der Betriebskostenabrechnung für @proposal.Transaction.BookingDate.Year.</p>
                 }
                 <AppDateField @bind-Value="part.To" Label="bis" />
                 <AppSelect T="bool?" @bind-Value="part.Allocable" Label="Umlagefähig" Items="allocableChoices" Text="@(v => v switch { true => "ja", false => "nein", _ => "nach Kostenart" })" EmptyText="nach Kostenart" />

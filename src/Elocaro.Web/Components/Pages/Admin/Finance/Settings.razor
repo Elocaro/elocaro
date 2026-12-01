@@ -99,7 +99,7 @@
             var impact = await Accounts.PreviewAccountingStartAsync(start);
             if (impact.RemovedCharges > 0
                 && !await Confirm.AskAsync("Buchhaltungsbeginn nach hinten verschieben",
-                    $"{impact.RemovedCharges} Monatsmieten vor dem {start:dd.MM.yyyy} werden entfernt, davon {impact.PaidCharges} (teilweise) bezahlt; die Zahlungen bleiben als Guthaben stehen. Rückstände aus der Zeit davor bitte als Saldovortrag erfassen.",
+                    $"{impact.RemovedCharges} Monatsmieten vor dem {Format.Date(start)} werden entfernt, davon {impact.PaidCharges} (teilweise) bezahlt; die Zahlungen bleiben als Guthaben stehen. Rückstände aus der Zeit davor bitte als Saldovortrag erfassen.",
                     "Ja, entfernen und speichern"))
             {
                 return;
@@ -109,6 +109,6 @@
         await Admin.SaveAsync(data!);
         var count = await Accounts.GenerateChargesAsync();
         savedStart = data!.AccountingStart;
-        Notify.Success(count == 0 ? "Gespeichert." : $"Gespeichert. {count} Sollstellungen angelegt oder angeglichen.");
+        Notify.Success(count == 0 ? "Gespeichert." : $"Gespeichert. {count} Forderungen angelegt oder angeglichen.");
     }
 }

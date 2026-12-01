@@ -6,7 +6,7 @@
 @inject TimeProvider Clock
 
 <InteractiveShell>
-<PageHeader Title="Nebenkosten-Vorschau" Back="@($"/verwaltung/objekte/{PropertyId}")" BackText="Zum Objekt">
+<PageHeader Title="Nebenkosten-Vorschau" Subtitle="Voraussichtliche Verteilung der Kosten auf die Mieter, bevor die Abrechnung erstellt wird." Back="@($"/verwaltung/objekte/{PropertyId}")" BackText="Zum Objekt">
     <Actions>
         <MudButton Variant="Variant.Filled" Color="Color.Primary" Href="@($"/verwaltung/objekte/{PropertyId}/abrechnung?jahr={year}")">Abrechnungs-Assistent</MudButton>
     </Actions>
@@ -186,7 +186,7 @@ var result = preview.Result;
                     }
                 </tbody>
                 <tfoot>
-                    <tr><th colspan="4">Summe Betriebskosten</th><th class="number">@Format.Money(tenant.Share)</th></tr>
+                    <tr><th colspan="4">Summe Nebenkosten</th><th class="number">@Format.Money(tenant.Share)</th></tr>
                     @foreach (var group in tenant.Groups)
                     {
                         @if (group.Group == CostGroup.Operating)
@@ -292,7 +292,7 @@ var result = preview.Result;
             {
                 <p>
                     <StatusChip Level="@(check.Level switch { CheckLevel.Ok => StatusLevel.Success, CheckLevel.Warning => StatusLevel.Warning, _ => StatusLevel.Error })">@(check.Level switch { CheckLevel.Ok => "Passt", CheckLevel.Warning => "Auffällig", _ => "Prüfen" })</StatusChip>
-                    Hauptzähler @check.Main?.ToString("N2") · Zähler der Einheiten zusammen @check.UnitsTotal?.ToString("N2") · Differenz @difference.ToString("0.#") %
+                    Hauptzähler @Format.Quantity(check.Main) · Zähler der Einheiten zusammen @Format.Quantity(check.UnitsTotal) · Differenz @difference.ToString("0.#") %
                 </p>
             }
             @if (check.Consumption.Count > 0)
@@ -304,7 +304,7 @@ var result = preview.Result;
                         <div class="cost-chart-row">
                             <span class="cost-chart-label">@row.Unit</span>
                             <span class="cost-chart-track"><span class="cost-chart-bar tenant" style="width:@((row.Quantity / max * 100m).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture))%"></span></span>
-                            <span class="cost-chart-value">@row.Quantity.ToString("N2")</span>
+                            <span class="cost-chart-value">@Format.Quantity(row.Quantity)</span>
                         </div>
                     }
                 </figure>

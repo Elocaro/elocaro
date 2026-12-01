@@ -102,7 +102,7 @@ public class FirstHourBrowserTests(PostgresFixture postgres) : BrowserTestBasis(
             await GotoInteractiveAsync(page, leaseUrl + "/konto");
             await page.GetByRole(AriaRole.Button, new() { Name = "Weitere Aktionen" }).ClickAsync();
             await page.GetByRole(AriaRole.Menuitem, new() { Name = "Fehlende Monatsmieten nachtragen" }).ClickAsync();
-            await ExpectSnackbarAsync(page, "Sollstellungen angelegt");
+            await ExpectSnackbarAsync(page, "Forderungen angelegt");
 
             // 5. Contract document: nothing missing, so the draft can be created at once.
             await GotoInteractiveAsync(page, leaseUrl + "/vertragsdokument");

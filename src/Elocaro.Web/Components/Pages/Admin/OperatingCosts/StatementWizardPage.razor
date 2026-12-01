@@ -23,7 +23,7 @@ else if (wizard is null && errorText is null)
 }
 else
 {
-<PageHeader Title="Abrechnungs-Assistent" Back="@($"/verwaltung/objekte/{PropertyId}")" BackText="Zum Objekt" />
+<PageHeader Title="Abrechnungs-Assistent" Subtitle="Nebenkostenabrechnung für ein Jahr Schritt für Schritt prüfen und erstellen." Back="@($"/verwaltung/objekte/{PropertyId}")" BackText="Zum Objekt" />
 
 @if (step != WizardStep.Release)
 {
@@ -174,7 +174,7 @@ var result = w.Preview.Result;
             @Findings(WizardStep.Calculation)
             <div class="table-wrapper">
                 <table class="data-table" id="totals">
-                    <thead><tr><th>Mieter</th><th>Mietobjekt</th><th class="number">Anteil Betriebskosten</th><th class="number">Saldo</th></tr></thead>
+                    <thead><tr><th>Mieter</th><th>Mietobjekt</th><th class="number">Anteil Nebenkosten</th><th class="number">Saldo</th></tr></thead>
                     <tbody>
                         @foreach (var tenant in result.Tenants.OrderBy(t => t.Rental, StringComparer.CurrentCulture).ThenBy(t => t.Term.From))
                         {

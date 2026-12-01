@@ -38,7 +38,7 @@ var result = statement.Result;
 <ErrorList Errors="errors" />
 
 <Notice Level="NoticeLevel.Info" id="frozen">
-    Freigegeben am @summary.ReleasedAt.ToString("dd.MM.yyyy HH:mm")@(summary.ReleasedBy is null ? "" : $" von {summary.ReleasedBy}"). Diese Fassung ist unveränderlich.
+    Freigegeben am @Format.Timestamp(summary.ReleasedAt)@(summary.ReleasedBy is null ? "" : $" von {summary.ReleasedBy}"). Diese Fassung ist unveränderlich.
     @if (!summary.Current)
     {
         <text> Sie wurde durch eine neuere Fassung ersetzt.</text>
@@ -157,10 +157,10 @@ var result = statement.Result;
                                     <br /><span>@(sent.Channel == DispatchChannel.Email ? "per E-Mail" : "per Post") am @Format.Date(sent.SentOn)</span>
                                     @if (sent.MailStatus is not null)
                                     {
-                                        <br /><span class="small">Mail: @sent.MailStatus@(sent.MailSentAt is { } at ? $" ({at.ToLocalTime():dd.MM.yyyy HH:mm})" : "")</span>
+                                        <br /><span class="small">Mail: @sent.MailStatus@(sent.MailSentAt is { } at ? $" ({Format.Timestamp(at)})" : "")</span>
                                     }
 
-                                    <br /><span class="small">@(sent.ReceivedOn is { } received ? $"Zugang am {received:dd.MM.yyyy}{(sent.ReceiptNote is null ? "" : $" ({sent.ReceiptNote})")}" : "Zugang nicht bestätigt")</span>
+                                    <br /><span class="small">@(sent.ReceivedOn is { } received ? $"Zugang am {Format.Date(received)}{(sent.ReceiptNote is null ? "" : $" ({sent.ReceiptNote})")}" : "Zugang nicht bestätigt")</span>
                                 }
                                 else
                                 {
@@ -223,7 +223,7 @@ var result = statement.Result;
                                         }
                                         else
                                         {
-                                            @(proposal.Status == ProposalStatus.Applied ? "übernommen" : "verworfen")@($" am {proposal.DecidedOn:dd.MM.yyyy}")
+                                            @(proposal.Status == ProposalStatus.Applied ? "übernommen" : "verworfen")@($" am {Format.Date(proposal.DecidedOn)}")
                                         }
                                     </td>
                                 </tr>

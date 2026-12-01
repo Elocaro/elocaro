@@ -18,7 +18,7 @@ else if (overview is null)
 }
 else
 {
-<PageHeader Title="Versorgungsverträge" Back="@($"/verwaltung/objekte/{PropertyId}")" BackText="@overview.PropertyName">
+<PageHeader Title="Versorgungsverträge" Subtitle="Verträge mit Versorgern und ihre Tarife, aus denen sich die Kosten ergeben." Back="@($"/verwaltung/objekte/{PropertyId}")" BackText="@overview.PropertyName">
     <Actions>
         <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="@(() => gate.RunAsync(CreateAsync))" id="supply-create" Disabled="@gate.Busy">Versorgungsvertrag anlegen</MudButton>
     </Actions>

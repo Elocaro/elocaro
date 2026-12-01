@@ -40,7 +40,7 @@
                         <input type="checkbox" class="row-select" checked="@AllOpenSelected" @onchange="e => SelectAll((bool)e.Value!)" aria-label="Alle offenen Umsätze dieser Liste auswählen" />
                     }
                 </MudTh>
-                <MudTh><MudTableSortLabel T="TransactionRow" SortBy="@(u => u.BookingDate)" InitialDirection="SortDirection.Descending">Buchung</MudTableSortLabel></MudTh>
+                <MudTh><MudTableSortLabel T="TransactionRow" SortBy="@(u => u.BookingDate)" InitialDirection="SortDirection.Descending">Umsatz</MudTableSortLabel></MudTh>
                 <MudTh>Gegenseite</MudTh><MudTh>Verwendungszweck</MudTh>
                 <MudTh Style="text-align:right"><MudTableSortLabel T="TransactionRow" SortBy="@(u => u.Amount)">Betrag</MudTableSortLabel></MudTh>
                 <MudTh>Status</MudTh><MudTh></MudTh>
@@ -52,7 +52,7 @@
                         <input type="checkbox" class="row-select" checked="@selected.Contains(context.Id)" @onchange="e => Select(context.Id, (bool)e.Value!)" aria-label="@($"Umsatz vom {Format.Date(context.BookingDate)} über {Format.Money(context.Amount)} auswählen")" />
                     }
                 </MudTd>
-                <MudTd DataLabel="Buchung">@Format.Date(context.BookingDate)</MudTd>
+                <MudTd DataLabel="Umsatz">@Format.Date(context.BookingDate)</MudTd>
                 <MudTd DataLabel="Gegenseite">@context.CounterpartyName<span class="small">&#32;@context.CounterpartyIban</span></MudTd>
                 <MudTd DataLabel="Verwendungszweck">
                     @context.Purpose

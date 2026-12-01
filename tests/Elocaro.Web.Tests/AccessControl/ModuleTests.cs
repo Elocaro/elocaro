@@ -94,15 +94,15 @@ public class ModuleOptionPagesTests(PostgresFixture postgres) : AccountTestBase(
 
         var reduced = (await browser.GetAsync("/verwaltung/vertraege/neu?schritt=3")).Document.Body!.TextContent;
         Assert.DoesNotContain("Mietmodell", reduced, StringComparison.Ordinal);
-        Assert.DoesNotContain("Nebenkosten", reduced, StringComparison.Ordinal);
-        Assert.Contains("Betriebskosten-Vorauszahlung", reduced, StringComparison.Ordinal);
-        Assert.DoesNotContain("Betriebskostenpauschale", reduced, StringComparison.Ordinal);
+        Assert.DoesNotMatch(@"Nebenkosten(?![-p])", reduced); // the billing-type select is hidden; only the prepayment field remains
+        Assert.Contains("Nebenkosten-Vorauszahlung", reduced, StringComparison.Ordinal);
+        Assert.DoesNotContain("Nebenkostenpauschale", reduced, StringComparison.Ordinal);
 
         await SaveAsync(AppOption.BillingFlatRate, AppOption.RentModelIndex);
 
         var flat = (await browser.GetAsync("/verwaltung/vertraege/neu?schritt=3")).Document.Body!.TextContent;
         Assert.Contains("Mietmodell", flat, StringComparison.Ordinal);
-        Assert.DoesNotContain("Betriebskosten-Vorauszahlung", flat, StringComparison.Ordinal);
+        Assert.DoesNotContain("Nebenkosten-Vorauszahlung", flat, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -21,7 +21,7 @@ else if (!valid)
 }
 else if (view is null)
 {
-    <PageHeader Title="@($"Übergabeprotokoll {TypeName}")" Back="@($"/verwaltung/vertraege/{Id}")" BackText="Zum Vertrag" />
+    <PageHeader Title="@($"Übergabeprotokoll {TypeName}")" Subtitle="Zustand, Zählerstände und Schlüssel bei der Übergabe festhalten." Back="@($"/verwaltung/vertraege/{Id}")" BackText="Zum Vertrag" />
     <ErrorList Errors="errors" />
     <p>Es gibt noch kein Protokoll. Die Räume, Schlüsselarten und Zähler werden aus den Stammdaten vorbelegt@(Type == HandoverType.MoveOut ? "; beim Auszug dient das Einzugsprotokoll als Ausgangspunkt" : "").</p>
     <EditForm Model="this" OnSubmit="@(() => gate.RunAsync(CreateAsync))" novalidate>

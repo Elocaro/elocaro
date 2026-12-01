@@ -83,7 +83,7 @@ public class FinanceBrowserTests(PostgresFixture postgres) : BrowserTestBasis(po
             await page.GetByLabel("Buchhaltung ab (Monat)").FillAsync(German(previousMonth));
             await page.GetByRole(AriaRole.Radio, new() { Name = "Gesetzlich" }).CheckAsync();
             await page.GetByRole(AriaRole.Button, new() { Name = "Speichern" }).ClickAsync();
-            await ExpectSnackbarAsync(page, "Gespeichert. 2 Sollstellungen angelegt oder angeglichen.");
+            await ExpectSnackbarAsync(page, "Gespeichert. 2 Forderungen angelegt oder angeglichen.");
 
             await GotoInteractiveAsync(page, $"/verwaltung/vertraege/{lease}/konto");
             await Assertions.Expect(page.Locator("main")).ToContainTextAsync("(anteilig");
@@ -209,14 +209,14 @@ public class FinanceBrowserTests(PostgresFixture postgres) : BrowserTestBasis(po
             var dialog = page.Locator(".mud-dialog");
             await SelectAsync(page, "Art", "Nachzahlung (Abrechnung)", dialog);
             await dialog.GetByLabel("Fällig am").FillAsync(German(today.AddDays(-20)));
-            await dialog.GetByLabel("Bezeichnung").FillAsync("Nachzahlung Betriebskosten 2025");
+            await dialog.GetByLabel("Bezeichnung").FillAsync("Nachzahlung Nebenkosten 2025");
             var amount = dialog.GetByLabel("Betrag", new() { Exact = true });
             await amount.FillAsync("212,4");
             await amount.BlurAsync();
             await Assertions.Expect(amount).ToHaveValueAsync("212,4");
             await dialog.GetByRole(AriaRole.Button, new() { Name = "Buchen", Exact = true }).ClickAsync();
             await ExpectSnackbarAsync(page, "Die Buchung wurde angelegt.");
-            await Assertions.Expect(page.Locator("main")).ToContainTextAsync("Nachzahlung Betriebskosten 2025");
+            await Assertions.Expect(page.Locator("main")).ToContainTextAsync("Nachzahlung Nebenkosten 2025");
         });
     }
 

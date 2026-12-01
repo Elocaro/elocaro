@@ -22,7 +22,7 @@ else if (account is null)
 }
 else
 {
-    <PageHeader Title="@($"Mieterkonto {account.Tenant}")" Back="@($"/verwaltung/vertraege/{Id}")" BackText="Zum Vertrag">
+    <PageHeader Title="@($"Mieterkonto {account.Tenant}")" Subtitle="Forderungen, Zahlungen und offener Saldo dieses Vertrags." Back="@($"/verwaltung/vertraege/{Id}")" BackText="Zum Vertrag">
         <Actions>
             <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="@(() => gate.RunAsync(PaymentAsync))" Disabled="@gate.Busy">Zahlung erfassen</MudButton>
             <MudMenu Icon="@Icons.Material.Filled.MoreVert" AriaLabel="Weitere Aktionen" Dense="true">
@@ -329,7 +329,7 @@ else
         }
         else
         {
-            Notify.Success(count == 0 ? "Die Monatsmieten sind aktuell." : $"{count} Sollstellungen angelegt oder angeglichen.");
+            Notify.Success(count == 0 ? "Die Monatsmieten sind aktuell." : $"{count} Forderungen angelegt oder angeglichen.");
         }
 
         await LoadAsync();
@@ -379,7 +379,7 @@ else
             <AppSelect @bind-Value="charge.Kind" Label="Art" Items="Enum.GetValues<ChargeType>().Where(a => a is not (ChargeType.Rent or ChargeType.PrepaymentSettlement or ChargeType.RentReduction)).ToList()" Text="@(v => Labels.From(v))" Hint="Eine Mietminderung erfassen Sie im Tab „Minderung“." />
             <AppDateField @bind-Value="charge.Due" Label="Fällig am" Required="true" />
             <AppNumberField T="decimal?" @bind-Value="charge.Amount" Label="Betrag" Suffix="€" Required="true" Hint="Immer positiv, eine Erstattung wird als Guthaben gebucht." />
-            <AppTextField @bind-Value="charge.Name" Label="Bezeichnung" Hint="z. B. „Nachzahlung Betriebskosten 2025“" />
+            <AppTextField @bind-Value="charge.Name" Label="Bezeichnung" Hint="z. B. „Nachzahlung Nebenkosten 2025“" />
         </text>;
         await ShowFormAsync("Sonstige Forderung oder Gutschrift", charge, fields, () => Accounts.CreateChargeAsync(Id, charge), "Die Buchung wurde angelegt.");
     }

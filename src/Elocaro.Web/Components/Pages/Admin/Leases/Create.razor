@@ -12,7 +12,7 @@
 @inject IExposes Exposes
 
 <InteractiveShell>
-<PageHeader Title="Mietvertrag anlegen" Subtitle="Mietobjekt, Laufzeit, Mieter und Miete festlegen. Alles Weitere (Kündigung, Dokumente) ergänzen Sie danach im Vertrag." Back="/verwaltung/vertraege" BackText="Alle Verträge" />
+<PageHeader Title="Vertrag anlegen" Subtitle="Mietobjekt, Laufzeit, Mieter und Miete festlegen. Alles Weitere (Kündigung, Dokumente) ergänzen Sie danach im Vertrag." Back="/verwaltung/vertraege" BackText="Alle Verträge" />
 
 <ErrorList Errors="errors" />
 
@@ -63,12 +63,12 @@
             }
             @if (form.BillingType == BillingType.Prepayment)
             {
-                <AppNumberField T="decimal?" @bind-Value="form.OperatingCostPrepayment" Label="Betriebskosten-Vorauszahlung" Suffix="€" />
+                <AppNumberField T="decimal?" @bind-Value="form.OperatingCostPrepayment" Label="Nebenkosten-Vorauszahlung" Suffix="€" />
                 <AppNumberField T="decimal?" @bind-Value="form.HeatingCostPrepayment" Label="Heizkosten-Vorauszahlung" Suffix="€" />
             }
             else if (form.BillingType == BillingType.FlatRate)
             {
-                <AppNumberField T="decimal?" @bind-Value="form.OperatingCostFlatRate" Label="Betriebskostenpauschale" Suffix="€" Hint="z. B. WG-Zimmer." Required="true" />
+                <AppNumberField T="decimal?" @bind-Value="form.OperatingCostFlatRate" Label="Nebenkostenpauschale" Suffix="€" Hint="z. B. WG-Zimmer." Required="true" />
             }
             else if (form.BillingType == BillingType.Inclusive)
             {

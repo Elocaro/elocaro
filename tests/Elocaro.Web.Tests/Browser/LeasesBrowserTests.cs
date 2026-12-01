@@ -62,7 +62,7 @@ public class LeasesBrowserTests(PostgresFixture postgres) : BrowserTestBasis(pos
             await Assertions.Expect(page.Locator("main")).ToContainTextAsync("Bitte die Kaltmiete angeben.");
 
             await page.GetByLabel("Kaltmiete (€/Monat)").FillAsync("650");
-            await page.GetByLabel("Betriebskosten-Vorauszahlung").FillAsync("180");
+            await page.GetByLabel("Nebenkosten-Vorauszahlung").FillAsync("180");
             await page.GetByLabel("Heizkosten-Vorauszahlung").FillAsync("90,5");
             await next.ClickAsync();
             await page.GetByLabel("Kaution", new() { Exact = true }).FillAsync("1950");

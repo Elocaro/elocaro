@@ -113,7 +113,7 @@ public class OperatingCostPagesTests(PostgresFixture postgres) : AccountTestBase
         Assert.Contains("1.000,00 €", page.Document.QuerySelector("#cost-chart")!.TextContent, StringComparison.Ordinal);
         var statement = page.Document.QuerySelector($"#tenant-{leaseAnna}")!;
         Assert.Contains("Anna Schmidt", statement.TextContent, StringComparison.Ordinal);
-        Assert.Contains("Summe Betriebskosten", statement.TextContent, StringComparison.Ordinal);
+        Assert.Contains("Summe Nebenkosten", statement.TextContent, StringComparison.Ordinal);
         Assert.Contains("Nachzahlung", statement.TextContent, StringComparison.Ordinal);
         var protocol = statement.QuerySelector("details.protocol")!.TextContent;
         Assert.Contains("Formel: Kosten × Σ(Wohnfläche × Tage) des Mieters", protocol, StringComparison.Ordinal);
