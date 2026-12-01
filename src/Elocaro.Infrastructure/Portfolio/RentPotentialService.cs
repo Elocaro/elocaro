@@ -34,8 +34,9 @@ internal sealed class RentPotentialService(ElocaroDbContext db, IRentIncreases i
         }
 
         var today = GermanTime.Today(clock.GetUtcNow());
+        // The comparative rent index only covers residential space: commercial units and parking spaces are left out.
         var leases = await db.Set<Lease>().AsNoTracking()
-            .Where(v => db.Set<Unit>().Any(u => u.Id == v.UnitId && u.PropertyId == propertyId))
+            .Where(v => db.Set<Unit>().Any(u => u.Id == v.UnitId && u.PropertyId == propertyId && u.Type == UnitType.Apartment))
             .ToListAsync(cancellationToken);
         var rows = new List<RentPotentialRow>();
         foreach (var lease in leases.Where(v => v.Term.Contains(today)))

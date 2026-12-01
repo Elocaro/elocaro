@@ -182,7 +182,9 @@ internal sealed class PropertyService(ElocaroDbContext db, IOccupancyLookup occu
     {
         if (await HasLeasesAsync(id, cancellationToken))
         {
-            return Result.Failed("Für die Einheit gibt es Mietverträge. Sie kann nicht gelöscht werden.");
+            return Result.Failed(await occupancies.FindOpenLeaseAsync(id, Today, cancellationToken) is { } open
+                ? $"Für die Einheit gibt es einen laufenden oder künftigen Mietvertrag ({open.Tenant}, {Describe(open)}). Sie kann nicht gelöscht werden. Den Vertrag finden Sie unter Verträge."
+                : "Für die Einheit gibt es beendete Mietverträge, die ihre Daten behalten müssen. Sie kann nicht gelöscht werden.");
         }
 
         return await WithUnitAsync(id, (property, unit) =>
@@ -199,9 +201,9 @@ internal sealed class PropertyService(ElocaroDbContext db, IOccupancyLookup occu
 
     public async Task<Result> CreateRoomAsync(Guid unitId, RoomInput data, CancellationToken cancellationToken = default)
     {
-        if (await HasLeasesAsync(unitId, cancellationToken))
+        if (await occupancies.FindOpenLeaseAsync(unitId, Today, cancellationToken) is { } open)
         {
-            return Result.Failed("Die Einheit ist als Ganzes vermietet. Zimmer sind nur für WGs ohne Vertrag über die ganze Einheit möglich.");
+            return Result.Failed($"Die Einheit ist als Ganzes vermietet ({open.Tenant}, {Describe(open)}). Zimmer sind nur für WGs ohne laufenden oder künftigen Vertrag über die ganze Einheit möglich. Den Vertrag finden Sie unter Verträge.");
         }
 
         Guid? newItem = null;
@@ -321,6 +323,9 @@ internal sealed class PropertyService(ElocaroDbContext db, IOccupancyLookup occu
     private Task<int> CountForPropertyAsync<T>(Guid propertyId, CancellationToken cancellationToken)
         where T : class =>
         db.Set<T>().Where(e => EF.Property<Guid?>(e, "PropertyId") == propertyId).CountAsync(cancellationToken);
+
+    private static string Describe(Occupancy lease) =>
+        lease.End is { } end ? $"{lease.Start:dd.MM.yyyy} bis {end:dd.MM.yyyy}" : $"seit {lease.Start:dd.MM.yyyy}";
 
     private Task<bool> HasLeasesAsync(Guid rentalUnitId, CancellationToken cancellationToken) =>
         occupancies.HasLeasesAsync(rentalUnitId, cancellationToken);

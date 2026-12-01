@@ -113,7 +113,12 @@ public sealed record PortalContacts(ContactChangeInput Current, ContactChangeInp
 {
     /// <summary>Emergency information of the sender profile of the tenant's property.</summary>
     public string? EmergencyInfo { get; init; }
+
+    /// <summary>The latest request was rejected (and not replaced since): when, and the reason the landlord gave, if any.</summary>
+    public RejectedContactChange? Rejected { get; init; }
 }
+
+public sealed record RejectedContactChange(DateTimeOffset DecidedAt, string? Reason);
 
 public sealed class ContactChangeInput
 {

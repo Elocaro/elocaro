@@ -218,6 +218,9 @@ internal sealed class TenantPortal(ElocaroDbContext db, IDocumentLeaseSource lea
         var pending = await db.Set<ContactChangeRequest>().AsNoTracking()
             .Where(a => a.PersonId == person.Id && a.Status == ContactChangeStatus.Open)
             .OrderByDescending(a => a.RequestedAt).FirstOrDefaultAsync(cancellationToken);
+        var latest = await db.Set<ContactChangeRequest>().AsNoTracking()
+            .Where(a => a.PersonId == person.Id)
+            .OrderByDescending(a => a.RequestedAt).FirstOrDefaultAsync(cancellationToken);
 
         var responsible = new List<PortalContact>();
         // The landlord and the emergency contact come from the running lease (the latest one if several run), after a move-out from the last lease.
@@ -248,6 +251,7 @@ internal sealed class TenantPortal(ElocaroDbContext db, IDocumentLeaseSource lea
             responsible)
         {
             EmergencyInfo = landlord?.EmergencyInfo,
+            Rejected = latest is { Status: ContactChangeStatus.Rejected, DecidedAt: { } decidedAt } ? new RejectedContactChange(decidedAt, latest.DecisionNote) : null,
         };
     }
 

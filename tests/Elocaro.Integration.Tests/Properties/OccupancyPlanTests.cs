@@ -87,6 +87,25 @@ public class OccupancyPlanTests(PostgresFixture postgres) : IAsyncLifetime
         Assert.Contains("Mietverträge", string.Join(' ', result.Errors), StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task Rooms_can_be_added_after_the_whole_flat_lease_ended_but_not_while_it_runs()
+    {
+        var house = Validate(await WithAsync<IPropertyService, Result>(s => s.CreateAsync(new PropertyInput { Name = "Lindenweg 3", Street = "Lindenweg 3", PostalCode = "50667", City = "Köln" }, Ct)));
+        var ended = Validate(await WithAsync<IPropertyService, Result>(s => s.CreateUnitAsync(house, new UnitInput { Name = "Wohnung 1" }, Ct)));
+        var running = Validate(await WithAsync<IPropertyService, Result>(s => s.CreateUnitAsync(house, new UnitInput { Name = "Wohnung 2" }, Ct)));
+        var anna = Validate(await WithAsync<IPersonService, Result>(s => s.CreateAsync(new PersonInput { FirstName = "Anna", LastName = "Schmidt" }, null, Ct)));
+        Validate(await WithAsync<ILeaseService, Result>(s => s.CreateAsync(new LeaseCreation { RentalUnitId = ended, Start = new DateOnly(2015, 1, 1), FixedTermUntil = new DateOnly(2016, 12, 31), TenantIds = [anna], BaseRent = 500m }, Ct)));
+        Validate(await WithAsync<ILeaseService, Result>(s => s.CreateAsync(new LeaseCreation { RentalUnitId = running, Start = new DateOnly(2015, 1, 1), TenantIds = [anna], BaseRent = 500m }, Ct)));
+
+        Validate(await WithAsync<IPropertyService, Result>(s => s.CreateRoomAsync(ended, new RoomInput { Name = "Zimmer 1" }, Ct)));
+        var blocked = await WithAsync<IPropertyService, Result>(s => s.CreateRoomAsync(running, new RoomInput { Name = "Zimmer 1" }, Ct));
+
+        Assert.False(blocked.Succeeded);
+        var message = string.Join(' ', blocked.Errors);
+        Assert.Contains("Anna Schmidt", message, StringComparison.Ordinal);
+        Assert.Contains("seit 01.01.2015", message, StringComparison.Ordinal);
+    }
+
     private static Guid Validate(Result result)
     {
         Assert.True(result.Succeeded, string.Join(", ", result.Errors));

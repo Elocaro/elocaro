@@ -218,6 +218,7 @@ public class TenantPortalTests(PostgresFixture postgres) : IAsyncLifetime
     public async Task A_new_contact_request_replaces_the_open_one_and_rejection_changes_nothing()
     {
         Validate(await WithAsync<ITenantPortal, Result>(p => p.RequestContactChangeAsync(annaAccount, new ContactChangeInput { Phone = "1" }, Ct)));
+        environment.Clock.Advance(TimeSpan.FromMinutes(5));
         Validate(await WithAsync<ITenantPortal, Result>(p => p.RequestContactChangeAsync(annaAccount, new ContactChangeInput { Phone = "2" }, Ct)));
 
         var request = Assert.Single(await WithAsync<IContactChangeRequests, IReadOnlyList<ContactChangeView>>(r => r.OpenAsync(Ct)));
@@ -226,6 +227,7 @@ public class TenantPortalTests(PostgresFixture postgres) : IAsyncLifetime
 
         var contacts = await WithAsync<ITenantPortal, PortalContacts?>(p => p.ContactsAsync(annaAccount, Ct));
         Assert.Null(contacts!.Current.Phone);
+        Assert.Equal("Nummer unklar", contacts.Rejected?.Reason);
         Assert.Empty(await WithAsync<IContactChangeRequests, IReadOnlyList<ContactChangeView>>(r => r.OpenAsync(Ct)));
     }
 

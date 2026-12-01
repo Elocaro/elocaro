@@ -4,6 +4,7 @@
 @using Elocaro.Application.People
 @inject IContactChangeRequests Requests
 @inject Notifier Notify
+@inject IDialogService Dialogs
 
 <InteractiveShell>
     <PageHeader Title="Änderungen der Kontaktdaten" Subtitle="Von Mietern im Portal beantragt; sie gelten erst nach Ihrer Bestätigung." />
@@ -55,7 +56,19 @@
 
     private async Task RejectAsync(ContactChangeView item)
     {
-        await Finish(await Requests.RejectAsync(item.Id, null), "Der Antrag wurde abgelehnt.");
+        var rejection = new Rejection();
+        RenderFragment fields = @<AppTextField @bind-Value="rejection.Note" Label="Begründung (optional)" Hint="Der Mieter sieht sie im Portal." Lines="3" />;
+        if (await Dialogs.ShowFormAsync($"Antrag von {item.Person} ablehnen", rejection, fields, () => Requests.RejectAsync(item.Id, rejection.Note), "Ablehnen"))
+        {
+            Notify.Success("Der Antrag wurde abgelehnt.");
+            items = await Requests.OpenAsync();
+        }
+    }
+
+    private sealed class Rejection
+    {
+        [System.ComponentModel.DataAnnotations.StringLength(500)]
+        public string? Note { get; set; }
     }
 
     private async Task Finish(Elocaro.Application.Common.Result result, string success)

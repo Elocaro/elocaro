@@ -34,6 +34,23 @@ internal sealed class LeaseOccupancy(ElocaroDbContext db) : IOccupancyLookup
 
     public Task<bool> HasLeasesAsync(Guid rentalUnitId, CancellationToken cancellationToken = default) =>
         db.Set<Lease>().AnyAsync(v => v.RentalUnitId == rentalUnitId || v.ExtraRooms.Any(r => r.RoomId == rentalUnitId), cancellationToken);
+
+    public async Task<Occupancy?> FindOpenLeaseAsync(Guid rentalUnitId, DateOnly today, CancellationToken cancellationToken = default)
+    {
+        var lease = await db.Set<Lease>().AsNoTracking().Include(v => v.Parties)
+            .Where(v => (v.RentalUnitId == rentalUnitId || v.ExtraRooms.Any(r => r.RoomId == rentalUnitId)) && (v.Term.To == null || v.Term.To >= today))
+            .OrderBy(v => v.Term.From)
+            .FirstOrDefaultAsync(cancellationToken);
+        if (lease is null)
+        {
+            return null;
+        }
+
+        var personIds = lease.Parties.Select(p => p.PersonId).ToList();
+        var names = (await db.Set<Person>().AsNoTracking().Where(p => personIds.Contains(p.Id)).ToListAsync(cancellationToken))
+            .ToDictionary(p => p.Id, p => p.DisplayName);
+        return new Occupancy(lease.Id, LeaseService.TenantText(lease, names), lease.Start, lease.End);
+    }
 }
 
 /// <summary>Tenants and guarantors from the leases: role display, deletion lock and retention period.</summary>

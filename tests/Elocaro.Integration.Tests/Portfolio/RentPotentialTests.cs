@@ -73,6 +73,24 @@ public class RentPotentialTests(PostgresFixture postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Commercial_units_and_parking_spaces_have_no_potential()
+    {
+        await using var scope = environment.Services.CreateAsyncScope();
+        var properties = scope.ServiceProvider.GetRequiredService<IPropertyService>();
+        var data = (await properties.GetAsync(propertyId, Ct))!.Data;
+        data.RentIndexPerSquareMetre = 14m;
+        Validate(await properties.UpdateAsync(propertyId, data, Ct));
+        var shop = Validate(await properties.CreateUnitAsync(propertyId, new UnitInput { Name = "Laden", Type = Elocaro.Domain.Properties.UnitType.Commercial }, Ct));
+        Validate(await properties.SetUnitAreaAsync(shop, new AreaInput { From = new DateOnly(2019, 1, 1), Area = 80m }, Ct));
+        var ben = Validate(await scope.ServiceProvider.GetRequiredService<IPersonService>().CreateAsync(new PersonInput { FirstName = "Ben", LastName = "Meier" }, null, Ct));
+        Validate(await scope.ServiceProvider.GetRequiredService<ILeaseService>().CreateAsync(new LeaseCreation { RentalUnitId = shop, Start = new DateOnly(2020, 1, 1), TenantIds = [ben], BaseRent = 400m }, Ct));
+
+        var potential = (await scope.ServiceProvider.GetRequiredService<IRentPotential>().GetAsync(Admin, propertyId, Ct))!;
+
+        Assert.Equal("Wohnung 1", Assert.Single(potential.Rows).Unit);
+    }
+
+    [Fact]
     public async Task Without_finance_rights_or_for_an_unknown_property_there_is_no_potential()
     {
         await using var scope = environment.Services.CreateAsyncScope();
