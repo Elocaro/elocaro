@@ -27,9 +27,13 @@
         var statement = end is { } endDay ? (await GetAsync<IStatements, IReadOnlyList<StatementSummary>>(s => s.ListAsync(Lease.PropertyId))).FirstOrDefault(s => s.Current && s.BillingPeriod.Contains(endDay)) : null;
         // Released is not delivered: the statement is done for this tenancy once a dispatch of the current revision exists
         var dispatched = statement is not null && (await GetAsync<IStatementDispatch, DispatchOverview?>(d => d.OverviewAsync(statement.Id)))?.Tenancies.Any(t => t.LeaseId == id && t.Dispatch is not null) == true;
+        var successorParties = successor?.LeaseId is { } successorLease ? (await GetAsync<ILeaseService, LeaseDetails?>(l => l.GetAsync(successorLease)))?.Parties : null;
+        var portal = successorParties is null ? (Done: (bool?)null, Detail: (string?)null, Href: (string?)null) : await PortalAccessStep.EvaluateAsync(successorParties, personId => GetAsync<IPersonService, Elocaro.Application.People.PersonDetails?>(p => p.GetAsync(personId)));
+        var stale = statement is not null && await GetAsync<IStatements, string?>(s => s.StaleHintAsync(statement.Id)) is not null;
         var today = Elocaro.Domain.Common.GermanTime.Today(Clock.GetUtcNow());
         var statementDetail = statement is null
             ? end is { } yearEnd && today <= new DateOnly(yearEnd.Year, 12, 31) ? $"frühestens nach Jahresende ({Format.Date(new DateOnly(yearEnd.Year, 12, 31))})" : null
+            : stale ? "freigegeben, danach geändert: möglicherweise veraltet"
             : dispatched ? "an den Mieter versandt" : "freigegeben, noch nicht an den Mieter versandt";
         // Settled: something was paid back or set off and nothing is left; a part settlement leaves money with the landlord
         var depositSettled = deposit is not null && deposit.Entries.Any(e => e.Kind != DepositEntryKind.Received && e.Kind != DepositEntryKind.Interest) && deposit.Account.Balance <= 0;
@@ -52,6 +56,7 @@
             ("Wohnungsgeberbestätigung", null, "für den Folgemieter", Back("/verwaltung/dokumente/schreiben")),
             ("Folgevertrag", successor is not null, successor?.Tenant, successor?.LeaseId is { } follow ? $"/verwaltung/vertraege/{follow}" : $"/verwaltung/vertraege/neu?mietobjekt={Lease.RentalUnitId}&beginn={end?.AddDays(1).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)}"),
             ("Übergabe Einzug", moveIn?.Status == HandoverStatus.Completed, null, successor?.LeaseId is { } nextLease ? $"/verwaltung/vertraege/{nextLease}/uebergabe/einzug" : null),
+            ("Portalzugang", portal.Done, portal.Detail ?? (successor is null ? "für den Folgemieter" : null), portal.Href),
             ("Abrechnung des Auszugsjahrs", dispatched, statementDetail, $"/verwaltung/objekte/{Lease.PropertyId}/abrechnungen"),
         };
 

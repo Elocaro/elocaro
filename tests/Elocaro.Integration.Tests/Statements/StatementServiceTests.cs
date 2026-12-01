@@ -111,6 +111,22 @@ public class StatementServiceTests(PostgresFixture postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_released_statement_is_marked_out_of_date_when_the_move_out_date_changes_afterwards()
+    {
+        environment.Clock.SetUtcNow(new DateTimeOffset(2027, 1, 20, 10, 0, 0, TimeSpan.Zero));
+        await ReceiptAsync(2026, "betrkv-01", 900m);
+        var id = Validate(await WithAsync<IStatements, Result>(s => s.ReleaseAsync(house, Year(2026), true, "Erstfassung", Ct)));
+        Assert.Null(await WithAsync<IStatements, string?>(s => s.StaleHintAsync(id, Ct)));
+
+        environment.Clock.Advance(TimeSpan.FromDays(3));
+        Validate(await WithAsync<ILeaseService, Result>(s => s.MoveOutAsync(leaseAnna, new MoveOutInput { End = new DateOnly(2026, 9, 30) }, Ct)));
+
+        var hint = await WithAsync<IStatements, string?>(s => s.StaleHintAsync(id, Ct));
+        Assert.Contains("Mietverträge", hint, StringComparison.Ordinal);
+        Assert.Contains("veraltet", hint, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Released_statement_is_frozen_and_corrections_create_a_new_revision_with_difference()
     {
         environment.Clock.SetUtcNow(new DateTimeOffset(2027, 1, 20, 10, 0, 0, TimeSpan.Zero));

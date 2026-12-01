@@ -190,6 +190,10 @@ else
                 <section>
                     <h2>Neue Anschrift der Mieter</h2>
                     <p class="small">Für die Zustellung der Nebenkostenabrechnung und der Kautionsabrechnung. Sie wird beim Unterschreiben bei den Mietern hinterlegt.</p>
+                    @if (view.DeviatingStoredAddress is { } stored)
+                    {
+                        <Notice Level="NoticeLevel.Warning">Für die Mieter ist bereits eine andere neue Anschrift hinterlegt: @stored. Mit dem Unterschreiben gilt die Anschrift aus diesem Protokoll. Prüfen Sie, welche stimmt.</Notice>
+                    }
                     <div class="form-grid">
                         <AppTextField @bind-Value="view.Content.NewStreet" Label="Straße und Hausnummer" />
                         <AppTextField @bind-Value="view.Content.NewPostalCode" Label="PLZ" />

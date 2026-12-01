@@ -23,6 +23,12 @@ public interface IStatements
 
     Task<StoredStatement?> GetAsync(Guid id, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// A hint if leases of the billing period or meter readings of it were changed after the release (move-out date, interim reading),
+    /// so that the released statement may be out of date; <c>null</c> if nothing changed or the statement is not the current revision.
+    /// </summary>
+    Task<string?> StaleHintAsync(Guid id, CancellationToken cancellationToken = default);
+
     /// <summary>Hides (or shows again) the reminder for the statement of a calendar year on the dashboard and in the deadline list.</summary>
     Task SetReminderDismissedAsync(Guid propertyId, int year, bool dismissed, CancellationToken cancellationToken = default);
 }

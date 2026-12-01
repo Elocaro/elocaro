@@ -162,6 +162,38 @@ internal sealed class StatementService(ElocaroDbContext db, IOperatingCosts oper
         return new StoredStatement(ToSummary(statement, statement.CreatedBy, newest), propertyName, result, difference, excluded);
     }
 
+    public async Task<string?> StaleHintAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        var statement = await db.Set<Domain.Statements.BillingStatement>().AsNoTracking().SingleOrDefaultAsync(s => s.Id == id, cancellationToken);
+        if (statement is null)
+        {
+            return null;
+        }
+
+        var period = statement.BillingPeriod;
+        var released = statement.ReleasedAt;
+        var superseded = await db.Set<Domain.Statements.BillingStatement>().AsNoTracking()
+            .AnyAsync(s => s.PropertyId == statement.PropertyId && s.BillingPeriod.From == period.From && s.BillingPeriod.To == period.To && s.Revision > statement.Revision, cancellationToken);
+        if (superseded)
+        {
+            return null;
+        }
+
+        var leasesChanged = await db.Set<Lease>().AsNoTracking()
+            .Where(v => db.Set<Unit>().Any(u => u.Id == v.UnitId && u.PropertyId == statement.PropertyId)
+                && v.Term.From <= period.To && (v.Term.To == null || v.Term.To >= period.From)
+                && v.ModifiedAt > released)
+            .AnyAsync(cancellationToken);
+        var meters = db.Set<Meter>().Where(m => m.PropertyId == statement.PropertyId).Select(m => m.Id);
+        var readingsChanged = await db.Set<MeterReading>().AsNoTracking()
+            .Where(r => meters.Contains(r.MeterId) && r.Date >= period.From && r.Date <= period.To && (r.CreatedAt > released || r.ModifiedAt > released))
+            .AnyAsync(cancellationToken);
+        return leasesChanged || readingsChanged
+            ? "Seit der Freigabe wurden " + (leasesChanged && readingsChanged ? "Mietverträge und Zählerstände" : leasesChanged ? "Mietverträge (z. B. das Mietende)" : "Zählerstände (z. B. eine Zwischenablesung)")
+                + " dieses Zeitraums geändert. Die Abrechnung ist möglicherweise veraltet: Prüfen Sie die Vorschau und geben Sie bei Abweichungen eine neue Fassung frei."
+            : null;
+    }
+
     public async Task SetReminderDismissedAsync(Guid propertyId, int year, bool dismissed, CancellationToken cancellationToken = default)
     {
         var existing = await db.Set<StatementReminderDismissal>().SingleOrDefaultAsync(d => d.PropertyId == propertyId && d.Year == year, cancellationToken);

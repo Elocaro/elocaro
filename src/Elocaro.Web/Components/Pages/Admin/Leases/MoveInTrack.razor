@@ -30,12 +30,14 @@
         var contracts = await GetAsync<ILeaseContracts, IReadOnlyList<ContractRow>>(c => c.ListAsync(id));
         var moveIn = await GetAsync<IHandovers, HandoverView?>(h => h.GetAsync(id, HandoverType.MoveIn));
         var deposit = Lease.Data.Deposit is null ? null : await GetAsync<IDeposits, DepositView?>(d => d.GetAsync(id));
+        var portal = await PortalAccessStep.EvaluateAsync(Lease.Parties, personId => GetAsync<IPersonService, Elocaro.Application.People.PersonDetails?>(p => p.GetAsync(personId)));
         string Back(string href) => ReturnTarget.AppendTo(href, $"/verwaltung/vertraege/{id}");
         var list = new List<(string Title, bool? Done, string? Detail, string? Href)>
         {
             ("Vertragsdokument", contracts.Any(c => c.Status != ContractStatus.Withdrawn), null, Back($"/verwaltung/vertraege/{id}/vertragsdokument")),
             ("Unterschrift", contracts.Any(c => c.Status == ContractStatus.Concluded), null, Back($"/verwaltung/vertraege/{id}/vertragsdokument")),
             ("Übergabe Einzug", moveIn?.Status == HandoverStatus.Completed, null, Back($"/verwaltung/vertraege/{id}/uebergabe/einzug")),
+            ("Portalzugang", portal.Done, portal.Detail, portal.Href),
             ("Kaution eingegangen", Lease.Data.Deposit is null ? null : deposit is not null && deposit.Account.Outstanding <= 0, Lease.Data.Deposit is null ? "keine vereinbart" : deposit is { } d && d.Account.Outstanding > 0 ? $"noch {Format.Money(d.Account.Outstanding)} offen" : null, $"/verwaltung/vertraege/{id}#deposit"),
         };
         if (list.All(s => s.Done != false))

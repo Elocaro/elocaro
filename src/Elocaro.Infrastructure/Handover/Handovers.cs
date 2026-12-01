@@ -50,8 +50,30 @@ internal sealed class Handovers(ElocaroDbContext db, IPdfGenerator pdf, IFileSto
             differences = HandoverComparison.Compare(moveIn.Content, protocol.Content);
         }
 
+        // The address after the move is entered once: what the tenant change already stored prefills the protocol; a different entry is pointed out
+        string? deviating = null;
+        if (type == HandoverType.MoveOut && protocol.Status == HandoverStatus.Draft && context.Lease.End is { } leaseEnd
+            && context.Tenants.FirstOrDefault()?.AddressAt(leaseEnd.AddDays(1)) is { } stored && stored.Validity.From > leaseEnd)
+        {
+            if (protocol.Content.NewStreet is null)
+            {
+                protocol.Content.NewStreet = stored.Street;
+                protocol.Content.NewPostalCode = stored.PostalCode;
+                protocol.Content.NewCity = stored.City;
+            }
+            else if (!string.Equals(protocol.Content.NewStreet, stored.Street, StringComparison.Ordinal)
+                || !string.Equals(protocol.Content.NewPostalCode, stored.PostalCode, StringComparison.Ordinal)
+                || !string.Equals(protocol.Content.NewCity, stored.City, StringComparison.Ordinal))
+            {
+                deviating = $"{stored.Street}, {stored.PostalCode} {stored.City}";
+            }
+        }
+
         return new HandoverView(protocol.Id, leaseId, type, protocol.Date, protocol.Status, protocol.Content, $"{context.RentalUnit.Name}, {context.RentalUnit.Property}", context.RentalUnit.Property,
-            context.TenantNames, context.Lease.Start, context.Lease.End, protocol.SignedByName, protocol.SignedAt, protocol.DocumentFileId, protocol.DocumentId, differences);
+            context.TenantNames, context.Lease.Start, context.Lease.End, protocol.SignedByName, protocol.SignedAt, protocol.DocumentFileId, protocol.DocumentId, differences)
+        {
+            DeviatingStoredAddress = deviating,
+        };
     }
 
     public Task<Result> CreateAsync(Guid leaseId, HandoverType type, DateOnly date, CancellationToken cancellationToken = default) =>

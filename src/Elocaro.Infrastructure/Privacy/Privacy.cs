@@ -7,6 +7,7 @@ using Elocaro.Application.Common;
 using Elocaro.Application.People;
 using Elocaro.Application.Privacy;
 using Elocaro.Domain.Common;
+using Elocaro.Domain.Documents;
 using Elocaro.Domain.People;
 using Elocaro.Infrastructure.Accounts;
 using Elocaro.Infrastructure.Audit;
@@ -168,7 +169,20 @@ internal sealed class Privacy(
         var mailAddresses = await PersonMails.AddressesAsync(db, personId, cancellationToken);
 
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        var names = new[] { person.DisplayName, string.Join(' ', new[] { person.FirstName, person.LastName }.Where(n => !string.IsNullOrWhiteSpace(n))) }
+            .Where(n => n.Length >= 3).Distinct(StringComparer.Ordinal).OrderByDescending(n => n.Length).ToList();
         person.Anonymize(clock.GetUtcNow());
+
+        // Titles that were generated from the name (e.g. "Übergabeprotokoll Einzug – Anna Schmidt") would keep it; titles typed freely are not recognised.
+        foreach (var name in names)
+        {
+            foreach (var document in await db.Set<Document>().Where(d => d.Title.Contains(name) || (d.Note != null && d.Note.Contains(name))).ToListAsync(cancellationToken))
+            {
+                document.Title = document.Title.Replace(name, "(anonymisiert)", StringComparison.Ordinal);
+                document.Note = document.Note?.Replace(name, "(anonymisiert)", StringComparison.Ordinal);
+            }
+        }
+
         foreach (var mail in await PersonMails.To(db, mailAddresses).ToListAsync(cancellationToken))
         {
             mail.AnonymizeRecipients(mailAddresses, clock.GetUtcNow());

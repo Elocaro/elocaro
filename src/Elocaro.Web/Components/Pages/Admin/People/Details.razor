@@ -64,7 +64,7 @@ else
 </dl>
 </div>
 
-<MudTabs @ref="tabs" Elevation="0" Rounded="false" TabPanelsClass="mt-4" Class="detail-tabs" KeepPanelsAlive="true">
+<MudTabs @ref="tabs" @bind-ActivePanelIndex="activeTab" Elevation="0" Rounded="false" TabPanelsClass="mt-4" Class="detail-tabs" KeepPanelsAlive="true">
     <MudTabPanel Text="Verträge & Vorgänge">
 @if (person.References.Count == 0)
 {
@@ -247,11 +247,16 @@ else
     private DateOnly? earliestAnonymization;
     private PersonInput data = new();
     private MudTabs? tabs;
+    private int activeTab;
     private IReadOnlyList<string>? errors;
     private bool loaded;
 
     [Parameter]
     public Guid Id { get; set; }
+
+    /// <summary>"zugang" opens the access tab (links from the move-in and tenancy-change tracks).</summary>
+    [SupplyParameterFromQuery(Name = "reiter")]
+    public string? Tab { get; set; }
 
     private string Subtitle
     {
@@ -267,7 +272,11 @@ else
         }
     }
 
-    protected override async Task OnInitializedAsync() => await LoadAsync();
+    protected override async Task OnInitializedAsync()
+    {
+        activeTab = string.Equals(Tab, "zugang", StringComparison.Ordinal) ? 2 : 0;
+        await LoadAsync();
+    }
 
     private async Task LoadAsync()
     {
@@ -329,7 +338,7 @@ else
     {
         if (await Confirm.AskAsync(
             "Person anonymisieren",
-            "Name, Kontaktdaten, Anschriften, IBANs und die Werte im Änderungsprotokoll werden endgültig entfernt, das Benutzerkonto (Anmeldung, E-Mail-Adresse) wird gelöscht und alle Sitzungen werden beendet. Das lässt sich nicht rückgängig machen. Buchungen und Belege bleiben für die Aufbewahrungspflicht (§ 147 AO, § 257 HGB) erhalten.",
+            "Name, Kontaktdaten, Anschriften, IBANs und die Werte im Änderungsprotokoll werden endgültig entfernt, das Benutzerkonto (Anmeldung, E-Mail-Adresse) wird gelöscht und alle Sitzungen werden beendet. Das lässt sich nicht rückgängig machen. Buchungen und Belege bleiben für die Aufbewahrungspflicht (§ 147 AO, § 257 HGB) erhalten. Der Name in Dokumenttiteln und -notizen wird ersetzt; frei vergebene Titel, Dateinamen und Notizen mit Abkürzungen oder anderer Schreibweise prüfen Sie bitte selbst.",
             "Ja, endgültig anonymisieren"))
         {
             await ExecuteAsync(Privacy.AnonymizeAsync(Id), "Die Person wurde anonymisiert.");

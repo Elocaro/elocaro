@@ -279,6 +279,27 @@ public class PeopleTests(PostgresFixture postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Anonymize_replaces_the_name_in_document_titles()
+    {
+        var anna = await AnnaAsync();
+        references.Add(new PersonRelation(anna, "Mieter", "Wohnung 1", false, Today.AddYears(-11)));
+        Guid documentId;
+        await using (var scope = environment.Services.CreateAsyncScope())
+        {
+            var file = await scope.ServiceProvider.GetRequiredService<Elocaro.Application.Files.IFileStore>().SaveAsync(new MemoryStream(Elocaro.Integration.Tests.Infrastructure.TestFiles.Pdf("Protokoll")), "protokoll.pdf", Ct);
+            documentId = Validate(await scope.ServiceProvider.GetRequiredService<Elocaro.Application.Documents.IDocumentLibrary>()
+                .CreateAsync(file.Id, new Elocaro.Application.Documents.DocumentInput { Title = "Übergabeprotokoll Einzug – Anna Schmidt", PersonId = anna }, Ct));
+        }
+
+        Validate(await WithPrivacyAsync(d => d.AnonymizeAsync(anna, Ct)));
+
+        await using var check = environment.Services.CreateAsyncScope();
+        var title = (await check.ServiceProvider.GetRequiredService<ElocaroDbContext>().Set<Elocaro.Domain.Documents.Document>().SingleAsync(d => d.Id == documentId, Ct)).Title;
+        Assert.DoesNotContain("Schmidt", title, StringComparison.Ordinal);
+        Assert.StartsWith("Übergabeprotokoll Einzug", title, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Anonymize_is_refused_within_the_retention_period_and_names_the_earliest_day()
     {
         var anna = await AnnaAsync();

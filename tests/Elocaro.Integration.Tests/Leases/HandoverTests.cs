@@ -87,6 +87,25 @@ public class HandoverTests(PostgresFixture postgres, GotenbergFixture gotenberg)
     }
 
     [Fact]
+    public async Task The_new_address_from_the_tenant_change_prefills_the_move_out_protocol_and_a_different_entry_is_pointed_out()
+    {
+        Validate(await WithAsync<ILeaseService, Result>(l => l.MoveOutAsync(lease, new MoveOutInput { End = new DateOnly(2026, 9, 30), NewStreet = "Neue Straße 7", NewPostalCode = "10115", NewCity = "Berlin" }, Ct)));
+        var id = Validate(await WithAsync<IHandovers, Result>(h => h.CreateAsync(lease, HandoverType.MoveOut, new DateOnly(2026, 9, 30), Ct)));
+
+        var view = (await WithAsync<IHandovers, HandoverView?>(h => h.GetAsync(lease, HandoverType.MoveOut, Ct)))!;
+        Assert.Equal(("Neue Straße 7", "10115", "Berlin"), (view.Content.NewStreet, view.Content.NewPostalCode, view.Content.NewCity));
+        Assert.Null(view.DeviatingStoredAddress);
+
+        var content = view.Content;
+        content.NewStreet = "Andere Straße 1";
+        Validate(await WithAsync<IHandovers, Result>(h => h.SaveAsync(id, new DateOnly(2026, 9, 30), content, Ct)));
+
+        var changed = (await WithAsync<IHandovers, HandoverView?>(h => h.GetAsync(lease, HandoverType.MoveOut, Ct)))!;
+        Assert.Equal("Andere Straße 1", changed.Content.NewStreet);
+        Assert.Equal("Neue Straße 7, 10115 Berlin", changed.DeviatingStoredAddress);
+    }
+
+    [Fact]
     public async Task Signing_files_the_pdf_enters_the_readings_as_interim_readings_and_the_consumption_uses_them()
     {
         var moveIn = await FillAndSignMoveInAsync(10m);

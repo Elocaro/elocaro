@@ -72,4 +72,11 @@ public sealed record HandoverView(
     DateTimeOffset? SignedAt,
     Guid? DocumentFileId,
     Guid? DocumentId,
-    IReadOnlyList<HandoverDifference> Differences);
+    IReadOnlyList<HandoverDifference> Differences)
+{
+    /// <summary>
+    /// Move-out only: the address after the move that is already stored for the tenants (e.g. entered with the tenant change) if it differs
+    /// from the one in the protocol. Signing replaces it with the protocol's address.
+    /// </summary>
+    public string? DeviatingStoredAddress { get; init; }
+}

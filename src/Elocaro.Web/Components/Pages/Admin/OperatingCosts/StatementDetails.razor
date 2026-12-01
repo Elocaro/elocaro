@@ -4,6 +4,7 @@
 @using Elocaro.Application.Statements
 @using Elocaro.Domain.Statements
 @inject IStatementDispatch Dispatching
+@inject IStatements Statements
 @inject IStatementReceiptShares ReceiptShares
 @inject Elocaro.Application.Communication.IMailService Mails
 @inject TimeProvider Clock
@@ -48,6 +49,11 @@ var result = statement.Result;
         <text> Bemerkung: @summary.Note</text>
     }
 </Notice>
+
+@if (staleHint is not null)
+{
+    <Notice Level="NoticeLevel.Warning" id="stale-statement">@staleHint</Notice>
+}
 
 @if (statement.Difference is { } difference)
 {
@@ -391,10 +397,12 @@ var result = statement.Result;
     private bool loaded;
     private ReceiptShareOverview? shareOverview;
     private HashSet<Guid> selectedReceipts = [];
+    private string? staleHint;
 
     protected override async Task OnInitializedAsync()
     {
         overview = await Dispatching.OverviewAsync(Id);
+        staleHint = overview is null ? null : await Statements.StaleHintAsync(Id);
         await LoadSharesAsync();
         loaded = true;
     }
