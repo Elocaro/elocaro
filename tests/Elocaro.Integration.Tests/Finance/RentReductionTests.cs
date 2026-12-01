@@ -90,6 +90,7 @@ public class RentReductionTests(PostgresFixture postgres) : IAsyncLifetime
         var account = (await WithAsync<ITenantAccounts, TenantAccount?>(k => k.GetAsync(lease, Ct)))!;
         Assert.DoesNotContain(account.Entries, e => e.Kind == ChargeType.RentReduction);
         Assert.Equal(154m, account.Balance); // stays visible in the account
+        Assert.Equal(0m, account.Due); // but is not "due": same figure as the open items
 
         Assert.Empty(await WithAsync<ITenantAccounts, IReadOnlyList<OpenItem>>(k => k.OpenItemsAsync(Ct)));
         var row = Assert.Single(await WithAsync<IRentReductions, IReadOnlyList<RentReductionRow>>(r => r.ForLeaseAsync(lease, Ct)));

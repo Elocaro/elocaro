@@ -34,14 +34,19 @@ internal sealed class PortfolioFiguresService(ElocaroDbContext db, ITenantAccoun
             .Where(v => v.StatusAt(today) is LeaseStatus.Active or LeaseStatus.Terminated)
             .ToList();
         var month = new DateOnly(today.Year, today.Month, 1);
+        // A returned direct debit takes the payment back: it does not count as received.
         var paid = await db.Set<Payment>().AsNoTracking()
-            .Where(p => p.Date >= month && p.Date < month.AddMonths(1) && p.Amount > 0)
+            .Where(p => p.Date >= month && p.Date < month.AddMonths(1) && p.Amount > 0 && p.ReversesPaymentId == null
+                && !db.Set<Payment>().Any(r => r.ReversesPaymentId == p.Id))
             .SumAsync(p => (decimal?)p.Amount, cancellationToken) ?? 0m;
         var open = (await accounts.OpenItemsAsync(cancellationToken)).Where(i => i.Due <= today).ToList();
 
         var from = month.AddMonths(-11);
         var allCharges = await db.Set<Charge>().AsNoTracking().Where(c => c.Due < month.AddMonths(1)).Select(c => new { c.Due, c.Amount }).ToListAsync(cancellationToken);
-        var allPayments = await db.Set<Payment>().AsNoTracking().Where(p => p.Date < month.AddMonths(1)).Select(p => new { p.Date, p.Amount }).ToListAsync(cancellationToken);
+        var reversedIds = (await db.Set<Payment>().AsNoTracking().Where(p => p.ReversesPaymentId != null).Select(p => new { p.Id, Original = p.ReversesPaymentId!.Value }).ToListAsync(cancellationToken))
+            .SelectMany(p => new[] { p.Id, p.Original }).ToHashSet();
+        var allPayments = (await db.Set<Payment>().AsNoTracking().Where(p => p.Date < month.AddMonths(1)).Select(p => new { p.Id, p.Date, p.Amount }).ToListAsync(cancellationToken))
+            .Where(p => !reversedIds.Contains(p.Id)).ToList();
         var history = Enumerable.Range(0, 12).Select(i =>
         {
             var start = from.AddMonths(i);

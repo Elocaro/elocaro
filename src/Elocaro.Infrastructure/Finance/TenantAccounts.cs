@@ -50,7 +50,10 @@ internal sealed class TenantAccounts(ElocaroDbContext db, TimeProvider clock) : 
             bookings.Add(line.Row(running));
         }
 
-        var due = charges.Where(s => s.Amount > 0 && s.Due <= today).Sum(s => result.Open[s.Id]);
+        // Same calculation as the open items: a disputed rent reduction is withheld on purpose and is not due (nor dunned).
+        var disputedReductions = await db.Set<RentReduction>().AsNoTracking().Where(r => r.LeaseId == leaseId && r.Status == RentReductionStatus.Disputed).ToListAsync(cancellationToken);
+        var dueItems = charges.Where(s => s.Amount > 0 && s.Due <= today && result.Open[s.Id] > 0).Select(s => (Charge: s, Open: result.Open[s.Id]));
+        var due = DisputedAmounts.Apply(dueItems, DisputedAmounts.ByMonth(charges, disputedReductions, lease.Term, today)).Sum(i => i.Open);
         return new TenantAccount(lease.Id, rentalUnit, tenant, settings.AccountingStart, bookings, running, due,
             AnnualValues(charges, payments, result), settings.Allocation);
     }

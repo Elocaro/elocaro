@@ -69,6 +69,34 @@ public class PortfolioFiguresTests(PostgresFixture postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_payment_taken_back_by_a_returned_direct_debit_does_not_count_as_received()
+    {
+        await using var scope = environment.Services.CreateAsyncScope();
+        var sp = scope.ServiceProvider;
+        var properties = sp.GetRequiredService<IPropertyService>();
+        var house = Validate(await properties.CreateAsync(new PropertyInput { Name = "Lindenweg 3", Street = "Lindenweg 3", PostalCode = "50667", City = "Köln" }, Ct));
+        var rented = Validate(await properties.CreateUnitAsync(house, new UnitInput { Name = "Wohnung 1" }, Ct));
+        var tenant = Validate(await sp.GetRequiredService<IPersonService>().CreateAsync(new PersonInput { LastName = "Schmidt" }, null, Ct));
+        var lease = Validate(await sp.GetRequiredService<ILeaseService>().CreateAsync(
+            new LeaseCreation { RentalUnitId = rented, Start = new DateOnly(2026, 1, 1), TenantIds = [tenant], BaseRent = 650m }, Ct));
+        await sp.GetRequiredService<IFinanceSettings>().SaveAsync(new FinanceSettingsInput { AccountingStart = new DateOnly(2026, 1, 1) }, Ct);
+        var accounts = sp.GetRequiredService<ITenantAccounts>();
+        await accounts.GenerateChargesAsync(null, Ct);
+        var kept = Validate(await accounts.RecordPaymentAsync(lease, new PaymentInput { Date = new DateOnly(2026, 3, 1), Amount = 100m }, Ct));
+        var taken = Validate(await accounts.RecordPaymentAsync(lease, new PaymentInput { Date = new DateOnly(2026, 3, 1), Amount = 300m }, Ct));
+        Assert.NotEqual(kept, taken);
+        var db = sp.GetRequiredService<Elocaro.Infrastructure.Persistence.ElocaroDbContext>();
+        var original = await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.SingleAsync(db.Set<Elocaro.Domain.Finance.Payment>(), p => p.Id == taken, Ct);
+        db.Add(Elocaro.Domain.Finance.Payment.ReversalOf(original, new DateOnly(2026, 3, 1)));
+        await db.SaveChangesAsync(Ct);
+
+        var figures = await FiguresAsync(Administrator);
+
+        Assert.Equal(100m, figures!.PaidThisMonth);
+        Assert.Equal(100m, figures.History!.Single(m => m.Month == new DateOnly(2026, 3, 1)).Paid);
+    }
+
+    [Fact]
     public async Task Users_without_finance_rights_get_no_figures()
     {
         await using var scope = environment.Services.CreateAsyncScope();
