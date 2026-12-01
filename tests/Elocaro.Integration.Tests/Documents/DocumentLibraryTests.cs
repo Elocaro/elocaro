@@ -5,6 +5,7 @@ using Elocaro.Application.Documents;
 using Elocaro.Application.Files;
 using Elocaro.Application.Leases;
 using Elocaro.Application.People;
+using Elocaro.Application.Portal;
 using Elocaro.Application.Properties;
 using Elocaro.Application.Todos;
 using Elocaro.Domain.Documents;
@@ -80,6 +81,35 @@ public class DocumentLibraryTests(PostgresFixture postgres) : IAsyncLifetime
         Assert.False(await IsSharedAsync(lease.FileId, benAccount));
         Assert.True(await IsSharedAsync(houseRules.FileId, benAccount));
         Assert.False(await IsSharedAsync(log.FileId, benAccount));
+    }
+
+    [Fact]
+    public async Task The_narrowest_reference_decides_who_sees_a_shared_document()
+    {
+        // Lease of Anna in the house: Ben (same house) must not see it, the property does not widen it.
+        var leaseInHouse = await DocumentAsync("Mieterhöhung Anna", new DocumentInput { LeaseId = leaseAnna, PropertyId = house, SharedWithTenants = true });
+        // Person of Ben together with the unit of Anna: only Ben, not Anna.
+        var forBen = await DocumentAsync("Schreiben an Ben", new DocumentInput { PersonId = ben, UnitId = apartment1, SharedWithTenants = true });
+        // Unit with property: only the tenants of the unit.
+        var unitInHouse = await DocumentAsync("Zählerprotokoll Wohnung 2", new DocumentInput { UnitId = apartment2, PropertyId = house, SharedWithTenants = true });
+
+        Assert.Equal(["Mieterhöhung Anna"], (await WithAsync(a => a.SharedAsync(annaAccount, null, Ct))).Select(d => d.Title));
+        Assert.Equal(["Schreiben an Ben", "Zählerprotokoll Wohnung 2"], (await WithAsync(a => a.SharedAsync(benAccount, null, Ct))).Select(d => d.Title).Order(StringComparer.Ordinal));
+
+        Assert.False(await IsSharedAsync(leaseInHouse.FileId, benAccount));
+        Assert.False(await IsSharedAsync(forBen.FileId, annaAccount));
+        Assert.False(await IsSharedAsync(unitInHouse.FileId, annaAccount));
+        Assert.True(await IsSharedAsync(unitInHouse.FileId, benAccount));
+
+        // The read confirmation uses the same rule.
+        await With<ITenantPortal, bool>(async p =>
+        {
+            await p.MarkReadAsync(benAccount, leaseInHouse.FileId, Ct);
+            await p.MarkReadAsync(annaAccount, leaseInHouse.FileId, Ct);
+            return true;
+        });
+        Assert.Empty(await With<ITenantPortal, IReadOnlySet<Guid>>(p => p.ReadDocumentsAsync(benAccount, Ct)));
+        Assert.Single(await With<ITenantPortal, IReadOnlySet<Guid>>(p => p.ReadDocumentsAsync(annaAccount, Ct)));
     }
 
     [Fact]

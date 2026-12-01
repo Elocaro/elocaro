@@ -327,8 +327,9 @@ var datei = await pdfErzeugung.ErzeugenUndAblegenAsync(auftrag, "Abrechnung 2025
 - `Document` verweist auf eine Datei der Dateiablage und hat Titel, Kategorie, Datum, „gültig bis“, Schlagworte (`text[]`), Notiz und **mindestens einen Bezug** (Objekt, Einheit, Vertrag, Person).
 - Suche (`IDocumentLibrary.SearchAsync`) über Titel, Schlagworte, Notiz und Dateiname (`ILIKE`). Bezugsfilter schließen Untergeordnetes ein: Zum Objekt gehören die Dokumente seiner Einheiten und Verträge, zur Person die ihrer Verträge.
 - **Freigaben** (`DocumentShares.VisibleAsync`, gilt für Portal, Servicebereich und `/dateien` über `DocumentFileShare : IFileShare`):
+  - *Engster Bezug (#252):* Ist Person oder Vertrag gesetzt, entscheiden nur diese; die Einheit gilt nur, wenn weder Person noch Vertrag gesetzt sind, das Objekt nur, wenn nichts Engeres gesetzt ist (`DocumentShares.VisibleAsync`, ebenso die Benachrichtigung `DocumentNotifications`; Datei-Endpunkt und Lese-Bestätigung laufen darüber).
   - *Für Mieter:* Mieter (Person mit `UserId`, Vertragsrolle Mieter) sehen Dokumente ihrer Person und ihrer Verträge (auch nach dem Auszug) sowie der Einheit und des Objekts, in denen sie **aktuell** wohnen.
-  - *Für Hausmeister:* Dokumente zu zugeordneten Objekten, deren Einheiten und Verträgen.
+  - *Für Hausmeister:* Dokumente zu zugeordneten Objekten, deren Einheiten und Verträgen (nicht Dokumente mit gesetzter Person).
 - Oberfläche: `/verwaltung/dokumente` (Suche, Kategorie), Upload `/verwaltung/dokumente/neu?objekt=|einheit=|vertrag=|person=` (vorbelegter Bezug, ohne Titel gilt der Dateiname), Detailseite mit Vorschau (Bild bzw. PDF im `iframe`). `DocumentsSection` zeigt die Dokumente auf Objekt-, Einheit-, Vertrags- und Personenseite; der Servicebereich zeigt Hausmeister-Freigaben.
 - Dashboard: Dokumente mit „gültig bis“ in 60 Tagen bzw. abgelaufen. DSGVO-Auskunft: Abschnitt `documents`.
 

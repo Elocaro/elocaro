@@ -47,12 +47,13 @@ internal sealed class DocumentNotifications(ElocaroDbContext db, IMailSender mai
                 persons.UnionWith(leases.Where(v => v.Id == leaseId).SelectMany(Tenants));
             }
 
-            if (document.UnitId is { } unitId)
+            // Same rule as the visibility: the narrowest reference decides.
+            if (document.PersonId is null && document.LeaseId is null && document.UnitId is { } unitId)
             {
                 persons.UnionWith(current.Where(v => v.UnitId == unitId).SelectMany(Tenants));
             }
 
-            if (document.PropertyId is { } propertyId)
+            if (document.PersonId is null && document.LeaseId is null && document.UnitId is null && document.PropertyId is { } propertyId)
             {
                 persons.UnionWith(current.Where(v => units.GetValueOrDefault(v.UnitId) == propertyId).SelectMany(Tenants));
             }

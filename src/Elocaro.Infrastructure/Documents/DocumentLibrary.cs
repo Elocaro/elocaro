@@ -243,6 +243,8 @@ internal sealed class DocumentLibrary(ElocaroDbContext db, IDocumentLeaseSource 
 /// <summary>
 /// Which released documents a tenant or caretaker may see. Tenants: documents of their leases and of their
 /// person, plus those of the units/properties they currently live in. Caretakers: documents of their assigned properties.
+/// The narrowest reference decides: with a person or lease set only these count, a unit only counts without them, a property only
+/// without anything narrower (a document of one tenant's lease that also names the house is not for the other tenants of the house).
 /// </summary>
 internal static class DocumentShares
 {
@@ -266,11 +268,12 @@ internal static class DocumentShares
 
             var (leaseIds, unitIds) = leaseSource.TenantScopeOf(personIds, today);
             var propertyIds = db.Set<Unit>().Where(e => unitIds.Contains(e.Id)).Select(e => e.PropertyId);
+            // The narrowest reference decides: person or lease, only without them the unit, only without that the property.
             return documents.Where(d => d.SharedWithTenants && (
                 (d.PersonId != null && personIds.Contains(d.PersonId.Value))
                 || (d.LeaseId != null && leaseIds.Contains(d.LeaseId.Value))
-                || (d.UnitId != null && unitIds.Contains(d.UnitId.Value))
-                || (d.PropertyId != null && propertyIds.Contains(d.PropertyId.Value))));
+                || (d.PersonId == null && d.LeaseId == null && d.UnitId != null && unitIds.Contains(d.UnitId.Value))
+                || (d.PersonId == null && d.LeaseId == null && d.UnitId == null && d.PropertyId != null && propertyIds.Contains(d.PropertyId.Value))));
         }
 
         if (user.IsInRole(Roles.Caretaker))
@@ -278,10 +281,11 @@ internal static class DocumentShares
             var propertyIds = db.Set<PropertyAssignment>().Where(z => z.UserId == userId).Select(z => z.PropertyId);
             var unitIds = db.Set<Unit>().Where(e => propertyIds.Contains(e.PropertyId)).Select(e => e.Id);
             var leaseIds = leaseSource.LeaseIdsOfUnits(unitIds);
+            // The narrowest reference decides here as well (a document of a person is not tied to a property).
             return documents.Where(d => d.SharedWithCaretakers && (
-                (d.PropertyId != null && propertyIds.Contains(d.PropertyId.Value))
-                || (d.UnitId != null && unitIds.Contains(d.UnitId.Value))
-                || (d.LeaseId != null && leaseIds.Contains(d.LeaseId.Value))));
+                (d.PersonId == null && d.LeaseId != null && leaseIds.Contains(d.LeaseId.Value))
+                || (d.PersonId == null && d.LeaseId == null && d.UnitId != null && unitIds.Contains(d.UnitId.Value))
+                || (d.PersonId == null && d.LeaseId == null && d.UnitId == null && d.PropertyId != null && propertyIds.Contains(d.PropertyId.Value))));
         }
 
         return none;
