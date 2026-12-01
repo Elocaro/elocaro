@@ -52,7 +52,7 @@ internal sealed class StatementDispatchService(
         var leaseIds = statement.Result.Tenants.Select(t => t.LeaseId).ToList();
         var leaseList = await db.Set<Lease>().AsNoTracking().IgnoreQueryFilters().Include(v => v.Parties).Where(v => leaseIds.Contains(v.Id)).ToListAsync(cancellationToken);
         var personIds = leaseList.SelectMany(v => v.Tenant).Select(p => p.PersonId).Distinct().ToList();
-        var people = await db.Set<Person>().AsNoTracking().Where(p => personIds.Contains(p.Id)).ToDictionaryAsync(p => p.Id, cancellationToken);
+        var people = await db.Set<Person>().AsNoTracking().Include(p => p.Addresses).Where(p => personIds.Contains(p.Id)).ToDictionaryAsync(p => p.Id, cancellationToken);
         var dispatches = await db.Set<StatementDispatch>().AsNoTracking().Where(d => leaseIds.Contains(d.LeaseId)).ToListAsync(cancellationToken);
         var revisions = await db.Set<BillingStatement>().AsNoTracking()
             .Where(s => s.PropertyId == statement.Summary.PropertyId && s.BillingPeriod.From == period.From && s.BillingPeriod.To == period.To)
@@ -70,6 +70,8 @@ internal sealed class StatementDispatchService(
             var earlier = own.Where(d => revisions.Any(r => r.Id == d.StatementId && r.Revision < statement.Summary.Revision)).Sum(d => d.BookedAmount);
             var (toBook, excluded) = Amounts(tenant.Balance, earlier, today > deadline);
             var current = own.SingleOrDefault(d => d.StatementId == statementId);
+            var tenants = lease.Tenant.Select(p => people.GetValueOrDefault(p.PersonId)).OfType<Person>().ToList();
+            var addressProblem = current is null ? LetterParts.MissingForwardingAddress(tenants, lease.End, today) : null;
             rows.Add(new TenancyDispatch(
                 tenant.LeaseId,
                 tenant.Label,
@@ -79,7 +81,9 @@ internal sealed class StatementDispatchService(
                 toBook,
                 excluded,
                 [.. lease.Tenant.Select(p => people.GetValueOrDefault(p.PersonId)?.Email).Where(e => !string.IsNullOrWhiteSpace(e)).Select(e => e!.Trim()).Distinct(StringComparer.OrdinalIgnoreCase)],
-                current is null ? null : ToRecord(current, mails, proposals[current.Id])));
+                current is null ? null : ToRecord(current, mails, proposals[current.Id]),
+                addressProblem,
+                addressProblem is null ? null : tenants.FirstOrDefault()?.Id));
         }
 
         return new DispatchOverview(statement, rows, deadline, !landlord);
@@ -299,6 +303,11 @@ internal sealed class StatementDispatchService(
         var rentalUnit = rentalUnits.GetValueOrDefault(lease.RentalUnitId);
         var property = rentalUnit is null ? null : await db.Set<Domain.Properties.Property>().AsNoTracking().SingleOrDefaultAsync(o => o.Id == rentalUnit.PropertyId, cancellationToken);
         var emails = people.Select(p => p.Email).Where(e => !string.IsNullOrWhiteSpace(e)).Select(e => e!.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        if (input.Channel == DispatchChannel.Post && LetterParts.MissingForwardingAddress(people, lease.End, today) is { } noAddress)
+        {
+            // The letter would otherwise be addressed to the flat, where the next tenant lives. By e-mail the address block is not needed.
+            throw new RuleViolationException(noAddress);
+        }
 
         var earlierIds = await db.Set<BillingStatement>().AsNoTracking()
             .Where(s => s.PropertyId == statement.Summary.PropertyId && s.BillingPeriod.From == period.From && s.BillingPeriod.To == period.To && s.Revision < statement.Summary.Revision)
@@ -409,7 +418,7 @@ internal sealed class StatementDispatchService(
             PaymentQr = toBook > 0 ? PaymentQr.DataUri(landlord.Name, landlord.Iban, landlord.Bic, toBook, $"{(rentalUnit is null ? "" : $"{rentalUnit.Property}, {tenant.Rental}")}, Abrechnung {Format(period)}") : null,
             landlord.Bank,
         };
-        var request = new PdfRequest("statement", $"Betriebskostenabrechnung {Format(period)}", model, new PostalAddress(new PostalAddress(LetterParts.AddressRowsOf(people, rentalUnit is null ? null : tenant.Rental, property, today)).Rows), Date: today, PropertyId: property?.Id);
+        var request = new PdfRequest("statement", $"Betriebskostenabrechnung {Format(period)}", model, new PostalAddress(new PostalAddress(LetterParts.AddressRowsOf(people, rentalUnit is null ? null : tenant.Rental, property, today, lease.End)).Rows), Date: today, PropertyId: property?.Id);
         var isCurrent = summary.Current;
         return new Prepared(statement, tenant, request, model, emails, toBook, excluded, due, proposals, settlements, isCurrent);
     }

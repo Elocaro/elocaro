@@ -66,6 +66,8 @@ public sealed record DispatchOverview(
 /// <param name="EarlierBooked">Amount booked with earlier revisions of the statement.</param>
 /// <param name="ToBook">Amount that a dispatch would book now (balance minus earlier booked, 0 if not claimable after the deadline).</param>
 /// <param name="Emails">Email addresses of the tenants (empty = postal dispatch only).</param>
+/// <param name="AddressProblem">The lease has ended and no tenant has a new address: a postal dispatch is refused (the message says what to do).</param>
+/// <param name="AddressPersonId">The first tenant, whose address is missing; the page links to the person.</param>
 public sealed record TenancyDispatch(
     Guid LeaseId,
     string Label,
@@ -75,7 +77,9 @@ public sealed record TenancyDispatch(
     decimal ToBook,
     bool ClaimExcluded,
     IReadOnlyList<string> Emails,
-    DispatchRecord? Dispatch);
+    DispatchRecord? Dispatch,
+    string? AddressProblem = null,
+    Guid? AddressPersonId = null);
 
 public sealed record DispatchRecord(
     Guid Id,

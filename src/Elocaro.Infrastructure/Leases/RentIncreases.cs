@@ -640,7 +640,12 @@ internal sealed class RentIncreases(ElocaroDbContext db, IPdfGenerator pdf, IDoc
             throw new RuleViolationException(ex.Message);
         }
 
-        var request = new PdfRequest(null, title, plan.Model, new PostalAddress(LetterParts.AddressRowsOf(context.Tenants, context.RentalUnit.Name, context.Property, Today)), template.Body, Today, context.Property.Id);
+        if (LetterParts.MissingForwardingAddress(context.Tenants, context.Lease.End, Today) is { } noAddress)
+        {
+            throw new RuleViolationException(noAddress);
+        }
+
+        var request = new PdfRequest(null, title, plan.Model, new PostalAddress(LetterParts.AddressRowsOf(context.Tenants, context.RentalUnit.Name, context.Property, Today, context.Lease.End)), template.Body, Today, context.Property.Id);
         return (request, revision.Id, template.Name);
     }
 

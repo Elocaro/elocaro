@@ -191,7 +191,12 @@ internal sealed class Letters(ElocaroDbContext db, IPdfGenerator pdf, IDocumentL
             throw new RuleViolationException(ex.Message);
         }
 
-        var request = new PdfRequest(null, subject, model, new PostalAddress(LetterParts.AddressRowsOf(people, rentalUnit.Name, property, today)), template.Body, today, property.Id);
+        if (LetterParts.MissingForwardingAddress(people, lease.End, today) is { } noAddress)
+        {
+            throw new RuleViolationException(noAddress);
+        }
+
+        var request = new PdfRequest(null, subject, model, new PostalAddress(LetterParts.AddressRowsOf(people, rentalUnit.Name, property, today, lease.End)), template.Body, today, property.Id);
         var emails = people.Select(p => p.Email).Where(e => !string.IsNullOrWhiteSpace(e)).Select(e => e!.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         return new Prepared(request, string.Join(", ", people.Select(p => p.DisplayName)), emails, salutation, landlord.Name);
     }

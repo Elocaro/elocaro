@@ -318,6 +318,35 @@ public class StatementDispatchTests(PostgresFixture postgres, GotenbergFixture g
     }
 
     [Fact]
+    public async Task Postal_dispatch_to_a_moved_out_tenant_without_a_new_address_is_refused_instead_of_addressing_the_flat()
+    {
+        await ReceiptAsync(1200m);
+        var unit = await WithAsync<IPropertyService, Guid>(async s => Validate(await s.CreateUnitAsync(house, new UnitInput { Name = "Wohnung 2" }, Ct)));
+        await WithAsync<IPropertyService, Result>(s => s.SetUnitAreaAsync(unit, new AreaInput { From = new DateOnly(2020, 1, 1), Area = 40m }, Ct));
+        var ben = await WithAsync<IPersonService, Guid>(async s => Validate(await s.CreateAsync(new PersonInput { FirstName = "Ben", LastName = "Meier" }, null, Ct)));
+        var leaseBen = Validate(await WithAsync<ILeaseService, Result>(s => s.CreateAsync(
+            new LeaseCreation { RentalUnitId = unit, Start = new DateOnly(2025, 1, 1), FixedTermUntil = new DateOnly(2026, 12, 31), TenantIds = [ben], BaseRent = 400m, OperatingCostPrepayment = 50m }, Ct)));
+        var statementId = await ReleaseAsync();
+
+        var row = (await WithAsync<IStatementDispatch, DispatchOverview?>(s => s.OverviewAsync(statementId, Ct)))!.Tenancies.Single(t => t.LeaseId == leaseBen);
+        Assert.Equal("Für Ben Meier ist keine Anschrift nach dem Auszug hinterlegt. Bitte unter Personen → Ben Meier die neue Anschrift eintragen.", row.AddressProblem);
+        Assert.Equal(ben, row.AddressPersonId);
+        var refused = await WithAsync<IStatementDispatch, Result>(s => s.DispatchAsync(statementId, leaseBen, new DispatchInput { Channel = DispatchChannel.Post }, Ct));
+        Assert.False(refused.Succeeded);
+        Assert.Contains("keine Anschrift nach dem Auszug", refused.Errors.Single(), StringComparison.Ordinal);
+
+        // A running lease keeps the flat as the address.
+        Assert.Null((await WithAsync<IStatementDispatch, DispatchOverview?>(s => s.OverviewAsync(statementId, Ct)))!.Tenancies.Single(t => t.LeaseId == leaseAnna).AddressProblem);
+
+        Validate(await WithAsync<IPersonService, Result>(s => s.SetAddressAsync(ben, new AddressInput { From = new DateOnly(2027, 1, 1), Street = "Neuweg 2", PostalCode = "10115", City = "Berlin" }, Ct)));
+        Validate(await WithAsync<IStatementDispatch, Result>(s => s.DispatchAsync(statementId, leaseBen, new DispatchInput { Channel = DispatchChannel.Post }, Ct)));
+        var sent = (await WithAsync<IStatementDispatch, DispatchOverview?>(s => s.OverviewAsync(statementId, Ct)))!.Tenancies.Single(t => t.LeaseId == leaseBen);
+        Assert.Null(sent.AddressProblem);
+        var text = await PdfTextAsync(sent.Dispatch!.FileId);
+        Assert.Contains("Neuweg 2", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Heating_annex_with_meter_readings_and_section_35a_certificate_are_part_of_the_letter()
     {
         await ReceiptAsync(1200m);

@@ -188,6 +188,11 @@ internal sealed class DunningService(
             throw new InvalidOperationException("Der Vorschlag ist nicht mehr aktuell.");
         }
 
+        if (prepared.AddressProblem is { } noAddress)
+        {
+            throw new InvalidOperationException(noAddress);
+        }
+
         return await pdf.GenerateAsync(Request(prepared, options, GermanTime.Today(clock.GetUtcNow())), cancellationToken);
     }
 
@@ -438,11 +443,12 @@ internal sealed class DunningService(
         return new Prepared(
             rules, plan, interest, demandedBefore, others,
             people.Select(p => p.Email).Where(e => !string.IsNullOrWhiteSpace(e)).Select(e => e!.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).ToList(),
-            new PostalAddress(LetterParts.AddressRowsOf(people, rentalUnit?.Name, property, today)),
+            new PostalAddress(LetterParts.AddressRowsOf(people, rentalUnit?.Name, property, today, lease.End)),
             LetterParts.SalutationOf(people),
             rentalUnit is null ? "" : $"{rentalUnit.Property}, {rentalUnit.Name}",
             landlord,
-            past.Where(m => m.Status == DunningStatus.Issued).OrderByDescending(m => m.DecidedOn).FirstOrDefault());
+            past.Where(m => m.Status == DunningStatus.Issued).OrderByDescending(m => m.DecidedOn).FirstOrDefault(),
+            LetterParts.MissingForwardingAddress(people, lease.End, today));
     }
 
     private static Amounts AmountsOf(Prepared p, DunningIssueInput options)
@@ -455,6 +461,11 @@ internal sealed class DunningService(
 
     private static PdfRequest Request(Prepared p, DunningIssueInput options, DateOnly today)
     {
+        if (p.AddressProblem is { } noAddress)
+        {
+            throw new RuleViolationException(noAddress);
+        }
+
         var amounts = AmountsOf(p, options) with { Deadline = today.AddDays(p.Rules.DeadlineDays) };
         var level = p.Plan.Level;
         var landlord = p.Landlord ?? throw new InvalidOperationException("Es ist noch kein Vermieterprofil hinterlegt (Einstellungen → Vermieter).");
@@ -501,7 +512,8 @@ internal sealed class DunningService(
         string Salutation,
         string RentalUnit,
         LandlordProfile? Landlord,
-        Dunning? LastIssued);
+        Dunning? LastIssued,
+        string? AddressProblem);
 
     private sealed record Amounts(decimal Fee, decimal Interest, decimal Total, DateOnly Deadline);
 }

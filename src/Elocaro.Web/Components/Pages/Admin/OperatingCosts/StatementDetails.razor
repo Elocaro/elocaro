@@ -125,7 +125,12 @@ var result = statement.Result;
                     @foreach (var tenancy in overview.Tenancies)
                     {
                         <tr>
-                            <td>@tenancy.Label<br /><span class="small">@tenancy.Rental@(tenancy.Emails.Count == 0 ? " · keine E-Mail-Adresse" : "")</span></td>
+                            <td>@tenancy.Label<br /><span class="small">@tenancy.Rental@(tenancy.Emails.Count == 0 ? " · keine E-Mail-Adresse" : "")</span>
+                                @if (tenancy.AddressProblem is not null)
+                                {
+                                    <Notice Level="NoticeLevel.Warning">@tenancy.AddressProblem Der Postversand ist erst danach möglich. <a href="@($"/verwaltung/personen/{tenancy.AddressPersonId}")">Zur Person</a></Notice>
+                                }
+                            </td>
                             <td class="number">@Format.Money(Math.Abs(tenancy.Balance)) @(tenancy.Balance >= 0 ? "Nachzahlung" : "Guthaben")</td>
                             <td class="number">
                                 @if (tenancy.ClaimExcluded)
