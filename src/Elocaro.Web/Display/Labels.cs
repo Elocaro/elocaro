@@ -315,6 +315,10 @@ public static class Labels
         _ => "läuft",
     };
 
+    /// <summary>Status for tenants: a lease that ends says when, instead of the administration wording "gekündigt/befristet".</summary>
+    public static string ForTenant(LeaseStatus value, DateOnly? end) =>
+        value == LeaseStatus.Terminated ? (end is { } day ? $"endet am {Format.Date(day)}" : "läuft aus") : From(value);
+
     public static StatusLevel Level(LeaseStatus value) => value switch
     {
         LeaseStatus.Active => StatusLevel.Success,

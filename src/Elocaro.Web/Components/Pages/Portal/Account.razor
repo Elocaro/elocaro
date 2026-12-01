@@ -3,7 +3,7 @@
 @using Elocaro.Application.Portal
 @inject ITenantPortal Portal
 
-<PageHeader Title="Konto" Subtitle="Ihre Mietforderungen und Zahlungen." />
+<PageHeader Title="Konto" Subtitle="Was Sie zu zahlen haben und was bei Ihrem Vermieter eingegangen ist." />
 
 @if (accounts is null)
 {
@@ -28,10 +28,10 @@ else
                 <dl class="details">
                     <dt>Stand</dt>
                     <dd class="account-state" data-state="@State(account.Balance)">@StateText(account.Balance)</dd>
-                    @if (account.Balance > 0 && account.Due > 0)
+                    @if (account.Balance > 0)
                     {
                         <dt>Davon fällig</dt>
-                        <dd>@Format.Money(account.Due)</dd>
+                        <dd>@(account.Due > 0 ? Format.Money(account.Due) : "noch nichts: die offenen Beträge werden erst später fällig")</dd>
                     }
                 </dl>
 
@@ -44,7 +44,7 @@ else
                     <div class="table-wrapper">
                         <table class="data-table">
                             <thead>
-                                <tr><th>Datum</th><th>Buchung</th><th class="number">Forderung</th><th class="number">Zahlung</th><th class="number">Saldo</th></tr>
+                                <tr><th>Datum</th><th>Buchung</th><th class="number">Zu zahlen</th><th class="number">Bezahlt oder gutgeschrieben</th><th class="number">Saldo danach</th></tr>
                             </thead>
                             <tbody>
                                 @foreach (var entry in account.Entries)
@@ -60,6 +60,13 @@ else
                             </tbody>
                         </table>
                     </div>
+                    @if (account.LaterEntries > 0)
+                    {
+                        <p class="small" id="@($"account-later-{account.LeaseId}")">
+                            @(account.LaterEntries == 1 ? "Eine weitere Buchung liegt" : $"{account.LaterEntries} weitere Buchungen liegen") mehr als 31 Tage in der Zukunft und @(account.LaterEntries == 1 ? "steht" : "stehen") erst später in der Liste.
+                            @(account.LaterEntries == 1 ? "Sie ist" : "Sie sind") im Stand oben schon enthalten, deshalb kann er vom Saldo der obersten Zeile abweichen.
+                        </p>
+                    }
                 }
             }
         </section>

@@ -18,6 +18,15 @@ namespace Elocaro.Web.Tests;
 public class PageLogicTests
 {
     [Fact]
+    public void Tenants_see_when_a_lease_ends_instead_of_the_administration_status_word()
+    {
+        Assert.Equal("endet am 31.12.2026", Elocaro.Web.Display.Labels.ForTenant(LeaseStatus.Terminated, new DateOnly(2026, 12, 31)));
+        Assert.Equal("läuft aus", Elocaro.Web.Display.Labels.ForTenant(LeaseStatus.Terminated, null));
+        Assert.Equal("läuft", Elocaro.Web.Display.Labels.ForTenant(LeaseStatus.Active, null));
+        Assert.Equal("beendet", Elocaro.Web.Display.Labels.ForTenant(LeaseStatus.Ended, new DateOnly(2026, 1, 31)));
+    }
+
+    [Fact]
     public void Backup_target_without_name_and_retention_says_what_is_missing()
     {
         var missing = BackupTargetForm.Missing(new BackupSettingsInput { Name = " ", KeepDaily = 0, KeepWeekly = 0, KeepMonthly = 0 }, hasPassword: false, new HashSet<string>());

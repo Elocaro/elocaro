@@ -138,6 +138,7 @@ public class TenantPortalTests(PostgresFixture postgres) : IAsyncLifetime
         Assert.Equal("Wohnung 1", account.RentalUnit);
         Assert.Equal(Today, account.AccountingStart);
         Assert.Equal(770m - 300m, account.Balance);
+        Assert.Equal(0, account.LaterEntries);
         Assert.Contains(account.Entries, e => !e.IsPayment && e.Debit > 0);
         var payment = Assert.Single(account.Entries, e => e.IsPayment);
         Assert.Equal(300m, payment.Credit);
@@ -212,6 +213,19 @@ public class TenantPortalTests(PostgresFixture postgres) : IAsyncLifetime
         Assert.Equal("0221 5555", contacts.Current.Phone);
         Assert.Null(contacts.Pending);
         Assert.False((await WithAsync<IContactChangeRequests, Result>(r => r.ApproveAsync(request.Id, Ct))).Succeeded);
+    }
+
+    [Fact]
+    public async Task A_contact_request_without_any_change_is_refused()
+    {
+        var current = (await WithAsync<ITenantPortal, PortalContacts?>(p => p.ContactsAsync(annaAccount, Ct)))!.Current;
+
+        var unchanged = await WithAsync<ITenantPortal, Result>(p => p.RequestContactChangeAsync(
+            annaAccount, new ContactChangeInput { Email = current.Email?.ToUpperInvariant(), Phone = current.Phone, Mobile = current.Mobile }, Ct));
+
+        Assert.False(unchanged.Succeeded);
+        Assert.Contains("nichts geändert", unchanged.Errors.Single(), StringComparison.Ordinal);
+        Assert.Empty(await WithAsync<IContactChangeRequests, IReadOnlyList<ContactChangeView>>(r => r.OpenAsync(Ct)));
     }
 
     [Fact]

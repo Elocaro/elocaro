@@ -54,7 +54,8 @@ public sealed record PortalLeaseRow(Guid Id, string RentalUnit, string Property,
 /// <param name="Due">Part of the balance that is already due.</param>
 /// <param name="AccountingStart">Since when the account is kept; <c>null</c> = not yet.</param>
 /// <param name="Entries">Newest first.</param>
-public sealed record PortalAccount(Guid LeaseId, string RentalUnit, string Property, decimal Balance, decimal Due, DateOnly? AccountingStart, IReadOnlyList<PortalAccountEntry> Entries);
+/// <param name="LaterEntries">Entries that lie further ahead than the list shows; they are part of the balance.</param>
+public sealed record PortalAccount(Guid LeaseId, string RentalUnit, string Property, decimal Balance, decimal Due, DateOnly? AccountingStart, IReadOnlyList<PortalAccountEntry> Entries, int LaterEntries = 0);
 
 public sealed record PortalAccountEntry(DateOnly Date, string Text, decimal Debit, decimal Credit, decimal Balance, bool IsPayment);
 

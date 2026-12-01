@@ -13,7 +13,7 @@
 @inject IMessages Messages
 @inject Elocaro.Application.Statements.ITenantStatements Statements
 
-<PageHeader Title="Willkommen" Subtitle="Hier finden Sie Ihre Dokumente und Vertragsdaten." />
+<PageHeader Title="Willkommen" Subtitle="Hier finden Sie Ihr Konto, Dokumente, Abrechnungen und Vertragsdaten und können Meldungen und Zählerstände senden." />
 
 @if (leases is null)
 {
@@ -111,6 +111,26 @@ else
             }
         </section>
 
+        @if (accounts.Count > 0)
+        {
+            <section class="panel" id="my-account">
+                <header><h2>Mein Konto</h2></header>
+                <ul class="todos">
+                    @foreach (var account in accounts)
+                    {
+                        <li class="todo">
+                            @if (accounts.Count > 1)
+                            {
+                                <span class="small">@account.RentalUnit: </span>
+                            }
+                            <strong>@AccountText(account)</strong>
+                        </li>
+                    }
+                </ul>
+                <p><a href="/portal/konto">Zum Konto</a></p>
+            </section>
+        }
+
         <section class="panel">
             <header><h2>Mein Mietverhältnis</h2></header>
             @if (leases.Count == 0)
@@ -124,7 +144,7 @@ else
                     {
                         <li class="todo">
                             <a href="/portal/vertrag/@lease.Id">@lease.RentalUnit</a>
-                            <span class="small">@lease.Property · @Labels.From(lease.Status) · @RentText(lease)</span>
+                            <span class="small">@lease.Property · @Labels.ForTenant(lease.Status, lease.End) · @RentText(lease)</span>
                         </li>
                     }
                 </ul>
@@ -173,6 +193,15 @@ else
     private string? emergency;
     private IReadOnlyList<Elocaro.Application.Statements.PortalStatementRow> statements = [];
 
+    private IReadOnlyList<PortalAccount> accounts = [];
+
+    private static string AccountText(PortalAccount account) => account.Balance switch
+    {
+        > 0 => account.Due > 0 ? $"Offen: {Format.Money(account.Balance)}, davon fällig: {Format.Money(account.Due)}" : $"Offen: {Format.Money(account.Balance)}, noch nichts fällig",
+        < 0 => $"Sie haben ein Guthaben von {Format.Money(-account.Balance)}",
+        _ => "Ihr Konto ist ausgeglichen",
+    };
+
     private static string RentText(PortalLeaseRow lease) => lease.Status switch
     {
         Elocaro.Domain.Leases.LeaseStatus.Future => $"Miete ab {Format.Date(lease.RentDate)}: {Format.Money(lease.MonthlyRent)} im Monat",
@@ -188,6 +217,7 @@ else
         var user = HttpContext.User;
         leases = await Portal.LeasesAsync(user);
         contacts = await Portal.ContactsAsync(user);
+        accounts = (await Portal.AccountsAsync(user)).Where(a => a.AccountingStart is not null).ToList();
         openTickets = (await Tickets.ListAsync(user)).Count;
         notices = await Notices.CurrentAsync(user);
         unreadMessages = (await Messages.ListAsync(user)).Count(t => t.Unread);

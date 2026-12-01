@@ -103,7 +103,8 @@ internal sealed class TenantPortal(ElocaroDbContext db, IDocumentLeaseSource lea
                 account?.AccountingStart,
                 (account?.Entries ?? []).Where(e => e.Date <= today.AddDays(31))
                     .OrderByDescending(e => e.Date).ThenByDescending(e => e.EntryType)
-                    .Select(e => new PortalAccountEntry(e.Date, e.Text, e.Debit, e.Credit, e.Balance, e.EntryType == Elocaro.Application.Finance.EntryType.Payment)).ToList()));
+                    .Select(e => new PortalAccountEntry(e.Date, e.Text, e.Debit, e.Credit, e.Balance, e.EntryType == Elocaro.Application.Finance.EntryType.Payment)).ToList(),
+                (account?.Entries ?? []).Count(e => e.Date > today.AddDays(31))));
         }
 
         return result;
@@ -264,6 +265,11 @@ internal sealed class TenantPortal(ElocaroDbContext db, IDocumentLeaseSource lea
                 ? throw new RuleViolationException("Ihr Konto ist keiner Person zugeordnet.")
                 : await db.Set<Person>().OrderBy(p => p.CreatedAt).FirstAsync(p => personIds.Contains(p.Id), cancellationToken);
 
+            if (Same(person.Email, input.Email, StringComparison.OrdinalIgnoreCase) && Same(person.Phone, input.Phone, StringComparison.Ordinal) && Same(person.Mobile, input.Mobile, StringComparison.Ordinal))
+            {
+                throw new RuleViolationException("Es wurde nichts geändert. Ändern Sie mindestens eine Angabe, dann können Sie die Änderung beantragen.");
+            }
+
             // A new request replaces the open one.
             var open = await db.Set<ContactChangeRequest>().Where(a => a.PersonId == person.Id && a.Status == ContactChangeStatus.Open).ToListAsync(cancellationToken);
             foreach (var old in open)
@@ -276,6 +282,9 @@ internal sealed class TenantPortal(ElocaroDbContext db, IDocumentLeaseSource lea
             await db.SaveChangesAsync(cancellationToken);
             return request.Id;
         });
+
+    private static bool Same(string? current, string? requested, StringComparison comparison) =>
+        string.Equals(string.IsNullOrWhiteSpace(current) ? null : current.Trim(), string.IsNullOrWhiteSpace(requested) ? null : requested.Trim(), comparison);
 
     public async Task MarkReadAsync(ClaimsPrincipal user, Guid fileId, CancellationToken cancellationToken = default)
     {

@@ -22,7 +22,7 @@ else if (Id is null)
             {
                 <li class="todo">
                     <a href="/portal/vertrag/@row.Id">@row.RentalUnit</a>
-                    <span class="small">@row.Property · @Labels.From(row.Status) · seit @Format.Date(row.Start)</span>
+                    <span class="small">@row.Property · @Labels.ForTenant(row.Status, row.End) · seit @Format.Date(row.Start)</span>
                 </li>
             }
         </ul>
@@ -39,7 +39,7 @@ else
 
     <dl class="details">
         <dt>Mieter</dt><dd>@string.Join(", ", lease.Tenants)</dd>
-        <dt>Status</dt><dd>@Labels.From(lease.Status)</dd>
+        <dt>Status</dt><dd>@Labels.ForTenant(lease.Status, lease.End)</dd>
         <dt>Mietbeginn</dt><dd>@Format.Date(lease.Start)</dd>
         @if (lease.FixedTermUntil is { } fixedTerm)
         {

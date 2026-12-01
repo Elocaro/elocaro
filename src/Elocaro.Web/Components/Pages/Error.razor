@@ -6,10 +6,11 @@
 
 <h1>Es ist ein Fehler aufgetreten</h1>
 <p>Die Anfrage konnte nicht verarbeitet werden. Bitte versuchen Sie es erneut.</p>
+<p><a class="button" href="/">Zur Startseite</a></p>
 
 @if (ShowRequestId)
 {
-    <p class="small">Fehlerkennung für den Support: <code>@RequestId</code></p>
+    <p class="small">Besteht der Fehler weiter, nennen Sie Ihrer Hausverwaltung diese Fehlerkennung: <code>@RequestId</code></p>
 }
 
 @code{
