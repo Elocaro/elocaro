@@ -63,6 +63,19 @@ public class DocumentLibraryTests(PostgresFixture postgres) : IAsyncLifetime
     public async ValueTask DisposeAsync() => await environment.DisposeAsync();
 
     [Fact]
+    public async Task Validation_rejects_a_document_without_reference_before_a_file_is_stored()
+    {
+        var noReference = await WithAsync(a => a.ValidateAsync(new DocumentInput { Title = "Ohne Bezug" }, Ct));
+        var unknownProperty = await WithAsync(a => a.ValidateAsync(new DocumentInput { Title = "Fremd", PropertyId = Guid.NewGuid() }, Ct));
+        var valid = await WithAsync(a => a.ValidateAsync(new DocumentInput { Title = "Hausordnung", PropertyId = house }, Ct));
+
+        Assert.False(noReference.Succeeded);
+        Assert.False(unknownProperty.Succeeded);
+        Assert.True(valid.Succeeded);
+        Assert.Empty(await WithAsync(a => a.SearchAsync(new DocumentQuery(null, null), Ct)));
+    }
+
+    [Fact]
     public async Task Documents_shared_with_tenants_are_visible_only_to_tenants_of_the_lease_or_property()
     {
         var lease = await DocumentAsync("Mietvertrag Anna", new DocumentInput { LeaseId = leaseAnna, SharedWithTenants = true });

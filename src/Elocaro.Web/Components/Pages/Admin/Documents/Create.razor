@@ -82,6 +82,14 @@
             return;
         }
 
+        // Check the data first: a failing check must not leave a stored file without a document.
+        var check = await Storage.ValidateAsync(data);
+        if (!check.Succeeded)
+        {
+            errors = check.Errors;
+            return;
+        }
+
         try
         {
             await using var content = file.Open();

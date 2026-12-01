@@ -34,11 +34,11 @@
                     </fieldset>
                 }
                 <AppTextField @bind-Value="input.Title" Label="Titel" Required="true" Hint="z. B. „Wasser wird am 12.3. abgestellt“" />
-                <AppTextField @bind-Value="input.Body" Label="Text" Required="true" Lines="6" />
                 <AppDateField @bind-Value="input.ValidFrom" Label="Gültig ab" Hint="leer = heute" />
                 <AppDateField @bind-Value="input.ValidUntil" Label="Gültig bis" Hint="leer = bis auf Weiteres" />
                 <AppCheckBox @bind-Value="input.RequiresAcknowledgement" Label="Mieter müssen das Lesen bestätigen" />
             </div>
+            <AppTextField @bind-Value="input.Body" Label="Text" Required="true" Lines="8" />
             <div class="form-row">
                 <AppFileUpload Text="Anhänge wählen" Multiple="true" OnSelectedMany="files => selected = files" />
             </div>

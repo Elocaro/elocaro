@@ -83,6 +83,11 @@ public class ContractSignaturesTests(PostgresFixture postgres, GotenbergFixture 
 
         Assert.All(results, r => Assert.True(r.Succeeded, string.Join(", ", r.Errors)));
         Assert.True(results[^1].AllSigned);
+        foreach (var link in started.Links)
+        {
+            Assert.Null(await WithAsync<IContractSignatures, Application.Files.OpenedFile?>(s => s.OpenDocumentAsync(TokenOf(link), Ct)));
+        }
+
         var row = (await WithAsync<ILeaseContracts, IReadOnlyList<ContractRow>>(c => c.ListAsync(lease, Ct))).Single(r => r.Id == contract);
         Assert.Equal(ContractStatus.Concluded, row.Status);
         var fileId = (await WithDbAsync(db => db.Set<Document>().SingleAsync(d => d.Id == row.SignedDocumentId, Ct))).FileId;

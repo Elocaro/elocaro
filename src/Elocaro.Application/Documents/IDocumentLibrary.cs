@@ -12,6 +12,9 @@ public interface IDocumentLibrary
 
     Task<DocumentDetails?> GetAsync(Guid id, CancellationToken cancellationToken = default);
 
+    /// <summary>Checks the data of a new document as <see cref="CreateAsync"/> would, without saving; so the file need not be stored for nothing.</summary>
+    Task<Result> ValidateAsync(DocumentInput data, CancellationToken cancellationToken = default);
+
     /// <summary>Creates a document for an already stored file.</summary>
     Task<Result> CreateAsync(Guid fileId, DocumentInput data, CancellationToken cancellationToken = default);
 

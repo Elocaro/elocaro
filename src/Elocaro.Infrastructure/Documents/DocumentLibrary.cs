@@ -81,6 +81,15 @@ internal sealed class DocumentLibrary(ElocaroDbContext db, IDocumentLeaseSource 
         return new DocumentDetails((await RowsAsync([document], cancellationToken))[0], Data(document), file.Name, document.CreatedAt, document.CreatedBy);
     }
 
+    public Task<Result> ValidateAsync(DocumentInput data, CancellationToken cancellationToken = default) =>
+        Command.ExecuteAsync(async () =>
+        {
+            ArgumentNullException.ThrowIfNull(data);
+            var document = new Document(Guid.NewGuid(), data.Title.Trim(), data.Category);
+            await ApplyAsync(document, data, cancellationToken);
+            return Guid.Empty;
+        });
+
     public async Task<Result> CreateAsync(Guid fileId, DocumentInput data, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(data);

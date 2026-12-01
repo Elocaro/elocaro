@@ -149,7 +149,9 @@ internal sealed class ContractSignatures(
         }
 
         var contract = await db.Set<LeaseContract>().AsNoTracking().SingleAsync(c => c.Id == request.ContractId, cancellationToken);
-        return await files.OpenAsync(contract.DraftFileId, cancellationToken);
+
+        // Once the contract is concluded or withdrawn the link no longer serves the draft; the signed version is shared with the parties of the lease.
+        return contract.Status == ContractStatus.Draft ? await files.OpenAsync(contract.DraftFileId, cancellationToken) : null;
     }
 
     public async Task<SigningResult> SignAsync(string token, SigningInput input, SigningEvidence evidence, CancellationToken cancellationToken = default)

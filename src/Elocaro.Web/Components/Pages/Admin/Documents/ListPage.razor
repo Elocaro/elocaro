@@ -6,6 +6,7 @@
 <InteractiveShell>
     <PageHeader Title="Dokumente" Subtitle="Verträge, Protokolle, Rechnungen, Versicherungen und mehr, je Objekt, Einheit, Vertrag oder Person.">
         <Actions>
+            <MudButton Variant="Variant.Outlined" Color="Color.Primary" Href="/verwaltung/dokumente/schreiben">Schreiben an Mieter</MudButton>
             <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.UploadFile" Href="/verwaltung/dokumente/neu">Dokument hochladen</MudButton>
         </Actions>
     </PageHeader>
@@ -17,11 +18,48 @@
 
     @if (lines is { Count: 0 })
     {
-        <EmptyState Text="@(!string.IsNullOrWhiteSpace(search) || category is not null ? "Keine passenden Dokumente." : "Noch keine Dokumente.")" />
+        @if (!string.IsNullOrWhiteSpace(search) || category is not null)
+        {
+            <EmptyState Text="Keine passenden Dokumente." />
+        }
+        else
+        {
+            <EmptyState Text="Noch keine Dokumente. Laden Sie die erste Datei hoch (Vertrag, Protokoll, Versicherung …) und ordnen Sie sie einem Objekt, einer Einheit, einem Vertrag oder einer Person zu.">
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" Href="/verwaltung/dokumente/neu">Dokument hochladen</MudButton>
+            </EmptyState>
+        }
     }
     else if (lines is not null)
     {
-        <DocumentTable Rows="lines" />
+        <MudTable T="DocumentRow" Items="lines" Hover="true" Breakpoint="Breakpoint.Sm" Elevation="0" Outlined="true" RowsPerPage="25">
+            <HeaderContent>
+                <MudTh>Titel</MudTh>
+                <MudTh>Kategorie</MudTh>
+                <MudTh>Datum</MudTh>
+                <MudTh>Bezug</MudTh>
+                <MudTh>Freigabe</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd DataLabel="Titel">
+                    <a href="/verwaltung/dokumente/@context.Id">@context.Title</a>
+                    @foreach (var tag in context.Tags)
+                    {
+                        <StatusChip>@tag</StatusChip>
+                    }
+                    @if (context.ExpiresOn is { } expiry)
+                    {
+                        <span class="small">&#32;gültig bis @Format.Date(expiry)</span>
+                    }
+                </MudTd>
+                <MudTd DataLabel="Kategorie">@Labels.From(context.Category)</MudTd>
+                <MudTd DataLabel="Datum">@Format.Date(context.Date)</MudTd>
+                <MudTd DataLabel="Bezug">@context.Reference</MudTd>
+                <MudTd DataLabel="Freigabe">@DocumentTable.Share(context)</MudTd>
+            </RowTemplate>
+            <PagerContent>
+                <MudTablePager PageSizeOptions="new[] { 25, 50, 100 }" RowsPerPageString="Zeilen pro Seite" InfoFormat="{first_item}–{last_item} von {all_items}" AllItemsText="Alle" />
+            </PagerContent>
+        </MudTable>
     }
 </InteractiveShell>
 
