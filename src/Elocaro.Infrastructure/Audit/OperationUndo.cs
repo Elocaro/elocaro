@@ -48,7 +48,7 @@ internal sealed class OperationUndo(ElocaroDbContext db, IOperationScope scope, 
         if (blocked.Count > 0)
         {
             var bookings = blocked.Any(t => UndoPolicy.All.GetValueOrDefault(t) == UndoClass.Compensating) ? " Buchungen werden nur durch eine Gegenbuchung ausgeglichen, und nur ihr Anlegen; Änderungen und Löschungen bitte als Korrekturbuchung erfassen." : "";
-            return UndoCheck.No("Die Aktion enthält Änderungen, die sich nicht rückgängig machen lassen: " + string.Join(", ", blocked) + "." + bookings);
+            return UndoCheck.No("Die Aktion enthält Änderungen, die sich nicht rückgängig machen lassen: " + string.Join(", ", blocked.Select(EntityNames.Of)) + "." + bookings);
         }
 
         foreach (var entry in entries.Where(e => CompensationFor(e.EntityType) is not null))
@@ -62,7 +62,7 @@ internal sealed class OperationUndo(ElocaroDbContext db, IOperationScope scope, 
         var later = await LaterChangeAsync(operationId, entries, cancellationToken);
         if (later is not null)
         {
-            return UndoCheck.No($"{later} wurde seitdem geändert. Rückgängig würde diese Änderung überschreiben.");
+            return UndoCheck.No($"Ein Datensatz vom Typ „{EntityNames.Of(later)}“ wurde seitdem geändert. Rückgängig würde diese spätere Änderung überschreiben. Bitte die Änderung von Hand zurücknehmen (die Aktivität zeigt die spätere Änderung).");
         }
 
         var dependent = await DependentAsync(entries, cancellationToken);
@@ -116,13 +116,13 @@ internal sealed class OperationUndo(ElocaroDbContext db, IOperationScope scope, 
         var type = db.Model.GetEntityTypes().FirstOrDefault(t => !t.IsOwned() && t.ClrType.Name == audit.EntityType)?.ClrType;
         if (type is null)
         {
-            return $"Der Typ {audit.EntityType} ist unbekannt.";
+            return $"Der Typ {EntityNames.Of(audit.EntityType)} ist unbekannt.";
         }
 
         var entity = await (Task<Entity?>)Loader.MakeGenericMethod(type).Invoke(null, [db, audit.EntityId, cancellationToken])!;
         if (entity is null)
         {
-            return $"{audit.EntityType} gibt es nicht mehr.";
+            return $"{EntityNames.Of(audit.EntityType)} gibt es nicht mehr.";
         }
 
         var entry = db.Entry(entity);
@@ -134,7 +134,7 @@ internal sealed class OperationUndo(ElocaroDbContext db, IOperationScope scope, 
             case AuditAction.Created:
                 if (entity.Deleted)
                 {
-                    return $"{audit.EntityType} ist schon gelöscht.";
+                    return $"{EntityNames.Of(audit.EntityType)} ist schon gelöscht.";
                 }
 
                 db.Remove(entity); // the interceptor turns it into a soft delete

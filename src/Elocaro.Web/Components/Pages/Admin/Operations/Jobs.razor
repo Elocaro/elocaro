@@ -17,21 +17,26 @@ else
     <div class="table-wrapper">
     <table class="data-table">
         <thead>
-            <tr><th>Job</th><th>Beschreibung</th><th>Nächste Ausführung</th><th>Letzter Lauf</th><th>Ergebnis</th></tr>
+            <tr><th>Aufgabe</th><th>Nächste Ausführung</th><th>Letzter Lauf</th><th>Ergebnis</th></tr>
         </thead>
         <tbody>
             @foreach (var job in jobs)
             {
                 <tr>
-                    <td><code>@job.Name</code></td>
-                    <td>@job.Description</td>
+                    <td>@job.Description<br /><span class="small">@job.Name</span></td>
                     <td>@Format.Timestamp(job.NextRun)</td>
                     <td>@Format.Timestamp(job.LastRunAt)</td>
                     <td>
                         @switch (job.LastRunSucceeded)
                         {
                             case true: <StatusChip Level="StatusLevel.Success">erfolgreich</StatusChip> break;
-                            case false: <StatusChip Level="StatusLevel.Error" title="@job.LastError">fehlgeschlagen</StatusChip> break;
+                            case false:
+                                <StatusChip Level="StatusLevel.Error">fehlgeschlagen</StatusChip>
+                                @if (!string.IsNullOrWhiteSpace(job.LastError))
+                                {
+                                    <br /><span class="small">Grund: @job.LastError</span>
+                                }
+                                break;
                             default: <StatusChip>–</StatusChip> break;
                         }
                     </td>

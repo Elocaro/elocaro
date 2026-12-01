@@ -37,7 +37,7 @@
                             <td>@row.User</td>
                             <td><StatusChip Level="@(row.Channel == ChangeChannel.Mcp ? StatusLevel.Warning : StatusLevel.Neutral)">@ChannelText(row.Channel)</StatusChip></td>
                             <td>@(row.Label ?? "–")</td>
-                            <td>@string.Join(", ", row.Touched.Select(t => $"{t.Count} × {t.EntityType} {ActionText(t.Action)}"))</td>
+                            <td>@string.Join(", ", row.Touched.Select(t => $"{t.Count} × {EntityNames.Of(t.EntityType)} {ActionText(t.Action)}"))</td>
                             <td class="row-actions">
                                 @if (row.Undone)
                                 {
@@ -53,6 +53,10 @@
                 </tbody>
             </table>
         </div>
+        @if (rows.Count >= Limit)
+        {
+            <p class="small">Angezeigt werden die letzten @Limit Aktionen@(channel is null ? "" : " dieses Wegs"). Ältere Änderungen stehen im Verlauf des jeweiligen Datensatzes.</p>
+        }
     }
 </InteractiveShell>
 
@@ -62,14 +66,15 @@
     private static readonly ChangeChannel?[] channels = [null, ChangeChannel.Ui, ChangeChannel.Mcp, ChangeChannel.Job, ChangeChannel.Import];
     private IReadOnlyList<ActivityRow>? rows;
     private IReadOnlyList<string>? errors;
+    private const int Limit = 100;
     private ChangeChannel? channel;
 
-    protected override async Task OnInitializedAsync() => rows = await ActivityLog.RecentAsync(channel);
+    protected override async Task OnInitializedAsync() => rows = await ActivityLog.RecentAsync(channel, Limit);
 
     private async Task ChannelChangedAsync(ChangeChannel? value)
     {
         channel = value;
-        rows = await ActivityLog.RecentAsync(channel);
+        rows = await ActivityLog.RecentAsync(channel, Limit);
     }
 
     private async Task UndoAsync(ActivityRow row)
@@ -82,7 +87,7 @@
             return;
         }
 
-        var what = string.Join(", ", row.Touched.Select(t => $"{t.Count} × {t.EntityType} {ActionText(t.Action)}"));
+        var what = string.Join(", ", row.Touched.Select(t => $"{t.Count} × {EntityNames.Of(t.EntityType)} {ActionText(t.Action)}"));
         var confirmed = await Dialogs.ShowMessageBoxAsync("Rückgängig machen?", $"{row.Label ?? "Änderung"} ({what}) wird zurückgenommen. {(check.Notice is null ? "" : check.Notice + " ")}Das wird selbst in der Aktivität vermerkt.", yesText: "Rückgängig machen", cancelText: "Abbrechen");
         if (confirmed != true)
         {
@@ -96,7 +101,7 @@
             Notify.Success("Die Änderung wurde rückgängig gemacht.");
         }
 
-        rows = await ActivityLog.RecentAsync(channel);
+        rows = await ActivityLog.RecentAsync(channel, Limit);
     }
 
     private static string ChannelText(ChangeChannel? value) => value switch

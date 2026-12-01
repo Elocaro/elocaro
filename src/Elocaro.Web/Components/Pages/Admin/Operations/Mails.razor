@@ -16,16 +16,17 @@
     <PageHeader Title="E-Mail-Versand" Subtitle="Ausgehende Nachrichten und ihr Zustellstatus." />
 
     <section>
-        <h2>Testnachricht senden</h2>
+        <h2>Testmail senden</h2>
         <EditForm Model="test" OnValidSubmit="@(() => gate.RunAsync(SendTestAsync))" novalidate class="form-row">
             <DataAnnotationsValidator />
             <AppTextField @bind-Value="test.Recipient" Label="Empfänger" Type="email" />
-            <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" Disabled="@gate.Busy">Testnachricht einreihen</MudButton>
+            <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" Disabled="@gate.Busy">Testmail senden</MudButton>
         </EditForm>
     </section>
 
     <section>
         <h2>Letzte Nachrichten</h2>
+        <p class="small">Angezeigt werden die letzten 100 Nachrichten.</p>
         @if (mails is { Count: 0 })
         {
             <EmptyState Text="Noch keine Nachrichten." />
@@ -40,7 +41,13 @@
                     <MudTd DataLabel="Erstellt">@Format.Timestamp(context.CreatedAt)</MudTd>
                     <MudTd DataLabel="An">@string.Join(", ", context.To)</MudTd>
                     <MudTd DataLabel="Betreff">@context.Subject</MudTd>
-                    <MudTd DataLabel="Status"><StatusChip Level="Level(context.Status)" title="@context.LastError">@StatusText(context.Status)</StatusChip></MudTd>
+                    <MudTd DataLabel="Status">
+                        <StatusChip Level="Level(context.Status)">@StatusText(context.Status)</StatusChip>
+                        @if (context.Status != MailStatus.Sent && !string.IsNullOrWhiteSpace(context.LastError))
+                        {
+                            <span class="small mail-error">Grund: @context.LastError. Bitte die Zugangsdaten und den Server unter Einstellungen → E-Mail prüfen.</span>
+                        }
+                    </MudTd>
                     <MudTd DataLabel="Versuche">@context.Attempts</MudTd>
                     <MudTd DataLabel="Gesendet / nächster Versuch">@(context.Status == MailStatus.Sent ? Format.Timestamp(context.SentAt) : Format.Timestamp(context.NextAttemptAt))</MudTd>
                     <MudTd>
@@ -79,7 +86,7 @@
             [test.Recipient!],
             "test",
             new { SentAt = DateOnly.FromDateTime(Clock.GetLocalNow().DateTime), TriggeredBy = CurrentUser.Identifier }));
-        Notify.Success($"Testnachricht an {test.Recipient} wurde eingereiht und wird in Kürze versendet.");
+        Notify.Success($"Testmail an {test.Recipient} wurde eingereiht und wird in Kürze versendet.");
         test = new();
         mails = await MailService.LatestAsync(100);
     }

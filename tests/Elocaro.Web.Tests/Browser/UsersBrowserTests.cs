@@ -35,6 +35,7 @@ public class UsersBrowserTests(PostgresFixture postgres) : BrowserTestBasis(post
 
             await SelectAsync(page, "Rolle", "Mieter");
             await page.GetByRole(AriaRole.Button, new() { Name = "Rolle ändern" }).ClickAsync();
+            await page.Locator(".mud-message-box").GetByRole(AriaRole.Button, new() { Name = "Ja, Rolle ändern" }).ClickAsync();
             await ExpectSnackbarAsync(page, "Die Rolle wurde geändert.");
             await Assertions.Expect(page.Locator("h1 + p, .page-header .small").First).ToContainTextAsync("Mieter");
         });

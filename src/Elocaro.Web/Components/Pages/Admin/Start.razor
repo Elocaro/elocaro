@@ -7,6 +7,7 @@
 @inject IEnumerable<ITodoSource> Sources
 @inject IPortfolioFigures Portfolio
 @inject TimeProvider Clock
+@inject ILogger<Start> Logger
 
 <PageHeader Title="Übersicht" Subtitle="Was ist zu tun? Aufgaben und Fristen aus allen Bereichen, die dringendsten zuerst." />
 
@@ -23,6 +24,11 @@
     }
 
     <div class="overview-tasks">
+        @if (failedSources > 0)
+        {
+            <Notice Level="NoticeLevel.Warning">Einige Aufgaben konnten nicht geladen werden. Die Liste ist deshalb womöglich unvollständig; bitte laden Sie die Seite später erneut. Die Ursache steht im Protokoll.</Notice>
+        }
+
         @if (todos is null)
         {
             <p class="loading" role="status">Aufgaben werden geladen …</p>
@@ -202,6 +208,8 @@
         };
     }
 
+    private int failedSources;
+
     private int Count(Urgency urgency) => Work.Count(t => t.Urgency == urgency);
 
     [CascadingParameter]
@@ -213,7 +221,16 @@
         var all = new List<TodoItem>();
         foreach (var source in Sources)
         {
-            all.AddRange(await source.TodosAsync(HttpContext.User));
+            try
+            {
+                all.AddRange(await source.TodosAsync(HttpContext.User));
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                // One failing source must not take the whole dashboard down: show the other tasks and say that some are missing.
+                failedSources++;
+                Logger.LogError(ex, "Die Aufgabenquelle {Source} konnte nicht geladen werden.", source.GetType().Name);
+            }
         }
 
         todos = all;

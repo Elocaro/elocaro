@@ -69,6 +69,19 @@ public class UserManagementTests(PostgresFixture postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Changing_to_the_role_a_person_already_has_keeps_the_individual_permissions()
+    {
+        var id = await InviteAsync("same@example.de", Roles.Manager);
+        var admin = await AdminAsync();
+        Assert.True((await WithAsync(v => v.SetPermissionsAsync(admin, id, [AccessRight.System], Ct))).Succeeded);
+
+        var result = await WithAsync(v => v.ChangeRoleAsync(admin, id, Roles.Manager, Ct));
+
+        Assert.True(result.Succeeded);
+        Assert.Equal([AccessRight.System], (await WithAsync(v => v.GetAsync(id, Ct)))!.Permissions);
+    }
+
+    [Fact]
     public async Task Locking_invalidates_open_magic_links()
     {
         var id = await InviteAsync("mieter@example.de", Roles.Tenant);

@@ -121,6 +121,12 @@ internal sealed class UserManagement(ElocaroDbContext db, UserManager<Applicatio
             return AccountResult.Failed("Der letzte aktive Administrator kann seine Rolle nicht abgeben.");
         }
 
+        if (previous.Count == 1 && previous[0] == role)
+        {
+            // Nothing to change: neither the individual permissions of a manager nor the sessions may be touched.
+            return AccountResult.Ok(user.Id);
+        }
+
         await userManager.RemoveFromRolesAsync(user, previous);
         await userManager.AddToRoleAsync(user, role);
 

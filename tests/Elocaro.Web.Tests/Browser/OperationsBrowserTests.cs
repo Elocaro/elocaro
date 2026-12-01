@@ -16,12 +16,12 @@ public class OperationsBrowserTests(PostgresFixture postgres) : BrowserTestBasis
             await Assertions.Expect(page.Locator("main")).ToContainTextAsync("Noch keine Nachrichten.");
 
             await page.GetByLabel("Empfänger").FillAsync("kein-at");
-            await page.GetByRole(AriaRole.Button, new() { Name = "Testnachricht einreihen" }).ClickAsync();
+            await page.GetByRole(AriaRole.Button, new() { Name = "Testmail senden" }).ClickAsync();
             await Assertions.Expect(page.Locator("main")).ToContainTextAsync("Bitte eine gültige E-Mail-Adresse angeben.");
 
             await page.GetByLabel("Empfänger").FillAsync("test@example.de");
-            await page.GetByRole(AriaRole.Button, new() { Name = "Testnachricht einreihen" }).ClickAsync();
-            await ExpectSnackbarAsync(page, "Testnachricht an test@example.de wurde eingereiht");
+            await page.GetByRole(AriaRole.Button, new() { Name = "Testmail senden" }).ClickAsync();
+            await ExpectSnackbarAsync(page, "Testmail an test@example.de wurde eingereiht");
             await Assertions.Expect(page.Locator("tbody")).ToContainTextAsync("test@example.de");
         });
     }

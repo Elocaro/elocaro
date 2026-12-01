@@ -115,13 +115,13 @@
     private async Task OnInputAsync(ChangeEventArgs args)
     {
         query = (args.Value as string ?? "").Trim();
+        searching = query.Length >= 2; // before the delay, so that "Keine Treffer" does not show before a search has run
         cancellation?.Cancel();
         cancellation = new CancellationTokenSource();
         var token = cancellation.Token;
         try
         {
             await Task.Delay(200, token);
-            searching = true;
             await SearchAsync(token);
         }
         catch (OperationCanceledException)
