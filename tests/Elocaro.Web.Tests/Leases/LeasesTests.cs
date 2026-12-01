@@ -105,7 +105,7 @@ public class LeasesTests(PostgresFixture postgres) : AccountTestBase(postgres)
             new LeaseCreation { RentalUnitId = apartment, Start = Today.AddMonths(3), TenantIds = [ben], BaseRent = 650m }, TestContext.Current.CancellationToken));
 
         Assert.False(second.Succeeded);
-        Assert.Contains("Für dieses Mietobjekt gibt es in diesem Zeitraum bereits einen Vertrag.", string.Join(" ", second.Errors), StringComparison.Ordinal);
+        Assert.Contains("Für dieses Mietobjekt gibt es in diesem Zeitraum bereits einen Vertrag: ", string.Join(" ", second.Errors), StringComparison.Ordinal);
     }
 
     [Fact]

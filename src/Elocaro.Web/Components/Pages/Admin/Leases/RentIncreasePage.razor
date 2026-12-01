@@ -339,6 +339,15 @@ else
 
     private async Task CreateAsync()
     {
+        if (overview?.Increases.FirstOrDefault(r => r.Status == RentIncreaseStatus.Draft) is { } draft
+            && !await Confirm.AskAsync(
+                "Schreiben erzeugen",
+                $"Für diesen Vertrag gibt es schon einen Entwurf: {Labels.From(draft.Kind)}, {Format.Money(draft.CurrentAmount)} auf {Format.Money(draft.NewAmount)}. Wenn Sie ein weiteres Schreiben erzeugen, liegen beide Entwürfe vor; verwerfen Sie den nicht benötigten danach unter „Verwerfen“.",
+                "Ja, zusätzlich erzeugen"))
+        {
+            return;
+        }
+
         var result = await Increases.CreateDraftAsync(Id, input);
         errors = result.Succeeded ? null : result.Errors;
         previewId = null;

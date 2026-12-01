@@ -163,10 +163,12 @@ internal sealed class LeaseService(ElocaroDbContext db, TimeProvider clock, IMod
             return Result.Failed("Mindestens eine gewählte Person wurde nicht gefunden.");
         }
 
-        return await Command.ExecuteAsync(async () =>
+        Lease? attempted = null;
+        return await NameConflictAsync(await Command.ExecuteAsync(async () =>
         {
             var start = creation.Start ?? throw new RuleViolationException("Bitte den Mietbeginn angeben.");
             var lease = new Lease(rentalUnit.Id, rentalUnit.UnitId, rentalUnit.RoomId, start, creation.FixedTermUntil);
+            attempted = lease;
             if (rentalUnit.RoomId is { } firstRoom)
             {
                 await EnsureRoomFreeAsync(firstRoom, lease.Term, null, cancellationToken);
@@ -203,7 +205,7 @@ internal sealed class LeaseService(ElocaroDbContext db, TimeProvider clock, IMod
             await db.SaveChangesAsync(cancellationToken);
             await modules.RefreshUsageAsync(cancellationToken);
             return lease.Id;
-        }, Overlap);
+        }, Overlap), attempted, cancellationToken);
     }
 
     public Task<Result> UpdateAsync(Guid id, LeaseInput data, CancellationToken cancellationToken = default) =>
@@ -496,15 +498,44 @@ internal sealed class LeaseService(ElocaroDbContext db, TimeProvider clock, IMod
     private IQueryable<Lease> WithDetails() =>
         db.Set<Lease>().Include(v => v.Parties).Include(v => v.Components).Include(v => v.People).Include(v => v.RentSteps).Include(v => v.ExtraRooms).AsSplitQuery();
 
-    private Task<Result> WithLeaseAsync(Guid id, Action<Lease> action, CancellationToken cancellationToken) =>
-        Command.ExecuteAsync(async () =>
+    private async Task<Result> WithLeaseAsync(Guid id, Action<Lease> action, CancellationToken cancellationToken)
+    {
+        Lease? attempted = null;
+        return await NameConflictAsync(await Command.ExecuteAsync(async () =>
         {
             var lease = await WithDetails().SingleOrDefaultAsync(v => v.Id == id, cancellationToken) ?? throw new NotFoundException();
+            attempted = lease;
             action(lease);
             await db.SaveChangesAsync(cancellationToken);
             await modules.RefreshUsageAsync(cancellationToken);
             return id;
-        }, Overlap);
+        }, Overlap), attempted, cancellationToken);
+    }
+
+    /// <summary>Replaces the general overlap message by one that names the lease in the way (tenants and term).</summary>
+    private async Task<Result> NameConflictAsync(Result result, Lease? attempted, CancellationToken cancellationToken)
+    {
+        if (result.Succeeded || attempted is null || result.Errors.Count != 1 || result.Errors[0] != Overlap)
+        {
+            return result;
+        }
+
+        var rentalUnitIds = attempted.ExtraRooms.Select(r => r.RoomId).Prepend(attempted.RentalUnitId).ToList();
+        var term = attempted.Term;
+        db.ChangeTracker.Clear();
+        var clash = await WithDetails().AsNoTracking()
+            .Where(v => v.Id != attempted.Id && (rentalUnitIds.Contains(v.RentalUnitId) || v.ExtraRooms.Any(r => rentalUnitIds.Contains(r.RoomId)))
+                && (term.To == null || v.Term.From <= term.To) && (v.Term.To == null || v.Term.To >= term.From))
+            .OrderBy(v => v.Term.From)
+            .FirstOrDefaultAsync(cancellationToken);
+        if (clash is null)
+        {
+            return result;
+        }
+
+        var names = await NamesAsync(clash.Parties.Select(p => p.PersonId), cancellationToken);
+        return Result.Failed($"Für dieses Mietobjekt gibt es in diesem Zeitraum bereits einen Vertrag: {TenantText(clash, names)}, {clash.Term}. Erfassen Sie beim bisherigen Vertrag den Auszug („Auszug erfassen“) oder wählen Sie einen späteren Beginn.");
+    }
 
     private async Task<Dictionary<Guid, string>> NamesAsync(IEnumerable<Guid> ids, CancellationToken cancellationToken)
     {
