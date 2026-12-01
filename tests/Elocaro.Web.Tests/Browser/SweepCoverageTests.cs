@@ -14,6 +14,7 @@ public class SweepCoverageTests(PostgresFixture postgres) : PageSweepBase(postgr
         "/verwaltung/einrichtung", // setup wizard: only reachable before the setup is completed
         "/verwaltung/personen/{id:guid}/auskunft", // the data subject access report as a file download
         "/verwaltung/system/datensicherung/hochladen", // upload endpoint of the backup page (form target)
+        "/verwaltung/finanzen/zahlungsdateien/verwerfen", // form target of the direct debit and payment order pages
         "/verwaltung/system/neuigkeiten/pruefen", // form target of the news page
         "/verwaltung/system/notfallmappe/erzeugen", // form target of the emergency folder page
         "/verwaltung/tickets/routinen/{Id:guid}", // needs a routine, which only a signed-in principal can create; the list above it is swept
