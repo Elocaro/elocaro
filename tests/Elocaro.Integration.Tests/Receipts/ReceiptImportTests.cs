@@ -86,6 +86,26 @@ public class ReceiptImportTests(PostgresFixture postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Only_receipts_of_the_same_property_count_and_a_further_identical_row_is_new()
+    {
+        var two = Csv("Datum;Gruppe;Empfänger;Betrag;Info", "02.04.2025;Müllabfuhr;Landratsamt;12,50;Tonne", "02.04.2025;Müllabfuhr;Landratsamt;12,50;Tonne");
+        await WithAsync<IReceiptImport, ReceiptImportOutcome>(i => i.ImportAsync(propertyId, two, null, Ct));
+
+        var three = Csv("Datum;Gruppe;Empfänger;Betrag;Info", "02.04.2025;Müllabfuhr;Landratsamt;12,50;Tonne", "02.04.2025;Müllabfuhr;Landratsamt;12,50;Tonne", "02.04.2025;Müllabfuhr;Landratsamt;12,50;Tonne");
+        var preview = await WithAsync<IReceiptImport, ReceiptImportPreview>(i => i.PreviewAsync(propertyId, three, null, Ct));
+        Assert.Equal([ReceiptRowStatus.Duplicate, ReceiptRowStatus.Duplicate, ReceiptRowStatus.New], preview.Rows.Select(r => r.Status));
+
+        Guid other;
+        await using (var scope = environment.Services.CreateAsyncScope())
+        {
+            other = (await scope.ServiceProvider.GetRequiredService<IPropertyService>().CreateAsync(new PropertyInput { Name = "Buchenweg 1", Street = "Buchenweg 1", PostalCode = "50667", City = "Köln" }, Ct)).Id!.Value;
+        }
+
+        var elsewhere = await WithAsync<IReceiptImport, ReceiptImportPreview>(i => i.PreviewAsync(other, two, null, Ct));
+        Assert.All(elsewhere.Rows, r => Assert.Equal(ReceiptRowStatus.New, r.Status));
+    }
+
+    [Fact]
     public async Task A_file_without_the_needed_columns_is_rejected_with_a_message()
     {
         var preview = await WithAsync<IReceiptImport, ReceiptImportPreview>(i => i.PreviewAsync(propertyId, Csv("a;b;c", "1;2;3"), null, Ct));

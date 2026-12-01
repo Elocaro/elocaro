@@ -236,7 +236,9 @@ else if (options is not null)
 
         if (Income)
         {
-            return "Nach Verrechnungsreihenfolge";
+            return !string.IsNullOrWhiteSpace(part.CostType)
+                ? "Kostenerstattung (Gutschrift): " + string.Join(" · ", new[] { CostTypeText(part.CostType), options!.Properties.FirstOrDefault(o => o.Id == part.PropertyId)?.Name }.Where(text => !string.IsNullOrEmpty(text)))
+                : "Nach Verrechnungsreihenfolge";
         }
 
         if (part.ReversedPaymentId is { } reversed)
@@ -275,7 +277,11 @@ else if (options is not null)
     {
         RenderFragment fields = @<text>
             <AppNumberField T="decimal?" @bind-Value="part.Amount" Label="Betrag" Suffix="€" Hint="Leer = Rest" />
-            <AppSelect T="string" @bind-Value="part.Target" Label="@(Income ? "Mietverhältnis oder Forderung" : "Auszahlung an Mieter (optional)")" Items="targetKeys" Text="TargetText" EmptyText="@(Income ? "– bitte wählen –" : "– keine, Kostenposition –")" />
+            <AppSelect T="string" @bind-Value="part.Target" Label="@(Income ? "Mietverhältnis oder Forderung" : "Auszahlung an Mieter (optional)")" Items="targetKeys" Text="TargetText" EmptyText="@(Income ? "– keines, Kostenerstattung –" : "– keine, Kostenposition –")" />
+            @if (Income && string.IsNullOrEmpty(part.Target))
+            {
+                <p class="small">Ohne Mietverhältnis lässt sich ein Eingang, der keine Miete ist (z. B. Erstattung eines Versicherers oder Versorgers), als Kostenerstattung (Gutschrift) auf eine Kostenart buchen.</p>
+            }
             @if (!Income && options!.ReversiblePayments.Count > 0 && part.LoanId is null)
             {
                 <OptionSelect @bind-Value="part.ReversedPaymentId" Label="Rücklastschrift: Zahlung stornieren (statt Kostenposition)" Options="options.ReversiblePayments.Select(o => (o.Id, o.Text)).ToList()" />
@@ -294,19 +300,26 @@ else if (options is not null)
                 }
             }
 
-            @if (!Income && part.LoanId is null && part.ReversedPaymentId is null)
+            @if (part.LoanId is null && part.ReversedPaymentId is null && (!Income || string.IsNullOrEmpty(part.Target)))
             {
                 <CostTypeSelect @bind-Value="part.CostType" />
                 <OptionSelect @bind-Value="part.PropertyId" Label="Objekt" Options="options!.Properties.Select(o => (o.Id, o.Name)).ToList()" />
                 <OptionSelect @bind-Value="part.UnitId" Label="Nur Einheit" Options="options.Units.Select(o => (o.Id, o.Name)).ToList()" />
-                <AppDateField @bind-Value="part.From" Label="Leistungszeitraum von" Hint="Leer = Kalenderjahr der Buchung" />
+                <AppDateField @bind-Value="part.From" Label="Leistungszeitraum von" Hint="@(part.ReceiptId is null ? "Leer = Kalenderjahr der Buchung" : "Leer = Leistungszeitraum des Belegs, sonst Kalenderjahr der Rechnung")" />
+                @if (part.From is null && proposal!.Transaction.BookingDate.Month <= 3 && part.ReceiptId is null)
+                {
+                    <p class="small">Die Buchung liegt im ersten Quartal. Betrifft sie Kosten des Vorjahres (z. B. Jahresabrechnung eines Versorgers), tragen Sie den Leistungszeitraum ein, sonst zählt sie in der Betriebskostenabrechnung für @proposal.Transaction.BookingDate.Year.</p>
+                }
                 <AppDateField @bind-Value="part.To" Label="bis" />
                 <AppSelect T="bool?" @bind-Value="part.Allocable" Label="Umlagefähig" Items="allocableChoices" Text="@(v => v switch { true => "ja", false => "nein", _ => "nach Kostenart" })" EmptyText="nach Kostenart" />
-                <AppSelect T="Guid?" @bind-Value="part.ReceiptId" Label="Beleg" Items="receiptIds" Text="ReceiptText" EmptyText="Neuen Beleg anlegen" />
+                @if (!Income)
+                {
+                    <AppSelect T="Guid?" @bind-Value="part.ReceiptId" Label="Beleg" Items="receiptIds" Text="ReceiptText" EmptyText="Neuen Beleg anlegen" />
+                }
             }
             <AppTextField @bind-Value="part.Note" Label="Interne Notiz (nur Verwaltung)" />
         </text>;
-        return await Dialogs.ShowFormAsync(title, part, fields, () => Task.FromResult(new Result(true, [])), "Übernehmen");
+        return await Dialogs.ShowFormAsync(title, part, fields, () => Task.FromResult(part.Validate(Income)), "Übernehmen");
     }
 
     private static string RuleLink(TransactionRow u)
@@ -336,7 +349,12 @@ else if (options is not null)
 
     private async Task UnassignAsync()
     {
-        if (await Confirm.AskAsync("Zuordnung rückgängig machen", "Zahlungen, Kostenpositionen und dafür angelegte Belege werden wieder entfernt; der Umsatz ist danach offen.", "Ja, rückgängig machen"))
+        var u = proposal!.Transaction;
+        var impact = await Assignment.UnassignImpactAsync(Id);
+        var text = $"Der Umsatz vom {Format.Date(u.BookingDate)} über {Format.Money(u.Amount)} wird wieder offen. "
+            + $"Entfernt werden {assignments.Count} Zuordnung(en): {string.Join(", ", assignments.GroupBy(a => a.Kind).Select(g => $"{g.Count()} {g.Key}"))}; dafür angelegte Belege verschwinden mit ihnen, nachträgliche Änderungen daran gehen verloren."
+            + (impact.Count == 0 ? "" : " Beachten Sie: " + string.Join(" ", impact));
+        if (await Confirm.AskAsync("Zuordnung rückgängig machen", text, "Ja, rückgängig machen"))
         {
             await ExecuteAsync(Assignment.UnassignAsync(Id), "Die Zuordnung wurde rückgängig gemacht.");
         }

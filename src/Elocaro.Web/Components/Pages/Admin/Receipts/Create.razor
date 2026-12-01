@@ -122,8 +122,14 @@
         outcome = await Extraction.SuggestAsync(storedIds);
         if (outcome.Suggestion is { } suggestion)
         {
-            UseData(SuggestionMapping.Apply(new ReceiptInput(), suggestion, outcome.SupplierId));
-            positions = [SuggestionMapping.ToPosition(suggestion, selection!)];
+            // Everything the suggestion does not know (note, date of payment, ...) stays; typed items are replaced only after asking.
+            UseData(SuggestionMapping.Apply(data, suggestion, outcome.SupplierId));
+            var typed = positions.Any(p => !string.IsNullOrWhiteSpace(p.CostType) || p.Amount is not null);
+            if (!typed || await Confirm.AskAsync("Zuordnung ersetzen?", "Sie haben schon Positionen (Kostenart, Betrag) eingegeben. Sollen sie durch den Vorschlag aus dem Beleg ersetzt werden?", "Ja, ersetzen"))
+            {
+                positions = [SuggestionMapping.ToPosition(suggestion, selection!)];
+            }
+
             uncertain = suggestion.UncertainFields();
         }
         else
@@ -157,6 +163,15 @@
         if (data.Gross is not null && open != 0m && !await Confirm.AskAsync(
                 "Beleg nicht vollständig verteilt",
                 $"{(items.Count == 0 ? "Der Beleg hat noch keine Kostenart und kein Objekt" : $"Es sind noch {Format.Money(open)} nicht verteilt")}. Der Betrag fehlt dann in Nebenkostenabrechnung und Anlage V. Der Beleg erscheint als Aufgabe auf der Startseite und in der Liste unter „nicht aufgeteilt“.",
+                "Trotzdem speichern"))
+        {
+            return;
+        }
+
+        var duplicates = await Receipts.FindDuplicatesAsync(data);
+        if (duplicates.Count > 0 && !await Confirm.AskAsync(
+                "Rechnung schon erfasst?",
+                $"Diese Rechnung ist möglicherweise schon vorhanden: {string.Join("; ", duplicates.Select(d => d.Text))}. Eine doppelt erfasste Rechnung verdoppelt die Kosten in Nebenkostenabrechnung und Anlage V.",
                 "Trotzdem speichern"))
         {
             return;

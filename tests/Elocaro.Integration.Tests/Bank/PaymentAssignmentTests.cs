@@ -10,7 +10,10 @@ using Elocaro.Application.Receipts;
 using Elocaro.Application.Tax;
 using Elocaro.Domain.Bank;
 using Elocaro.Domain.Bank.Matching;
+using Elocaro.Domain.Common;
+using Elocaro.Domain.Datev;
 using Elocaro.Domain.Finance;
+using Elocaro.Domain.Receipts;
 using Elocaro.Domain.Tax;
 using Elocaro.Infrastructure.Persistence;
 using Elocaro.Integration.Tests.Infrastructure;
@@ -495,6 +498,77 @@ public class PaymentAssignmentTests(PostgresFixture postgres) : IAsyncLifetime
         Assert.DoesNotContain(await WithAsync<ITenantAccounts, IReadOnlyList<OpenItem>>(k => k.OpenItemsAsync(Ct)), p => p.Kind == ChargeType.ReturnedDebitFee);
         Assert.Equal(4 * 770m, (await WithAsync<ITenantAccounts, TenantAccount?>(k => k.GetAsync(lease, Ct)))!.Balance);
         Assert.Empty((await WithAsync<IPaymentAssignment, AssignmentOptions>(a => a.OptionsAsync(Ct))).ReversiblePayments);
+    }
+
+    [Fact]
+    public async Task A_receipt_paid_in_instalments_counts_as_paid_only_with_the_last_instalment()
+    {
+        var receipt = Validate(await WithAsync<IReceiptService, Result>(r => r.CreateAsync(new ReceiptInput { SupplierName = "Dachdecker Roth", InvoiceDate = new DateOnly(2026, 2, 1), Gross = 1_000m }, [], null, Ct)));
+        var first = await TransactionAsync(new DateOnly(2026, 3, 5), -400m, "Dachdecker Roth", SupplierIban, "Rate 1");
+        var second = await TransactionAsync(new DateOnly(2026, 4, 5), -600m, "Dachdecker Roth", SupplierIban, "Rate 2");
+
+        Validate(await WithAsync<IPaymentAssignment, Result>(a => a.AssignAsync(first, [new AssignmentPartInput { CostType = "betrkv-14", PropertyId = house, ReceiptId = receipt }], Ct)));
+        Assert.Null((await WithAsync<IReceiptService, ReceiptDetails?>(r => r.GetAsync(receipt, Ct)))!.Data.PaidOn);
+
+        Validate(await WithAsync<IPaymentAssignment, Result>(a => a.AssignAsync(second, [new AssignmentPartInput { CostType = "betrkv-14", PropertyId = house, ReceiptId = receipt }], Ct)));
+        Assert.Equal(new DateOnly(2026, 4, 5), (await WithAsync<IReceiptService, ReceiptDetails?>(r => r.GetAsync(receipt, Ct)))!.Data.PaidOn);
+    }
+
+    [Fact]
+    public async Task Open_receipts_are_chosen_before_the_list_is_limited()
+    {
+        await using (var scope = environment.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ElocaroDbContext>();
+            db.Add(new Receipt(new DateOnly(2020, 1, 1), 50m) { SupplierName = "Alter offener Beleg" });
+            for (var i = 0; i < 310; i++)
+            {
+                var distributed = new Receipt(new DateOnly(2026, 1, 1).AddDays(i % 100), 10m) { SupplierName = "Verteilt" };
+                distributed.AddCostItem("betrkv-02", 10m, house, Period.CalendarYear(2026));
+                db.Add(distributed);
+            }
+
+            await db.SaveChangesAsync(Ct);
+        }
+
+        var options = await WithAsync<IPaymentAssignment, AssignmentOptions>(a => a.OptionsAsync(Ct));
+
+        Assert.Equal("Alter offener Beleg", Assert.Single(options.Receipts).Text.Split(" · ")[0]);
+    }
+
+    [Fact]
+    public async Task A_refund_income_can_be_booked_as_a_cost_credit_and_an_income_without_target_says_what_is_missing()
+    {
+        var refund = await TransactionAsync(new DateOnly(2026, 3, 5), 40m, "Gebäudeversicherung AG", SupplierIban, "Erstattung");
+        Validate(await WithAsync<IPaymentAssignment, Result>(a => a.AssignAsync(refund, [new AssignmentPartInput { CostType = "betrkv-13", PropertyId = house }], Ct)));
+        var link = Assert.Single(await WithAsync<IPaymentAssignment, IReadOnlyList<AssignmentView>>(a => a.AssignmentsAsync(refund, Ct))).Link!;
+        var receipt = (await WithAsync<IReceiptService, ReceiptDetails?>(r => r.GetAsync(Guid.Parse(link[(link.LastIndexOf('/') + 1)..]), Ct)))!;
+        Assert.Equal((-40m, -40m), (receipt.Data.Gross, receipt.Allocated));
+
+        var nothing = await TransactionAsync(new DateOnly(2026, 3, 6), 40m, "Unbekannt", null, "Zahlung");
+        var failed = await WithAsync<IPaymentAssignment, Result>(a => a.AssignAsync(nothing, [new AssignmentPartInput { Note = "x" }], Ct));
+        Assert.Contains("Mietverhältnis oder eine Forderung", Assert.Single(failed.Errors), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Undoing_an_assignment_names_the_consequences_when_the_booking_is_already_in_a_datev_export()
+    {
+        var id = await TransactionAsync(new DateOnly(2026, 1, 3), 770m, "Anna Schmidt", TenantIban, "Miete 01/26");
+        Validate(await WithAsync<IPaymentAssignment, Result>(a => a.AcceptAsync(id, 0, Ct)));
+        Assert.Empty(await WithAsync<IPaymentAssignment, IReadOnlyList<string>>(a => a.UnassignImpactAsync(id, Ct)));
+
+        await using (var scope = environment.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ElocaroDbContext>();
+            var assignment = await db.Set<TransactionAssignment>().SingleAsync(a => a.TransactionId == id && a.PaymentId != null, Ct);
+            var export = new DatevExport(new DateOnly(2026, 1, 1), new DateOnly(2026, 1, 31), 1, 770m, false, "export.csv", [1], "hash");
+            db.Add(export);
+            db.Add(new DatevExportedItem(export.Id, $"payment:{assignment.PaymentId}:{Guid.NewGuid()}"));
+            await db.SaveChangesAsync(Ct);
+        }
+
+        var impact = await WithAsync<IPaymentAssignment, IReadOnlyList<string>>(a => a.UnassignImpactAsync(id, Ct));
+        Assert.Contains("DATEV", Assert.Single(impact), StringComparison.Ordinal);
     }
 
     private async Task<Guid> TransactionAsync(DateOnly date, decimal amount, string? name, string? iban, string purpose)

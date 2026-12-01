@@ -30,12 +30,12 @@ internal sealed class ReceiptImport(ElocaroDbContext db, IReceiptService receipt
 
     public async Task<ReceiptImportPreview> PreviewAsync(Guid propertyId, byte[] csv, IReadOnlyDictionary<string, string?>? groupCostTypes = null, CancellationToken cancellationToken = default)
     {
-        return await PlanAsync(csv, groupCostTypes, cancellationToken);
+        return await PlanAsync(propertyId, csv, groupCostTypes, cancellationToken);
     }
 
     public async Task<ReceiptImportOutcome> ImportAsync(Guid propertyId, byte[] csv, IReadOnlyDictionary<string, string?>? groupCostTypes = null, CancellationToken cancellationToken = default)
     {
-        var preview = await PlanAsync(csv, groupCostTypes, cancellationToken);
+        var preview = await PlanAsync(propertyId, csv, groupCostTypes, cancellationToken);
         if (!preview.CanImport)
         {
             return new ReceiptImportOutcome(false, preview.Errors.Count > 0 ? preview.Errors : ["Die Datei enthält keine neuen Zeilen mit Kostenart."], 0, preview.Rows.Count);
@@ -62,7 +62,7 @@ internal sealed class ReceiptImport(ElocaroDbContext db, IReceiptService receipt
 
         if (errors.Count > 0 && imported > 0)
         {
-            errors.Insert(0, $"{imported} Belege wurden bereits angelegt, bei den übrigen Zeilen trat ein Fehler auf. Eine erneute Vorschau zeigt die angelegten Zeilen als „schon erfasst“.");
+            errors.Insert(0, $"{imported} Belege angelegt, {errors.Count} Zeilen fehlgeschlagen. Die Vorschau zeigt die angelegten Zeilen jetzt als „schon erfasst“.");
         }
 
         return new ReceiptImportOutcome(errors.Count == 0, errors, imported, preview.Rows.Count - imported);
@@ -77,7 +77,7 @@ internal sealed class ReceiptImport(ElocaroDbContext db, IReceiptService receipt
         return Keywords.Where(k => text.Contains(k.Keyword, StringComparison.Ordinal)).Select(k => k.CostType).FirstOrDefault();
     }
 
-    private async Task<ReceiptImportPreview> PlanAsync(byte[] csv, IReadOnlyDictionary<string, string?>? groupCostTypes, CancellationToken cancellationToken)
+    private async Task<ReceiptImportPreview> PlanAsync(Guid propertyId, byte[] csv, IReadOnlyDictionary<string, string?>? groupCostTypes, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(csv);
         var text = TextDecoding.Read(csv).TrimStart('﻿');
@@ -97,8 +97,13 @@ internal sealed class ReceiptImport(ElocaroDbContext db, IReceiptService receipt
         var recipientColumn = Find(header, RecipientNames);
         var amountColumn = Find(header, AmountNames);
         var noteColumn = Find(header, NoteNames);
-        var existing = (await db.Set<Receipt>().AsNoTracking().Select(r => new { r.InvoiceDate, r.SupplierName, r.Gross }).ToListAsync(cancellationToken))
-            .Select(r => ((DateOnly?)r.InvoiceDate, (r.SupplierName ?? "").Trim().ToLowerInvariant(), (decimal?)r.Gross)).ToHashSet();
+        // Only receipts of this property count as already recorded. Identical lines of the file are separate purchases (two times
+        // 12.99 € at the same shop on one day): the n-th occurrence is "already recorded" only if the property holds n such receipts.
+        var existing = (await db.Set<Receipt>().AsNoTracking().Where(r => r.Items.Any(i => i.PropertyId == propertyId))
+                .Select(r => new { r.InvoiceDate, r.SupplierName, r.Gross }).ToListAsync(cancellationToken))
+            .GroupBy(r => ((DateOnly?)r.InvoiceDate, (r.SupplierName ?? "").Trim().ToLowerInvariant(), (decimal?)r.Gross))
+            .ToDictionary(g => g.Key, g => g.Count());
+        var occurrences = new Dictionary<(DateOnly?, string, decimal?), int>();
 
         var parsed = new List<ReceiptImportRow>();
         foreach (var (row, index) in rows.Skip(headerAt + 1).Select((r, i) => (r, i)))
@@ -123,9 +128,11 @@ internal sealed class ReceiptImport(ElocaroDbContext db, IReceiptService receipt
                 : amount < 0m ? "Der Betrag ist negativ. Ausgaben bitte positiv angeben; Gutschriften und Erstattungen einzeln als Beleg mit negativem Betrag erfassen."
                 : null;
             var key = (date, recipient.Trim().ToLowerInvariant(), amount);
+            var occurrence = occurrences.GetValueOrDefault(key);
+            occurrences[key] = occurrence + 1;
             var status = problem is not null ? ReceiptRowStatus.Invalid
                 : costType is null ? ReceiptRowStatus.NoCostType
-                : existing.Contains(key) ? ReceiptRowStatus.Duplicate
+                : occurrence < existing.GetValueOrDefault(key) ? ReceiptRowStatus.Duplicate
                 : ReceiptRowStatus.New;
             parsed.Add(new ReceiptImportRow(line, date, group, recipient, amount, note, costType, status, problem));
         }

@@ -6,6 +6,10 @@
 <InteractiveShell>
     <PageHeader Title="Belege" Subtitle="Rechnungen und Kostenbelege, aufgeteilt nach Kostenart und Objekt.">
         <Actions>
+            @if (ImportPropertyId is { } importProperty)
+            {
+                <MudButton Variant="Variant.Outlined" Href="@($"/verwaltung/objekte/{importProperty}/belegimport")">Kassenbuch importieren</MudButton>
+            }
             <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" Href="/verwaltung/belege/neu">Beleg erfassen</MudButton>
         </Actions>
     </PageHeader>
@@ -74,6 +78,9 @@
     private ReceiptOptions? selection;
     private int? year;
     private Guid? propertyId;
+
+    /// <summary>The cash book import (a CSV of expenses from a spreadsheet) works per property: the chosen or the only one.</summary>
+    private Guid? ImportPropertyId => propertyId ?? (selection?.Properties.Count == 1 ? selection.Properties[0].Id : null);
     private string? costType;
     private string? search;
     private bool unpaid;

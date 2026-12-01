@@ -156,6 +156,25 @@ public class PaymentMatcherTests
     }
 
     [Fact]
+    public void A_rule_without_suggestion_for_the_booking_does_not_hide_other_rules_or_the_history()
+    {
+        var property = Guid.NewGuid();
+        var history = new[] { new ExpenseHistory(IbanA, "Stadtwerke", "betrkv-11", property, null, true) };
+        // matches the income booking but only knows expenses: no suggestion for it
+        var expenseOnly = new MatchRule("Stadtwerke Ausgabe", RuleAction.Expense) { CounterpartyContains = "Stadtwerke", CostType = "betrkv-02", PropertyId = property, Priority = 10 };
+        var ignore = new MatchRule("Stadtwerke ignorieren", RuleAction.Ignore) { CounterpartyContains = "Stadtwerke", Priority = 20 };
+
+        var income = new MatchInput(new DateOnly(2026, 3, 5), 40m, "Stadtwerke Musterstadt", IbanA, "Erstattung");
+        var next = Assert.Single(PaymentMatcher.Suggest(income, new MatchContext([expenseOnly, ignore], [], history)));
+        Assert.Equal(SuggestionKind.Ignore, next.Kind);
+
+        var expense = income with { Amount = -40m };
+        var other = new MatchRule("Nur Miete", RuleAction.Lease) { CounterpartyContains = "Stadtwerke", LeaseId = Guid.NewGuid(), Priority = 10 };
+        var fromHistory = Assert.Single(PaymentMatcher.Suggest(expense, new MatchContext([other], [], history)));
+        Assert.Equal("betrkv-11", fromHistory.CostType);
+    }
+
+    [Fact]
     public void Expense_without_rule_uses_earlier_assignment_of_the_same_payee()
     {
         var property = Guid.NewGuid();

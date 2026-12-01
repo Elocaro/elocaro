@@ -41,6 +41,19 @@ public sealed class AssignmentPartForm
 
     public AssignmentPartForm Copy() => (AssignmentPartForm)MemberwiseClone();
 
+    /// <summary>Checks the required target of a part before it is added (the service checks again).</summary>
+    public Application.Common.Result Validate(bool income)
+    {
+        if (ReversedPaymentId is not null || LoanId is not null || !string.IsNullOrEmpty(Target) || (!string.IsNullOrWhiteSpace(CostType) && PropertyId is not null))
+        {
+            return new Application.Common.Result(true, []);
+        }
+
+        return Application.Common.Result.Failed(income
+            ? "Bitte ein Mietverhältnis oder eine Forderung wählen, oder für eine Kostenerstattung Kostenart und Objekt angeben."
+            : "Bitte Kostenart und Objekt wählen, eine Rücklastschrift oder ein Darlehen zuordnen, oder einen Mieter für die Auszahlung wählen.");
+    }
+
     public AssignmentPartInput ToInput()
     {
         Guid? lease = null;

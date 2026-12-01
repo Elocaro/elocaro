@@ -14,7 +14,7 @@
         <AppSelect T="Guid?" Value="accountId" ValueChanged="OnAccountChanged" Label="Konto" Items="accountIds" Text="AccountText" EmptyText="Alle Konten" />
         <AppSelect T="TransactionStatus?" Value="status" ValueChanged="OnStatusChanged" Label="Status" Items="statuses" Text="@(v => v is { } s ? Labels.From(s) : "")" EmptyText="Alle" />
         <AppTextField Value="@search" Label="Suche" Type="search" Placeholder="Name, IBAN, Verwendungszweck" Immediate="true" DebounceMilliseconds="300" OnDebounced="OnSearchChanged" Clearable="true" />
-        <AppCheckBox Value="withoutReceipt" ValueChanged="OnWithoutReceiptChanged" Label="Zahlungen ohne Beleg" />
+        <AppCheckBox Value="withoutReceipt" ValueChanged="OnWithoutReceiptChanged" Label="Ausgaben, deren Beleg keine Datei hat" />
     </div>
 
     @if (transactions is { Count: 0 })
@@ -136,6 +136,7 @@
             return;
         }
 
+        errors = null;
         var done = new List<Guid>();
         foreach (var id in ids)
         {
@@ -151,7 +152,13 @@
             }
         }
 
-        selected.Clear();
+        // After an error the unprocessed transactions stay selected.
+        selected.ExceptWith(done);
+        if (errors is null)
+        {
+            selected.Clear();
+        }
+
         await LoadAsync();
         if (done.Count > 0)
         {

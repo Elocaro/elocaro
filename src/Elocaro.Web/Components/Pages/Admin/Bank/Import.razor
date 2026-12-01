@@ -34,6 +34,10 @@ else
         <p>
             <strong>@newItem neue Umsätze</strong>@(preview.Rows.Count - newItem > 0 ? $", {preview.Rows.Count - newItem} schon vorhanden (werden übersprungen)" : "").
         </p>
+        @if (newItem == 0 && preview.DifferentIban is null)
+        {
+            <Notice Level="NoticeLevel.Info">Alle Umsätze dieser Datei sind bereits importiert, es gibt nichts zu tun. Mit „Verwerfen“ entfernen Sie die Vorschau.</Notice>
+        }
         @foreach (var hint in preview.Hints)
         {
             <p class="small">@hint</p>

@@ -5,11 +5,13 @@ using Elocaro.Application.Receipts;
 using Elocaro.Domain.Bank;
 using Elocaro.Domain.Bank.Matching;
 using Elocaro.Domain.Common;
+using Elocaro.Domain.Datev;
 using Elocaro.Domain.Finance;
 using Elocaro.Domain.Leases;
 using Elocaro.Domain.People;
 using Elocaro.Domain.Properties;
 using Elocaro.Domain.Receipts;
+using Elocaro.Domain.Statements;
 using Elocaro.Domain.Tax;
 using Elocaro.Infrastructure.Common;
 using Elocaro.Infrastructure.Finance;
@@ -224,6 +226,52 @@ internal sealed class PaymentAssignment(ElocaroDbContext db) : IPaymentAssignmen
             return transaction.Id;
         });
 
+    public async Task<IReadOnlyList<string>> UnassignImpactAsync(Guid transactionId, CancellationToken cancellationToken = default)
+    {
+        var assignments = await db.Set<TransactionAssignment>().AsNoTracking().Where(a => a.TransactionId == transactionId).ToListAsync(cancellationToken);
+        var impact = new List<string>();
+        var paymentIds = assignments.Where(a => a.PaymentId is not null).Select(a => a.PaymentId!.Value).ToList();
+        var payments = await db.Set<Payment>().AsNoTracking().Where(z => paymentIds.Contains(z.Id)).ToListAsync(cancellationToken);
+        var itemIds = assignments.Where(a => a.CostItemId is not null).Select(a => a.CostItemId!.Value).ToList();
+
+        // DATEV: the export keys are bound to the payment (and claim) or the cost item; after a new assignment they would be exported a second time.
+        var keys = await db.Set<DatevExportedItem>().AsNoTracking().Select(k => k.SourceKey).ToListAsync(cancellationToken);
+        var exported = payments.Count(z => keys.Any(k => k.StartsWith($"payment:{z.Id}:", StringComparison.Ordinal) || k == $"payout:{z.Id}"))
+            + itemIds.Count(id => keys.Contains($"cost:{id}"));
+        if (exported > 0)
+        {
+            impact.Add($"{exported} Buchung(en) stehen schon in einem DATEV-Export. Nach dem Rückgängigmachen und einer neuen Zuordnung erscheinen sie als neue Buchungen erneut im Export; der Steuerberater muss die alte Buchung selbst stornieren.");
+        }
+
+        // Dunning: a letter already sent was calculated with the payment.
+        foreach (var leaseId in payments.Select(z => z.LeaseId).Distinct())
+        {
+            var earliest = payments.Where(z => z.LeaseId == leaseId).Min(z => z.Date);
+            var dunnings = await db.Set<Dunning>().AsNoTracking().Where(d => d.LeaseId == leaseId && d.Status == DunningStatus.Issued && d.DecidedOn >= earliest).ToListAsync(cancellationToken);
+            if (dunnings.Count > 0)
+            {
+                var text = (await LeaseTextsAsync([leaseId], cancellationToken)).GetValueOrDefault(leaseId, "?");
+                impact.Add($"Für {text} wurde nach der Zahlung schon gemahnt (zuletzt am {dunnings.Max(d => d.DecidedOn)!.Value.ToString("dd.MM.yyyy", German)}). Die Forderung wird wieder offen, die Mahnung bleibt unverändert.");
+            }
+        }
+
+        // Statements: released statements of the property that cover the billing period of a cost item.
+        if (itemIds.Count > 0)
+        {
+            var items = await db.Set<CostItem>().AsNoTracking().Where(c => itemIds.Contains(c.Id)).ToListAsync(cancellationToken);
+            var propertyIds = items.Select(c => c.PropertyId).Distinct().ToList();
+            var statements = await db.Set<BillingStatement>().AsNoTracking().Where(s => propertyIds.Contains(s.PropertyId)).ToListAsync(cancellationToken);
+            var superseded = statements.Where(s => s.SupersedesId is not null).Select(s => s.SupersedesId!.Value).ToHashSet();
+            var affected = statements.Where(s => !superseded.Contains(s.Id) && items.Any(c => c.PropertyId == s.PropertyId && c.BillingPeriod.Overlaps(s.BillingPeriod))).ToList();
+            if (affected.Count > 0)
+            {
+                impact.Add($"Die Kostenposition(en) gehören zum Zeitraum einer freigegebenen Abrechnung ({string.Join(", ", affected.Select(s => s.BillingPeriod.ToString()))}). Deren Daten ändern sich, die Abrechnung wird nicht automatisch überholt.");
+            }
+        }
+
+        return impact;
+    }
+
     public async Task<IReadOnlyList<AssignmentView>> AssignmentsAsync(Guid transactionId, CancellationToken cancellationToken = default)
     {
         var assignments = await db.Set<TransactionAssignment>().AsNoTracking().Where(a => a.TransactionId == transactionId)
@@ -296,8 +344,10 @@ internal sealed class PaymentAssignment(ElocaroDbContext db) : IPaymentAssignmen
         var properties = await db.Set<Property>().AsNoTracking().OrderBy(o => o.Name).Select(o => new ReferenceOption(o.Id, o.Name)).ToListAsync(cancellationToken);
         var units = await db.Set<Unit>().AsNoTracking().Join(db.Set<Property>(), e => e.PropertyId, o => o.Id, (e, o) => new { e.Id, e.Name, Property = o.Name })
             .OrderBy(e => e.Property).ThenBy(e => e.Name).ToListAsync(cancellationToken);
-        var receipts = (await db.Set<Receipt>().AsNoTracking().Include(b => b.Items).OrderByDescending(b => b.InvoiceDate).Take(300).ToListAsync(cancellationToken))
-            .Where(b => b.Gross > 0 && b.Gross - b.Allocated > 0)
+        // Filter for open receipts first, then limit: fully distributed receipts must not take up places.
+        var receipts = (await db.Set<Receipt>().AsNoTracking().Include(b => b.Items)
+                .Where(b => b.Gross > 0 && b.Gross > b.Items.Sum(p => p.Amount))
+                .OrderByDescending(b => b.InvoiceDate).Take(300).ToListAsync(cancellationToken))
             .Select(b => new ReceiptOption(b.Id, $"{b.SupplierName ?? "Beleg"} · {Money(b.Gross)} vom {b.InvoiceDate.ToString("dd.MM.yyyy", German)} · offen {Money(b.Gross - b.Allocated)}", b.Gross - b.Allocated))
             .ToList();
         var loanOptions = await (from d in db.Set<Loan>().AsNoTracking()
@@ -413,7 +463,9 @@ internal sealed class PaymentAssignment(ElocaroDbContext db) : IPaymentAssignmen
             leaseId = charge.LeaseId;
         }
 
-        var lease = leaseId ?? throw new RuleViolationException("Bitte ein Mietverhältnis oder eine Kostenart wählen.");
+        var lease = leaseId ?? throw new RuleViolationException(amount > 0
+            ? "Bitte ein Mietverhältnis oder eine Forderung wählen."
+            : "Bitte eine Kostenart und ein Objekt, ein Darlehen oder für eine Auszahlung ein Mietverhältnis wählen.");
         if (!await db.Set<Lease>().AnyAsync(v => v.Id == lease, cancellationToken))
         {
             throw new RuleViolationException("Das Mietverhältnis wurde nicht gefunden.");
@@ -473,7 +525,8 @@ internal sealed class PaymentAssignment(ElocaroDbContext db) : IPaymentAssignmen
                 }
 
                 var item = await AddCostItemAsync(receipt, part, amount, transaction, cancellationToken);
-                var paidOnSet = !isNew && receipt.PaidOn is null;
+                // Instalments: the receipt counts as paid only when the cost items cover the whole gross amount.
+                var paidOnSet = !isNew && receipt.PaidOn is null && receipt.IsFullyAllocated;
                 if (paidOnSet)
                 {
                     receipt.PaidOn = transaction.BookingDate;
@@ -506,8 +559,9 @@ internal sealed class PaymentAssignment(ElocaroDbContext db) : IPaymentAssignmen
             throw new RuleViolationException("Die Einheit gehört nicht zum gewählten Objekt.");
         }
 
-        // Default: service period of the receipt, otherwise the calendar year of the booking.
-        var from = part.From ?? receipt.ServiceFrom ?? new DateOnly(transaction.BookingDate.Year, 1, 1);
+        // Default: service period of the receipt, otherwise the calendar year of the invoice (an invoice of December paid in January
+        // belongs to the old year); for a new receipt the invoice date is the booking date.
+        var from = part.From ?? receipt.ServiceFrom ?? new DateOnly(receipt.InvoiceDate.Year, 1, 1);
         var to = part.To ?? (part.From is null ? receipt.ServiceTo : null) ?? new DateOnly(from.Year, 12, 31);
         if (to < from)
         {

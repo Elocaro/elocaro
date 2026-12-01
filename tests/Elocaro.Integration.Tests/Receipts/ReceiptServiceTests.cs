@@ -85,6 +85,20 @@ public class ReceiptServiceTests(PostgresFixture postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task The_same_supplier_and_invoice_number_is_reported_as_a_probable_duplicate_but_not_blocked()
+    {
+        var input = new ReceiptInput { SupplierName = "Stadtwerke Köln", InvoiceNumber = "RE-2026/01", InvoiceDate = new DateOnly(2026, 2, 1), Gross = 120m };
+        Assert.Empty(await WithAsync(b => b.FindDuplicatesAsync(input, Ct)));
+        Validate(await WithAsync(b => b.CreateAsync(input, [], null, Ct)));
+
+        var again = new ReceiptInput { SupplierName = "stadtwerke köln", InvoiceNumber = "re-2026/01", InvoiceDate = new DateOnly(2026, 2, 3), Gross = 120m };
+        Assert.Contains("RE-2026/01", Assert.Single(await WithAsync(b => b.FindDuplicatesAsync(again, Ct))).Text, StringComparison.Ordinal);
+        Assert.Empty(await WithAsync(b => b.FindDuplicatesAsync(new ReceiptInput { SupplierName = "Stadtwerke Köln", InvoiceNumber = "RE-2026/02", InvoiceDate = new DateOnly(2026, 2, 3), Gross = 5m }, Ct)));
+        Assert.Empty(await WithAsync(b => b.FindDuplicatesAsync(new ReceiptInput { SupplierName = "Anderer", InvoiceNumber = "RE-2026/01", InvoiceDate = new DateOnly(2026, 2, 3), Gross = 5m }, Ct)));
+        Validate(await WithAsync(b => b.CreateAsync(again, [], null, Ct)));
+    }
+
+    [Fact]
     public async Task Receipt_list_filters_by_year_property_cost_type_payment_and_split()
     {
         var propertyTax = await ReceiptAsync("Stadt Köln", new DateOnly(2026, 2, 15), 480m, "betrkv-01", house, paid: new DateOnly(2026, 2, 15));

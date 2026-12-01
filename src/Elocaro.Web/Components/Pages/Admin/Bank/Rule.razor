@@ -8,7 +8,7 @@
 @inject Confirmations Confirm
 
 <InteractiveShell>
-    <PageHeader Title="@(Id is null ? "Regel anlegen" : "Regel bearbeiten")" Subtitle="Eine Regel ordnet passende Umsätze künftig automatisch zu, z. B. jede Zahlung der Stadt Köln der Grundsteuer." Back="/verwaltung/bank/regeln" BackText="Alle Regeln" />
+    <PageHeader Title="@(Id is null ? "Regel anlegen" : "Regel bearbeiten")" Subtitle="Eine Regel schlägt für passende Umsätze künftig die Zuordnung vor; Sie bestätigen sie, z. B. jede Zahlung der Stadt Köln der Grundsteuer." Back="/verwaltung/bank/regeln" BackText="Alle Regeln" />
 
     <ErrorList Errors="errors" />
 
@@ -37,12 +37,18 @@
 
             <h2>Ziel</h2>
             <div class="form-grid">
-                <AppSelect @bind-Value="data.Action" Label="Zuordnen als" Items="Enum.GetValues<RuleAction>()" Text="@(v => Labels.From(v))" Hint="Nicht benötigte Angaben werden verworfen." />
+                <AppSelect @bind-Value="data.Action" Label="Zuordnen als" Items="Enum.GetValues<RuleAction>()" Text="@(v => Labels.From(v))" Hint="Es erscheinen nur die Angaben, die zur Aktion gehören." />
+                @if (data.Action == RuleAction.Expense)
+                {
                 <CostTypeSelect @bind-Value="data.CostType" Label="Kostenart (Ausgabe)" EmptyText="–" />
                 <OptionSelect @bind-Value="data.PropertyId" Label="Objekt (Ausgabe)" Options="options.Properties.Select(o => (o.Id, o.Name)).ToList()" />
                 <OptionSelect @bind-Value="data.UnitId" Label="Nur Einheit (Ausgabe)" Options="options.Units.Select(o => (o.Id, o.Name)).ToList()" />
                 <AppSelect T="bool?" @bind-Value="data.Allocable" Label="Umlagefähig (Ausgabe)" Items="allocableChoices" Text="@(v => v switch { true => "ja", false => "nein", _ => "nach Kostenart" })" EmptyText="nach Kostenart" />
+                }
+                @if (data.Action == RuleAction.Lease)
+                {
                 <OptionSelect @bind-Value="data.LeaseId" Label="Mietverhältnis (Miete)" Options="options.Leases.Select(o => (o.Id, o.Text)).ToList()" />
+                }
             </div>
             <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" Disabled="@gate.Busy">Speichern</MudButton>
         </EditForm>

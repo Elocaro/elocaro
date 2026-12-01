@@ -106,6 +106,27 @@ internal sealed class ReceiptService(ElocaroDbContext db, IReceiptTransactions t
             await transactions.ForReceiptAsync(id, cancellationToken));
     }
 
+    public async Task<IReadOnlyList<DuplicateReceipt>> FindDuplicatesAsync(ReceiptInput data, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(data);
+        var number = TrimToNull(data.InvoiceNumber) is { } n ? EscapeLike(n) : null;
+        var name = TrimToNull(data.SupplierName) is { } sn ? EscapeLike(sn) : null;
+        var supplierId = data.SupplierId;
+        if (number is null || (supplierId is null && name is null))
+        {
+            return [];
+        }
+
+        var found = await db.Set<Receipt>().AsNoTracking()
+            .Where(r => r.InvoiceNumber != null && EF.Functions.ILike(r.InvoiceNumber, number)
+                && ((supplierId != null && r.SupplierId == supplierId) || (name != null && r.SupplierName != null && EF.Functions.ILike(r.SupplierName, name))))
+            .OrderByDescending(r => r.InvoiceDate).Take(5).ToListAsync(cancellationToken);
+        return found.Select(r => new DuplicateReceipt(r.Id,
+            $"{r.SupplierName ?? "Beleg"}, Rechnung {r.InvoiceNumber} vom {r.InvoiceDate.ToString("dd.MM.yyyy", System.Globalization.CultureInfo.GetCultureInfo("de-DE"))} über {r.Gross.ToString("N2", System.Globalization.CultureInfo.GetCultureInfo("de-DE"))} €")).ToList();
+    }
+
+    private static string EscapeLike(string text) => text.Replace(@"\", @"\\", StringComparison.Ordinal).Replace("%", @"\%", StringComparison.Ordinal).Replace("_", @"\_", StringComparison.Ordinal);
+
     public Task<Result> CreateAsync(ReceiptInput data, IReadOnlyList<Guid> fileIds, CostItemInput? position = null, CancellationToken cancellationToken = default) =>
         CreateWithItemsAsync(data, fileIds, position is null ? [] : [position], cancellationToken);
 

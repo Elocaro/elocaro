@@ -30,6 +30,12 @@ public interface IPaymentAssignment
     /// <summary>Reverts payments, cost items and receipts created by the assignment; the transaction is open again.</summary>
     Task<Result> UnassignAsync(Guid transactionId, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Consequences of undoing the assignment that the user should know before confirming: already exported to DATEV,
+    /// dunned claims, released statements that use a cost item. Empty if there are none.
+    /// </summary>
+    Task<IReadOnlyList<string>> UnassignImpactAsync(Guid transactionId, CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<AssignmentView>> AssignmentsAsync(Guid transactionId, CancellationToken cancellationToken = default);
 
     Task<AssignmentOptions> OptionsAsync(CancellationToken cancellationToken = default);

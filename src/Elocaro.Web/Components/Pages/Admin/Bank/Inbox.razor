@@ -152,21 +152,35 @@
     private async Task AcceptAllAsync()
     {
         var certain = Certain;
-        if (!await Confirm.AskAsync("Vorschläge bestätigen", $"{certain.Count} Umsätze über zusammen {Format.Money(certain.Sum(r => r.Transaction.Amount))} werden wie vorgeschlagen zugeordnet.", "Ja, alle bestätigen"))
+        var ignored = certain.Count(r => r.Suggestion is { Kind: Elocaro.Domain.Bank.Matching.SuggestionKind.Ignore });
+        var text = $"{certain.Count} Umsätze über zusammen {Format.Money(certain.Sum(r => r.Transaction.Amount))} werden wie vorgeschlagen zugeordnet"
+            + (ignored > 0 ? $": {certain.Count - ignored} zugeordnet, {ignored} ignoriert." : ".");
+        if (!await Confirm.AskAsync("Vorschläge bestätigen", text, "Ja, alle bestätigen"))
         {
             return;
         }
 
         var failed = new List<string>();
+        var accepted = 0;
         foreach (var row in certain)
         {
-            failed.AddRange((await Assignment.AcceptAsync(row.Transaction.Id, 0)).Errors);
+            var result = await Assignment.AcceptAsync(row.Transaction.Id, 0);
+            if (result.Succeeded)
+            {
+                accepted++;
+            }
+            else
+            {
+                var u = row.Transaction;
+                var label = $"Umsatz vom {Format.Date(u.BookingDate)} über {Format.Money(u.Amount)}{(string.IsNullOrWhiteSpace(u.CounterpartyName) ? "" : $" ({u.CounterpartyName})")}";
+                failed.AddRange(result.Errors.Select(e => $"{label}: {e}"));
+            }
         }
 
         errors = failed.Count == 0 ? null : failed;
-        if (failed.Count == 0)
+        if (accepted > 0)
         {
-            Notify.Success($"{certain.Count} Vorschläge wurden übernommen.");
+            Notify.Success(accepted == certain.Count ? $"{certain.Count} Vorschläge wurden übernommen." : $"{accepted} von {certain.Count} Vorschlägen wurden übernommen, die übrigen stehen unten als Fehler.");
         }
 
         await LoadAsync();

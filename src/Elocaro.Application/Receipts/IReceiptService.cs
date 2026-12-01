@@ -11,6 +11,12 @@ public interface IReceiptService
 
     Task<ReceiptDetails?> GetAsync(Guid id, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Descriptions of receipts with the same supplier and invoice number (a probable double entry, e.g. mail inbox and manual
+    /// entry). Only a warning, never a block: some suppliers reuse numbers. Empty without invoice number.
+    /// </summary>
+    Task<IReadOnlyList<DuplicateReceipt>> FindDuplicatesAsync(ReceiptInput data, CancellationToken cancellationToken = default);
+
     /// <summary>Creates the receipt for already stored files, optionally right away with one item for the whole amount.</summary>
     Task<Result> CreateAsync(ReceiptInput data, IReadOnlyList<Guid> fileIds, CostItemInput? position = null, CancellationToken cancellationToken = default);
 
@@ -183,3 +189,6 @@ public sealed record ReceiptOptions(IReadOnlyList<ReferenceOption> Suppliers, IR
 public sealed record SubtypeOption(Guid Id, string CostType, string Name);
 
 public sealed record ReferenceOption(Guid Id, string Name);
+
+/// <summary>An existing receipt with the same supplier and invoice number as a receipt about to be created.</summary>
+public sealed record DuplicateReceipt(Guid Id, string Text);

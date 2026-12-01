@@ -94,13 +94,16 @@ public static class PaymentMatcher
         var result = new List<MatchSuggestion>();
         var months = TextMatching.Months(transaction.Purpose, transaction.BookingDate);
 
-        var rule = context.Rules.OrderBy(r => r.Priority).FirstOrDefault(r => r.Matches(transaction));
-        if (rule is not null)
+        // The first matching rule that yields a suggestion wins: a rule that matches but has nothing to suggest for this
+        // booking (e.g. an income rule with the action expense) must not hide lower-ranked rules and the history.
+        MatchSuggestion? fromRule = null;
+        foreach (var candidate in context.Rules.OrderBy(r => r.Priority).Where(r => r.Matches(transaction)))
         {
-            var fromRule = FromRule(rule, transaction, context, months);
+            fromRule = FromRule(candidate, transaction, context, months);
             if (fromRule is not null)
             {
                 result.Add(fromRule);
+                break;
             }
         }
 
@@ -115,7 +118,7 @@ public static class PaymentMatcher
         else if (transaction.Amount < 0)
         {
             result.AddRange(ReturnedDebits(transaction, context));
-            if (rule is null && result.Count == 0 && FromHistory(transaction, context.History) is { } history)
+            if (fromRule is null && result.Count == 0 && FromHistory(transaction, context.History) is { } history)
             {
                 result.Add(history);
             }
