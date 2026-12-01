@@ -38,6 +38,10 @@ public static class LoanCalculator
 {
     private const int MaxPayments = 1200;
 
+    /// <summary>The part of a loan-related amount (interest, one-off costs) that counts as income-related expense: amount × rental share, rounded to cents.</summary>
+    public static decimal RentalShare(decimal amount, decimal sharePercent) =>
+        Math.Round(amount * sharePercent / 100m, 2, MidpointRounding.AwayFromZero);
+
     /// <summary>Instalment for a given initial repayment rate (percent of the principal per year), as banks quote it.</summary>
     public static decimal InstalmentFor(decimal principal, decimal interestRatePercent, decimal initialRepaymentPercent, int monthsPerPeriod = 1) =>
         Math.Round(principal * (interestRatePercent + initialRepaymentPercent) / 100m * monthsPerPeriod / 12m, 2, MidpointRounding.AwayFromZero);

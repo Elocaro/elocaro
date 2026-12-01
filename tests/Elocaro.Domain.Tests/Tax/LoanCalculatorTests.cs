@@ -10,6 +10,15 @@ public class LoanCalculatorTests
     private static readonly LoanTerms Terms = new(200_000m, new DateOnly(2024, 1, 1), new DateOnly(2024, 2, 1), 3.6m, 1_000m);
 
     [Fact]
+    public void One_off_costs_count_with_the_rental_share_of_the_loan()
+    {
+        Assert.Equal(1_000m, LoanCalculator.RentalShare(2_000m, 50m));
+        Assert.Equal(2_000m, LoanCalculator.RentalShare(2_000m, 100m));
+        Assert.Equal(111.10m, LoanCalculator.RentalShare(333.33m, 33.33m));
+        Assert.Equal(0m, LoanCalculator.RentalShare(2_000m, 0m));
+    }
+
+    [Fact]
     public void First_instalments_match_hand_calculation()
     {
         var plan = LoanCalculator.Calculate(Terms, []);

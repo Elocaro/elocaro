@@ -122,7 +122,7 @@ public class LoanServiceTests(PostgresFixture postgres) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Expenses_apply_the_share_and_add_one_off_costs()
+    public async Task Expenses_apply_the_rental_share_to_interest_and_one_off_costs()
     {
         var id = (await WithAsync(s => s.CreateAsync(Input(share: 50m), Ct))).Id!.Value;
         await WithAsync(s => s.SaveCertificateAsync(id, new CertificateInput { Year = 2024, Interest = 6_000m }, Ct));
@@ -131,8 +131,8 @@ public class LoanServiceTests(PostgresFixture postgres) : IAsyncLifetime
         var expenses = await WithAsync(s => s.ExpensesAsync(propertyId, 2024, Ct));
 
         Assert.Equal(3_000m, expenses.Interest);
-        Assert.Equal(2_000m, expenses.OneOffCosts);
-        Assert.Equal(5_000m, expenses.Total);
+        Assert.Equal(1_000m, expenses.OneOffCosts);
+        Assert.Equal(4_000m, expenses.Total);
         Assert.Equal(0m, (await WithAsync(s => s.ExpensesAsync(propertyId, 2030, Ct))).OneOffCosts);
     }
 

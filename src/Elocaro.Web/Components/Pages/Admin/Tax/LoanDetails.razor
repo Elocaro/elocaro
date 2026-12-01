@@ -141,7 +141,7 @@ else
 
         <section>
             <h2>Finanzierungskosten</h2>
-            <p class="small">Einmalige Kosten wie Disagio, Bereitstellungszinsen oder Grundschuldbestellung sind im Zahlungsjahr Werbungskosten.</p>
+            <p class="small">Einmalige Kosten wie Disagio, Bereitstellungszinsen oder Grundschuldbestellung sind im Zahlungsjahr Werbungskosten, wie die Zinsen aber nur mit dem Anteil Vermietung dieses Darlehens (@Format.Number(detail.Input.SharePercent ?? 100m) %).</p>
             @if (detail.Costs.Count > 0)
             {
                     <div class="table-wrapper">

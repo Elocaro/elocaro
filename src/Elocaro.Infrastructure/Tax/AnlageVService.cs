@@ -66,9 +66,14 @@ internal sealed class AnlageVService(
             postings.Add(new AnlageVPosting(AnlageVCategory.Interest, yearEnd, "Darlehenszinsen (anteilig Vermietung)", financing.Interest, AnlageVSource.Loan, propertyId));
         }
 
+        if (financing.Interest != 0 && postings.Any(p => p.Category == AnlageVCategory.Interest && p.Source == AnlageVSource.Receipt))
+        {
+            warnings.Add("Schuldzinsen sind im Jahr sowohl als Beleg der Kostenart „Schuldzinsen“ als auch über ein Darlehen erfasst und zählen doppelt. Bitte eines davon entfernen.");
+        }
+
         if (financing.OneOffCosts != 0)
         {
-            postings.Add(new AnlageVPosting(AnlageVCategory.FinancingCosts, yearEnd, "Finanzierungskosten (Einmalkosten)", financing.OneOffCosts, AnlageVSource.Loan, propertyId));
+            postings.Add(new AnlageVPosting(AnlageVCategory.FinancingCosts, yearEnd, "Finanzierungskosten (Einmalkosten, anteilig Vermietung)", financing.OneOffCosts, AnlageVSource.Loan, propertyId));
         }
 
         var lines = (await GetMappingAsync(year, cancellationToken)).ToDictionary(m => m.Category, m => m.LineNumber);

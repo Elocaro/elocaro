@@ -246,9 +246,12 @@ internal sealed class LoanService(ElocaroDbContext db, ILoanBookings bookings) :
             repayment += Math.Round((row?.Repayment ?? 0m) * loan.SharePercent / 100m, 2, MidpointRounding.AwayFromZero);
         }
 
-        var oneOff = await db.Set<FinancingCost>().AsNoTracking()
+        // One-off costs count with the rental share of their loan, like the interest; costs without a loan count in full.
+        var oneOffCosts = await db.Set<FinancingCost>().AsNoTracking()
             .Where(k => k.PropertyId == propertyId && k.Date.Year == year)
-            .SumAsync(k => k.Amount, cancellationToken);
+            .ToListAsync(cancellationToken);
+        var sharesByLoan = loans.ToDictionary(d => d.Id, d => d.SharePercent);
+        var oneOff = oneOffCosts.Sum(k => LoanCalculator.RentalShare(k.Amount, k.LoanId is { } id && sharesByLoan.TryGetValue(id, out var share) ? share : 100m));
         return new FinancingExpenses(interest, oneOff, repayment);
     }
 

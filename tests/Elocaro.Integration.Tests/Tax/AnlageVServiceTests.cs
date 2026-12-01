@@ -86,6 +86,32 @@ public class AnlageVServiceTests(PostgresFixture postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Interest_as_receipt_and_as_loan_in_the_same_year_is_warned_about_and_not_changed()
+    {
+        await AddReceiptAsync("schuldzinsen", 700m, new DateOnly(2026, 6, 1));
+        await using (var scope = environment.Services.CreateAsyncScope())
+        {
+            var loanService = scope.ServiceProvider.GetRequiredService<ILoanService>();
+            Validate(await loanService.CreateAsync(new LoanInput
+            {
+                PropertyId = propertyId,
+                Bank = "Sparkasse",
+                Principal = 100_000m,
+                DisbursementDate = new DateOnly(2026, 1, 1),
+                FirstPaymentDate = new DateOnly(2026, 2, 1),
+                InterestRatePercent = 3.6m,
+                Instalment = 500m,
+                SharePercent = 100m,
+            }, Ct));
+        }
+
+        var report = await ReportAsync(2026);
+
+        Assert.Contains(report.Warnings, w => w.Contains("Schuldzinsen", StringComparison.Ordinal) && w.Contains("doppelt", StringComparison.Ordinal));
+        Assert.Equal(2, report.Result.Expenses.Single(l => l.Info.Category == AnlageVCategory.Interest).Postings.Count);
+    }
+
+    [Fact]
     public async Task A_paid_modernisation_receipt_is_reported_as_missing_instead_of_vanishing_silently()
     {
         await AddReceiptAsync("modernisierung", 5_000m, new DateOnly(2026, 4, 1));
