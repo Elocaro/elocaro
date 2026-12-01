@@ -243,7 +243,26 @@ internal sealed class PersonService(
             return Result.Failed("Die Person ist mit Verträgen oder anderen Vorgängen verknüpft. Nach Ablauf der Aufbewahrungsfrist kann sie anonymisiert werden.");
         }
 
-        return await WithPersonAsync(id, person => db.Remove(person), cancellationToken);
+        // The sign-in account (e-mail, display name) goes with the person; its sessions end with it.
+        var userId = await db.Set<Person>().AsNoTracking().Where(p => p.Id == id).Select(p => p.UserId).SingleOrDefaultAsync(cancellationToken);
+        var account = userId is { } uid ? await userManager.FindByIdAsync(uid.ToString()) : null;
+        if (account is not null && await userManager.IsInRoleAsync(account, Roles.Admin)
+            && !(await userManager.GetUsersInRoleAsync(Roles.Admin)).Any(a => a.Id != account.Id && !a.Locked))
+        {
+            return Result.Failed("Das Benutzerkonto der Person ist das des letzten aktiven Administrators und kann nicht gelöscht werden.");
+        }
+
+        var result = await WithPersonAsync(id, person => db.Remove(person), cancellationToken);
+        if (result.Succeeded && account is not null)
+        {
+            var deleted = await userManager.DeleteAsync(account);
+            if (!deleted.Succeeded)
+            {
+                throw new InvalidOperationException("Account could not be deleted: " + string.Join(", ", deleted.Errors.Select(e => e.Code)));
+            }
+        }
+
+        return result;
     }
 
     public async Task<IReadOnlyList<PersonOption>> OptionsAsync(CancellationToken cancellationToken = default)

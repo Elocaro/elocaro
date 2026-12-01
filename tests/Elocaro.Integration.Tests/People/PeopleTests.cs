@@ -278,6 +278,54 @@ public class PeopleTests(PostgresFixture postgres) : IAsyncLifetime
         Assert.Empty(await WithAsync(v => v.SearchAsync(new PersonQuery(), Ct)));
     }
 
+    [Fact]
+    public async Task Anonymize_is_refused_within_the_retention_period_and_names_the_earliest_day()
+    {
+        var anna = await AnnaAsync();
+        references.Add(new PersonRelation(anna, "Mieter", "Wohnung 1", false, Today.AddYears(-3)));
+
+        var result = await WithPrivacyAsync(d => d.AnonymizeAsync(anna, Ct));
+
+        Assert.False(result.Succeeded);
+        Assert.Contains("Aufbewahrungsfrist", result.Errors.Single(), StringComparison.Ordinal);
+        Assert.Equal(Today.AddYears(-3).AddYears(10).AddDays(1), await WithPrivacyAsync(d => d.EarliestAnonymizationAsync(anna, Ct)));
+        Assert.Null((await WithAsync(v => v.GetAsync(anna, Ct)))!.AnonymizedAt);
+
+        // After the retention period the same call goes through.
+        environment.Clock.Advance(TimeSpan.FromDays(366 * 8));
+        Validate(await WithPrivacyAsync(d => d.AnonymizeAsync(anna, Ct)));
+    }
+
+    [Fact]
+    public async Task Anonymize_and_delete_remove_the_user_account_of_the_person()
+    {
+        var anna = await AnnaAsync();
+        Validate(await WithAsync(v => v.SetUpAccessAsync(anna, Ct)));
+        var annaUser = (await WithAsync(v => v.GetAsync(anna, Ct)))!.Access!.Email;
+        var other = Validate(await WithAsync(v => v.CreateAsync(new PersonInput { LastName = "Ohne Bezug", Email = "ohne@example.de" }, null, Ct)));
+        Validate(await WithAsync(v => v.SetUpAccessAsync(other, Ct)));
+        Assert.Equal(2, await UserCountAsync());
+
+        Validate(await WithPrivacyAsync(d => d.AnonymizeAsync(anna, Ct)));
+        Assert.Equal(1, await UserCountAsync());
+        Assert.False(await UserExistsAsync(annaUser!));
+
+        Validate(await WithAsync(v => v.DeleteAsync(other, Ct)));
+        Assert.Equal(0, await UserCountAsync());
+    }
+
+    private async Task<int> UserCountAsync()
+    {
+        await using var scope = environment.Services.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<ElocaroDbContext>().Users.CountAsync(Ct);
+    }
+
+    private async Task<bool> UserExistsAsync(string email)
+    {
+        await using var scope = environment.Services.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<ElocaroDbContext>().Users.AnyAsync(u => u.Email == email, Ct);
+    }
+
     private async Task<Guid> AnnaAsync()
     {
         var id = Validate(await WithAsync(v => v.CreateAsync(

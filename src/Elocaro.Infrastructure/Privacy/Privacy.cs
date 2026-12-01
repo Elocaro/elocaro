@@ -109,7 +109,7 @@ internal sealed class Privacy(
             }
 
             var lastReference = own.Max(b => b.EndsOn);
-            if (lastReference is { } end && end.AddYears(options.Value.RetentionYears) < today)
+            if (lastReference is { } end && RetentionExpired(end, today))
             {
                 suggestions.Add(new(person.Id, name,
                     string.Create(CultureInfo.InvariantCulture, $"Letzter Bezug endete am {end:dd.MM.yyyy}, Aufbewahrungsfrist ({options.Value.RetentionYears} Jahre) abgelaufen."),
@@ -120,11 +120,28 @@ internal sealed class Privacy(
         return suggestions.OrderBy(v => v.LastRelation ?? DateOnly.MinValue).ToList();
     }
 
+    public async Task<DateOnly?> EarliestAnonymizationAsync(Guid personId, CancellationToken cancellationToken = default)
+    {
+        var own = await ReferencesAsync([personId], cancellationToken);
+        return own.Count == 0 || own.Any(b => b.Active) || own.Max(b => b.EndsOn) is not { } end ? null : end.AddYears(options.Value.RetentionYears).AddDays(1);
+    }
+
+    /// <summary>The one rule for both the suggestion list and the anonymization itself: the last relation ended more than the retention period ago.</summary>
+    private bool RetentionExpired(DateOnly lastReferenceEnd, DateOnly today) => lastReferenceEnd.AddYears(options.Value.RetentionYears) < today;
+
     public async Task<Result> AnonymizeAsync(Guid personId, CancellationToken cancellationToken = default)
     {
-        if ((await ReferencesAsync([personId], cancellationToken)).Any(b => b.Active))
+        var own = await ReferencesAsync([personId], cancellationToken);
+        if (own.Any(b => b.Active))
         {
             return Result.Failed("Die Person hat noch aktive Verträge oder Vorgänge und kann nicht anonymisiert werden.");
+        }
+
+        // Receipts and claims must be kept for the retention period (§ 147 AO, § 257 HGB); no shortcut for a request for erasure before that.
+        if (own.Max(b => b.EndsOn) is { } lastEnd && !RetentionExpired(lastEnd, GermanTime.Today(clock.GetUtcNow())))
+        {
+            return Result.Failed(string.Create(CultureInfo.InvariantCulture,
+                $"Die Aufbewahrungsfrist läuft noch: Der letzte Bezug endete am {lastEnd:dd.MM.yyyy}, anonymisiert werden kann frühestens ab {lastEnd.AddYears(options.Value.RetentionYears).AddDays(1):dd.MM.yyyy} ({options.Value.RetentionYears} Jahre, § 147 AO, § 257 HGB)."));
         }
 
         var person = await db.Set<Person>().Include(p => p.Addresses).Include(p => p.BankDetails).AsSplitQuery()
@@ -139,6 +156,14 @@ internal sealed class Privacy(
             return Result.Failed("Die Person ist bereits anonymisiert.");
         }
 
+        var accountId = person.UserId;
+        if (accountId is { } lastAdminCheck && await userManager.FindByIdAsync(lastAdminCheck.ToString()) is { } account
+            && await userManager.IsInRoleAsync(account, Roles.Admin)
+            && !(await userManager.GetUsersInRoleAsync(Roles.Admin)).Any(a => a.Id != account.Id && !a.Locked))
+        {
+            return Result.Failed("Das Benutzerkonto der Person ist das des letzten aktiven Administrators und kann nicht gelöscht werden.");
+        }
+
         // Read before the person loses the address.
         var mailAddresses = await PersonMails.AddressesAsync(db, personId, cancellationToken);
 
@@ -151,12 +176,29 @@ internal sealed class Privacy(
 
         await db.SaveChangesAsync(cancellationToken);
 
+        // The sign-in account (e-mail, display name) goes with the person; without the account all sessions end.
+        if (accountId is { } userId && await userManager.FindByIdAsync(userId.ToString()) is { } user)
+        {
+            var deleted = await userManager.DeleteAsync(user);
+            if (!deleted.Succeeded)
+            {
+                throw new InvalidOperationException("Account could not be deleted: " + string.Join(", ", deleted.Errors.Select(e => e.Code)));
+            }
+
+            db.Add(new AuditEntry(clock.GetUtcNow(), currentUser.Identifier, nameof(ApplicationUser), userId, AuditAction.Deleted, "[]", "Benutzerkonto bei Anonymisierung gelöscht (DSGVO)"));
+        }
+
         // Soft-deleted addresses/accounts still contained the data: remove them permanently,
         // as well as the old values in the change log (the "who changed what and when" record is kept).
         var addresses = db.Set<PersonAddress>().IgnoreQueryFilters().Where(a => a.PersonId == personId);
         var accounts = db.Set<BankDetails>().IgnoreQueryFilters().Where(b => b.PersonId == personId);
         var ids = await addresses.Select(a => a.Id).Concat(accounts.Select(b => b.Id)).ToListAsync(cancellationToken);
         ids.Add(personId);
+        if (accountId is { } accountEntityId)
+        {
+            ids.Add(accountEntityId);
+        }
+
         await addresses.ExecuteDeleteAsync(cancellationToken);
         await accounts.ExecuteDeleteAsync(cancellationToken);
         await db.Set<AuditEntry>()

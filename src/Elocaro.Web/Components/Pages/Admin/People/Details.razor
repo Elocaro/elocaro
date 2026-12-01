@@ -8,6 +8,7 @@
 @inject Notifier Notify
 @inject Confirmations Confirm
 @inject NavigationManager Navigation
+@inject TimeProvider Clock
 
 <InteractiveShell>
 @if (!loaded)
@@ -220,8 +221,15 @@ else
         }
         else
         {
-            <p class="small">Nach Ablauf der Aufbewahrungsfrist erscheint die Person unter <a href="/verwaltung/datenschutz">Datenschutz</a> zur Anonymisierung.</p>
-            <MudButton Variant="Variant.Outlined" Color="Color.Error" OnClick="AnonymizeAsync">Jetzt anonymisieren</MudButton>
+            @if (earliestAnonymization is { } earliest && earliest > Elocaro.Domain.Common.GermanTime.Today(Clock.GetUtcNow()))
+            {
+                <p class="small">Die Aufbewahrungsfrist läuft noch: Die Person kann frühestens ab dem @Format.Date(earliest) anonymisiert werden. Dann erscheint sie unter <a href="/verwaltung/datenschutz">Datenschutz</a> zur Anonymisierung.</p>
+            }
+            else
+            {
+                <p class="small">Die Aufbewahrungsfrist ist abgelaufen. Die Person erscheint unter <a href="/verwaltung/datenschutz">Datenschutz</a> zur Anonymisierung.</p>
+                <MudButton Variant="Variant.Outlined" Color="Color.Error" OnClick="AnonymizeAsync">Jetzt anonymisieren</MudButton>
+            }
         }
     </section>
     </MudTabPanel>
@@ -234,6 +242,7 @@ else
 
 @code {
     private PersonDetails? person;
+    private DateOnly? earliestAnonymization;
     private PersonInput data = new();
     private MudTabs? tabs;
     private IReadOnlyList<string>? errors;
@@ -261,6 +270,7 @@ else
     private async Task LoadAsync()
     {
         person = await Admin.GetAsync(Id);
+        earliestAnonymization = person is null ? null : await Privacy.EarliestAnonymizationAsync(Id);
         data = person?.Data ?? new();
         loaded = true;
     }
@@ -317,7 +327,7 @@ else
     {
         if (await Confirm.AskAsync(
             "Person anonymisieren",
-            "Name, Kontaktdaten, Anschriften, IBANs und die Werte im Änderungsprotokoll werden endgültig entfernt. Das lässt sich nicht rückgängig machen. Aufbewahrungspflichten beachten.",
+            "Name, Kontaktdaten, Anschriften, IBANs und die Werte im Änderungsprotokoll werden endgültig entfernt, das Benutzerkonto (Anmeldung, E-Mail-Adresse) wird gelöscht und alle Sitzungen werden beendet. Das lässt sich nicht rückgängig machen. Buchungen und Belege bleiben für die Aufbewahrungspflicht (§ 147 AO, § 257 HGB) erhalten.",
             "Ja, endgültig anonymisieren"))
         {
             await ExecuteAsync(Privacy.AnonymizeAsync(Id), "Die Person wurde anonymisiert.");

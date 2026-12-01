@@ -12,8 +12,14 @@ public interface IPrivacyService
     Task<IReadOnlyList<AnonymizationSuggestion>> SuggestionsAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Permanently removes name, contact data, addresses, IBANs and the values in the change log.
-    /// Only possible without active references (e.g. running leases).
+    /// The first day on which the person may be anonymized because the retention period of the last relation has expired
+    /// (<c>null</c> = no restriction by a period: no relation, an active one - that blocks otherwise - or none with an end date).
+    /// </summary>
+    Task<DateOnly?> EarliestAnonymizationAsync(Guid personId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Permanently removes name, contact data, addresses, IBANs and the values in the change log, and deletes the user account
+    /// (ending its sessions). Only possible without active references (e.g. running leases) and after the retention period.
     /// </summary>
     Task<Result> AnonymizeAsync(Guid personId, CancellationToken cancellationToken = default);
 }
