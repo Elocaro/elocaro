@@ -105,6 +105,20 @@ public class ContractSignaturesTests(PostgresFixture postgres, GotenbergFixture 
     }
 
     [Fact]
+    public async Task Two_tenants_signing_at_the_same_time_close_the_contract_exactly_once()
+    {
+        var links = (await WithAsync<IContractSignatures, SignatureLinks>(s => s.StartAsync(contract, false, Ct))).Links;
+
+        var results = await Task.WhenAll(links.Select(link => WithAsync<IContractSignatures, SigningResult>(s => s.SignAsync(TokenOf(link), Input(link.SignerName), Evidence, Ct))));
+
+        Assert.All(results, r => Assert.True(r.Succeeded, string.Join(", ", r.Errors)));
+        Assert.Equal(1, results.Count(r => r.AllSigned));
+        Assert.All(results.Where(r => !r.AllSigned), r => Assert.Null(r.Note));
+        var row = (await WithAsync<ILeaseContracts, IReadOnlyList<ContractRow>>(c => c.ListAsync(lease, Ct))).Single(r => r.Id == contract);
+        Assert.Equal(ContractStatus.Concluded, row.Status);
+    }
+
+    [Fact]
     public async Task A_draft_with_requests_for_signature_cannot_be_replaced_or_discarded_until_the_request_is_withdrawn()
     {
         var links = (await WithAsync<IContractSignatures, SignatureLinks>(s => s.StartAsync(contract, false, Ct))).Links;

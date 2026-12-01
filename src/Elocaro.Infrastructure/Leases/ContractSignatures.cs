@@ -181,11 +181,20 @@ internal sealed class ContractSignatures(
                 signatureFile = (await files.SaveAsync(stream, "unterschrift.png", cancellationToken)).Id;
             }
 
-            request.Sign(clock.GetUtcNow(), input.TypedName ?? "", signatureFile, hash, evidence.IpAddress, evidence.UserAgent);
-            await db.SaveChangesAsync(cancellationToken);
+            // Signing and the "everyone has signed" check are serialised per contract: of two simultaneous last signatures exactly one sees the others
+            // as signed and closes the contract; the other one reports its signature as one of several.
+            bool allSigned;
+            await using (var transaction = await db.Database.BeginTransactionAsync(cancellationToken))
+            {
+                var contractKey = contract.Id.ToString();
+                await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtextextended({contractKey}, 0))", cancellationToken);
+                request.Sign(clock.GetUtcNow(), input.TypedName ?? "", signatureFile, hash, evidence.IpAddress, evidence.UserAgent);
+                await db.SaveChangesAsync(cancellationToken);
+                allSigned = !await db.Set<SignatureRequest>().AsNoTracking().AnyAsync(s => s.ContractId == contract.Id && s.SignedAt == null, cancellationToken);
+                await transaction.CommitAsync(cancellationToken);
+            }
 
-            var all = await db.Set<SignatureRequest>().AsNoTracking().Where(s => s.ContractId == contract.Id).ToListAsync(cancellationToken);
-            if (all.Any(s => !s.IsSigned))
+            if (!allSigned)
             {
                 return new SigningResult(true, [], false);
             }
