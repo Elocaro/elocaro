@@ -39,13 +39,17 @@ else if (candidates is not null)
                         var id = "pick-" + candidate.Key.Replace(':', '-');
                         <tr>
                             <td>
-                                <input type="checkbox" class="row-select" id="@id" name="auswahl" value="@candidate.Key" disabled="@(candidate.Problem is not null)" aria-label="@($"{candidate.Tenant}, Miete vom {Format.Date(candidate.Due)}, {Format.Money(candidate.Amount)} auswählen")" />
+                                <input type="checkbox" class="row-select" id="@id" name="auswahl" value="@candidate.Key" disabled="@(candidate.Problem is not null || candidate.InFile is not null)" aria-label="@($"{candidate.Tenant}, Miete vom {Format.Date(candidate.Due)}, {Format.Money(candidate.Amount)} auswählen")" />
                             </td>
                             <td>@candidate.Tenant</td>
                             <td>@candidate.RentalUnit</td>
                             <td>@Format.Date(candidate.Due)</td>
                             <td>
-                                @if (candidate.Problem is { } problem)
+                                @if (candidate.InFile is { } inFile)
+                                {
+                                    <span class="small">Bereits in Datei vom @Format.Day(inFile.CreatedAt) (Einzug am @Format.Date(inFile.ExecutionDate))</span>
+                                }
+                                else if (candidate.Problem is { } problem)
                                 {
                                     <span class="small field-error">@problem</span>
                                 }
@@ -71,6 +75,29 @@ else if (candidates is not null)
             <button type="submit" class="button button-primary">Lastschriftdatei herunterladen</button>
         </section>
     </form>
+
+    @if (files.Count > 0)
+    {
+        <section aria-labelledby="files-heading">
+            <h2 id="files-heading">Bereits erstellte Dateien</h2>
+            <p class="help">Diese Mieten stecken in einer Datei und werden nicht noch einmal angeboten. Haben Sie die Datei nicht bei der Bank eingereicht, verwerfen Sie sie hier; danach sind die Mieten wieder wählbar.</p>
+            <form method="post" action="@PaymentFileEndpoint.DiscardPath" data-enhance="false">
+                <AntiforgeryToken />
+                <input type="hidden" name="zurueck" value="/verwaltung/finanzen/lastschriften" />
+                <ul class="plain-list">
+                    @foreach (var file in files)
+                    {
+                        <li>
+                            Datei vom @Format.Day(file.CreatedAt), Einzug am @Format.Date(file.ExecutionDate)
+                            <RowConfirm Name="datei" Value="@file.Id" Text="Als nicht eingereicht verwerfen" ConfirmText="Ja, verwerfen"
+                                        Question="Die Mieten in dieser Datei können danach erneut eingezogen werden. Das ist nur richtig, wenn die Datei nicht bei der Bank eingereicht wurde."
+                                        Label="@($"Datei vom {Format.Day(file.CreatedAt)} verwerfen")" />
+                        </li>
+                    }
+                </ul>
+            </form>
+        </section>
+    }
 }
 
 @code {
@@ -86,5 +113,11 @@ else if (candidates is not null)
     /// <summary>The next due date that is still ahead, otherwise tomorrow.</summary>
     private DateOnly Suggested => candidates?.Where(c => c.Due >= Tomorrow).Select(c => (DateOnly?)c.Due).Min() ?? Tomorrow;
 
-    protected override async Task OnInitializedAsync() => candidates = await Debits.CandidatesAsync();
+    private IReadOnlyList<PaymentFileRef> files = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        candidates = await Debits.CandidatesAsync();
+        files = [.. candidates.Select(c => c.InFile).OfType<PaymentFileRef>().DistinctBy(f => f.Id).OrderByDescending(f => f.CreatedAt)];
+    }
 }

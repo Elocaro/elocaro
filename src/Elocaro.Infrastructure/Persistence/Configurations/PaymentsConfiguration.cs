@@ -22,3 +22,27 @@ internal sealed class DirectDebitMandateConfiguration : IEntityTypeConfiguration
         builder.HasIndex(m => m.Reference).IsUnique().HasFilter("NOT deleted");
     }
 }
+
+internal sealed class PaymentFileConfiguration : IEntityTypeConfiguration<PaymentFile>
+{
+    public void Configure(EntityTypeBuilder<PaymentFile> builder)
+    {
+        builder.ToTable("payment_files");
+        builder.Property(f => f.Kind).HasConversion<string>().HasMaxLength(20);
+        builder.Property(f => f.FileName).HasMaxLength(200);
+        builder.HasMany(f => f.Items).WithOne().HasForeignKey(i => i.PaymentFileId).OnDelete(DeleteBehavior.Cascade);
+        builder.Navigation(f => f.Items).UsePropertyAccessMode(PropertyAccessMode.Field);
+    }
+}
+
+internal sealed class PaymentFileItemConfiguration : IEntityTypeConfiguration<PaymentFileItem>
+{
+    public void Configure(EntityTypeBuilder<PaymentFileItem> builder)
+    {
+        builder.ToTable("payment_file_items");
+        builder.Property(i => i.Key).HasMaxLength(100);
+        builder.Property(i => i.Amount).HasPrecision(12, 2);
+        builder.HasIndex(i => i.Key);
+        builder.HasIndex(i => i.PaymentFileId);
+    }
+}

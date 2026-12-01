@@ -74,7 +74,10 @@ public sealed class DirectDebitMandate : Entity
     /// <summary>A core mandate lapses 36 months after its last collection (or, without any, after the signature): then a new mandate is needed.</summary>
     public DateOnly ExpiresOn => (LastCollectedOn is { } last && last > SignedOn ? last : SignedOn).AddMonths(ExpiryMonths);
 
-    public bool IsActiveOn(DateOnly day) => SignedOn <= day && day < ExpiresOn && (RevokedOn is null || RevokedOn > day);
+    /// <summary>A one-off mandate (OOFF) is used up by its first collection.</summary>
+    public bool IsUsedUp => Sequence == MandateSequence.OneOff && LastCollectedOn is not null;
+
+    public bool IsActiveOn(DateOnly day) => SignedOn <= day && day < ExpiresOn && (RevokedOn is null || RevokedOn > day) && !IsUsedUp;
 
     /// <summary>Remembers a collection; only a later day than the known one counts.</summary>
     public void RecordCollection(DateOnly day) => LastCollectedOn = LastCollectedOn is { } last && last >= day ? last : day;

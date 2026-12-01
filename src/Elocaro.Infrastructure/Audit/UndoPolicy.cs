@@ -47,7 +47,7 @@ public static class UndoPolicy
             "OutgoingMail", "StatementDispatch", "ConsumptionInformationDispatch", "SignatureRequest", "PushMessage", "PushSubscription", "PushKeys",
             "BankAccount", "BankDetails", "BankImport", "DatevExport", "DatevExportedItem", "BackupSetting", "GoogleClientSetting", "EmergencyFolder",
             "StoredFile", "DocumentRead", "NoticeRead", "ReadingReminder", "DeadlineReminder", "LegalReferenceCheck", "HandoverProtocol", "ContactChangeRequest",
-            "TicketAccessLink", "SelfDisclosure", "ViewingLink", "ReadingReport", "StatementReminderDismissal", "StatementReceiptShare", "LeaseContract");
+            "TicketAccessLink", "SelfDisclosure", "ViewingLink", "ReadingReport", "StatementReminderDismissal", "StatementReceiptShare", "LeaseContract", "PaymentFile", "PaymentFileItem");
         return result;
     }
 

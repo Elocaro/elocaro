@@ -1,3 +1,5 @@
+using Elocaro.Application.Common;
+
 namespace Elocaro.Application.Payments;
 
 /// <summary>
@@ -35,7 +37,21 @@ public enum PaymentSource
 /// <param name="DueOn">Due date of the receipt, if there is one.</param>
 /// <param name="Problem">Why it cannot be put into a file yet (German), otherwise <c>null</c>.</param>
 /// <param name="Notice">A hint to check before paying (German), otherwise <c>null</c>.</param>
-public sealed record PaymentCandidate(string Key, PaymentSource Source, string Payee, string Purpose, string Reference, decimal Amount, DateOnly? DueOn, string? Problem, string? Notice = null);
+/// <param name="InFile">The file this payment is already in (not discarded); then it cannot be chosen again.</param>
+public sealed record PaymentCandidate(string Key, PaymentSource Source, string Payee, string Purpose, string Reference, decimal Amount, DateOnly? DueOn, string? Problem, string? Notice = null, PaymentFileRef? InFile = null);
+
+/// <summary>A SEPA file Elocaro built earlier: when, and for which execution day.</summary>
+public sealed record PaymentFileRef(Guid Id, DateTimeOffset CreatedAt, DateOnly ExecutionDate);
+
+/// <summary>
+/// The SEPA files built so far. Elocaro does not know whether a file was uploaded: what is in a file counts as submitted until the file is discarded
+/// or the bank import has settled the item.
+/// </summary>
+public interface IPaymentFiles
+{
+    /// <summary>The landlord did not submit the file: its items (and a used-up one-off mandate) are free again.</summary>
+    Task<Result> DiscardAsync(Guid fileId, CancellationToken cancellationToken = default);
+}
 
 public sealed record PaymentOrderResult(bool Succeeded, IReadOnlyList<string> Errors, string? FileName = null, byte[]? Content = null, int Count = 0, decimal Total = 0m)
 {

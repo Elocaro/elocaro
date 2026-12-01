@@ -17,7 +17,7 @@ partial class ElocaroDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261130235407_PaymentInternalNote";
+    public override string LastMigrationId => "20261130235553_PaymentFiles";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -5565,6 +5565,131 @@ partial class ElocaroDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("direct_debit_mandates");
             });
 
+        modelBuilder.Entity("Elocaro.Domain.Payments.PaymentFile", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("CreatedBy")
+                    .HasMaxLength(256)
+                    .HasColumnType("character varying(256)")
+                    .HasColumnName("created_by");
+
+                b.Property<bool>("Deleted")
+                    .HasColumnType("boolean")
+                    .HasColumnName("deleted");
+
+                b.Property<DateTimeOffset?>("DiscardedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("discarded_at");
+
+                b.Property<DateOnly>("ExecutionDate")
+                    .HasColumnType("date")
+                    .HasColumnName("execution_date");
+
+                b.Property<string>("FileName")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("file_name");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("kind");
+
+                b.Property<DateTimeOffset?>("ModifiedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("modified_at");
+
+                b.Property<string>("ModifiedBy")
+                    .HasMaxLength(256)
+                    .HasColumnType("character varying(256)")
+                    .HasColumnName("modified_by");
+
+                b.Property<uint>("Version")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
+
+                b.HasKey("Id")
+                    .HasName("pk_payment_files");
+
+                b.ToTable("payment_files");
+            });
+
+        modelBuilder.Entity("Elocaro.Domain.Payments.PaymentFileItem", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<decimal>("Amount")
+                    .HasPrecision(12, 2)
+                    .HasColumnType("numeric(12,2)")
+                    .HasColumnName("amount");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("CreatedBy")
+                    .HasMaxLength(256)
+                    .HasColumnType("character varying(256)")
+                    .HasColumnName("created_by");
+
+                b.Property<bool>("Deleted")
+                    .HasColumnType("boolean")
+                    .HasColumnName("deleted");
+
+                b.Property<string>("Key")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("key");
+
+                b.Property<Guid?>("MandateId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("mandate_id");
+
+                b.Property<DateTimeOffset?>("ModifiedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("modified_at");
+
+                b.Property<string>("ModifiedBy")
+                    .HasMaxLength(256)
+                    .HasColumnType("character varying(256)")
+                    .HasColumnName("modified_by");
+
+                b.Property<Guid>("PaymentFileId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("payment_file_id");
+
+                b.Property<uint>("Version")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
+
+                b.HasKey("Id")
+                    .HasName("pk_payment_file_items");
+
+                b.HasIndex("Key")
+                    .HasDatabaseName("ix_payment_file_items_key");
+
+                b.HasIndex("PaymentFileId")
+                    .HasDatabaseName("ix_payment_file_items_payment_file_id");
+
+                b.ToTable("payment_file_items");
+            });
+
         modelBuilder.Entity("Elocaro.Domain.People.BankDetails", b =>
             {
                 b.Property<Guid>("Id")
@@ -10488,6 +10613,16 @@ partial class ElocaroDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_direct_debit_mandates_lease_lease_id");
             });
 
+        modelBuilder.Entity("Elocaro.Domain.Payments.PaymentFileItem", b =>
+            {
+                b.HasOne("Elocaro.Domain.Payments.PaymentFile", null)
+                    .WithMany("Items")
+                    .HasForeignKey("PaymentFileId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_payment_file_items_payment_files_payment_file_id");
+            });
+
         modelBuilder.Entity("Elocaro.Domain.People.BankDetails", b =>
             {
                 b.HasOne("Elocaro.Domain.People.Person", null)
@@ -11173,6 +11308,11 @@ partial class ElocaroDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("Elocaro.Domain.OperatingCosts.SupplyContract", b =>
             {
                 b.Navigation("Tariffs");
+            });
+
+        modelBuilder.Entity("Elocaro.Domain.Payments.PaymentFile", b =>
+            {
+                b.Navigation("Items");
             });
 
         modelBuilder.Entity("Elocaro.Domain.People.Person", b =>

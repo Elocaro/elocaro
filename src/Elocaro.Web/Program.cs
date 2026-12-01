@@ -85,6 +85,7 @@ app.MapRentPotentialEndpoint();
 app.MapKeyFiguresEndpoint();
 app.MapPaymentOrderEndpoint();
 app.MapDirectDebitEndpoint();
+app.MapPaymentFileEndpoint();
 app.MapExposeEndpoint();
 app.MapImportTemplateEndpoint();
 app.MapCareChecksEndpoint();

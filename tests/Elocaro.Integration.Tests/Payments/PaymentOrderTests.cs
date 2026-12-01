@@ -123,6 +123,25 @@ public class PaymentOrderTests(PostgresFixture postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_payment_in_a_file_is_not_offered_again_until_the_file_is_discarded()
+    {
+        var first = await With<IPaymentOrders, PaymentOrderResult>(s => s.CreateFileAsync([$"receipt:{receipt}"], Today, Ct));
+        Assert.True(first.Succeeded, string.Join(", ", first.Errors));
+
+        var listed = Assert.Single(await With<IPaymentOrders, IReadOnlyList<PaymentCandidate>>(s => s.CandidatesAsync(Ct)), c => c.Key == $"receipt:{receipt}");
+        Assert.NotNull(listed.InFile);
+        var again = await With<IPaymentOrders, PaymentOrderResult>(s => s.CreateFileAsync([$"receipt:{receipt}"], Today, Ct));
+        Assert.False(again.Succeeded);
+        Assert.Contains("bereits in der Datei", again.Errors.Single(), StringComparison.Ordinal);
+
+        Validate(await With<IPaymentFiles, Result>(s => s.DiscardAsync(listed.InFile!.Id, Ct)));
+        Assert.False((await With<IPaymentFiles, Result>(s => s.DiscardAsync(listed.InFile!.Id, Ct))).Succeeded);
+
+        Assert.Null(Assert.Single(await With<IPaymentOrders, IReadOnlyList<PaymentCandidate>>(s => s.CandidatesAsync(Ct)), c => c.Key == $"receipt:{receipt}").InFile);
+        Assert.True((await With<IPaymentOrders, PaymentOrderResult>(s => s.CreateFileAsync([$"receipt:{receipt}"], Today, Ct))).Succeeded);
+    }
+
+    [Fact]
     public async Task A_past_date_an_unknown_choice_and_a_missing_account_of_the_landlord_are_refused()
     {
         Assert.False((await With<IPaymentOrders, PaymentOrderResult>(s => s.CreateFileAsync([$"receipt:{receipt}"], Today.AddDays(-1), Ct))).Succeeded);

@@ -60,6 +60,11 @@ internal sealed class PaymentOrders(
                 return PaymentOrderResult.Failed($"{item.Candidate.Payee}: {problem}");
             }
 
+            if (item.Candidate.InFile is { } inFile)
+            {
+                return PaymentOrderResult.Failed($"{item.Candidate.Payee}: {item.Candidate.Reference} ist bereits in der Datei vom {GermanTime.Today(inFile.CreatedAt):dd.MM.yyyy}. Wurde sie nicht eingereicht, verwerfen Sie die Datei zuerst.");
+            }
+
             chosen.Add(item);
         }
 
@@ -88,7 +93,10 @@ internal sealed class PaymentOrders(
         }
 
         var total = chosen.Sum(i => i.Candidate.Amount);
-        return new PaymentOrderResult(true, [], $"ueberweisungen-{executionDate:yyyy-MM-dd}.xml", file, chosen.Count, total);
+        var fileName = $"ueberweisungen-{executionDate:yyyy-MM-dd}.xml";
+        db.Add(new PaymentFile(PaymentFileKind.CreditTransfer, executionDate, fileName, chosen.Select(i => new PaymentFileItem(i.Candidate.Key, i.Candidate.Amount))));
+        await db.SaveChangesAsync(cancellationToken);
+        return new PaymentOrderResult(true, [], fileName, file, chosen.Count, total);
     }
 
     private async Task<List<Item>> AllAsync(CancellationToken cancellationToken)
@@ -96,6 +104,8 @@ internal sealed class PaymentOrders(
         var items = new List<Item>();
         items.AddRange(await ReceiptsAsync(cancellationToken));
         items.AddRange(await LeaseItemsAsync(cancellationToken));
+        var inFiles = await PaymentFiles.ActiveAsync(db, PaymentFileKind.CreditTransfer, cancellationToken);
+        items = [.. items.Select(i => i with { Candidate = i.Candidate with { InFile = PaymentFiles.Find(inFiles, i.Candidate.Key, i.Candidate.Amount) } })];
         return [.. items.OrderBy(i => i.Candidate.DueOn ?? DateOnly.MaxValue).ThenBy(i => i.Candidate.Payee, StringComparer.CurrentCultureIgnoreCase)];
     }
 

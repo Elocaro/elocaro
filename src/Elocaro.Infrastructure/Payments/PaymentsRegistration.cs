@@ -11,6 +11,7 @@ internal static class PaymentsRegistration
         services.AddScoped<IPaymentOrders, PaymentOrders>();
         services.AddScoped<IDirectDebitMandates, DirectDebitMandates>();
         services.AddScoped<IDirectDebits, DirectDebits>();
+        services.AddScoped<IPaymentFiles, PaymentFiles>();
         return services;
     }
 }

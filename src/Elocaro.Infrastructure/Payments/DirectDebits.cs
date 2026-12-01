@@ -62,12 +62,23 @@ internal sealed class DirectDebits(
                 return PaymentOrderResult.Failed($"{item.Candidate.Tenant}: {problem}");
             }
 
+            if (item.Candidate.InFile is { } inFile)
+            {
+                return PaymentOrderResult.Failed($"{item.Candidate.Tenant}: Die Miete vom {item.Candidate.Due:dd.MM.yyyy} ist bereits in der Datei vom {GermanTime.Today(inFile.CreatedAt):dd.MM.yyyy}. Wurde sie nicht eingereicht, verwerfen Sie die Datei zuerst.");
+            }
+
             if (item.Candidate.Due > collectionDate)
             {
                 return PaymentOrderResult.Failed($"{item.Candidate.Tenant}: Die Miete ist erst am {item.Candidate.Due:dd.MM.yyyy} fällig, der Einzugstag liegt davor.");
             }
 
             chosen.Add(item);
+        }
+
+        var oneOff = chosen.Where(i => i.Mandate!.Sequence == MandateSequence.OneOff).GroupBy(i => i.Mandate!.Id).FirstOrDefault(g => g.Count() > 1);
+        if (oneOff is not null)
+        {
+            return PaymentOrderResult.Failed($"{oneOff.First().Candidate.Tenant}: Ein Einmal-Mandat gilt nur für einen Einzug; es kann nicht für mehrere Mieten in einer Datei verwendet werden.");
         }
 
         var profile = await profiles.GetAsync(cancellationToken);
@@ -109,6 +120,8 @@ internal sealed class DirectDebits(
             mandate.RecordCollection(collectionDate);
         }
 
+        var fileName = $"lastschriften-{collectionDate:yyyy-MM-dd}.xml";
+        db.Add(new PaymentFile(PaymentFileKind.DirectDebit, collectionDate, fileName, chosen.Select(i => new PaymentFileItem(i.Candidate.Key, i.Candidate.Amount, i.Mandate!.Id))));
         await db.SaveChangesAsync(cancellationToken);
 
         return new PaymentOrderResult(true, [], $"lastschriften-{collectionDate:yyyy-MM-dd}.xml", file, chosen.Count, chosen.Sum(i => i.Candidate.Amount));
@@ -122,6 +135,7 @@ internal sealed class DirectDebits(
         var debitLeases = await db.Set<Lease>().AsNoTracking().Where(l => l.PaymentMethod == PaymentMethod.DirectDebit).Select(l => l.Id).ToListAsync(cancellationToken);
         var leaseIds = debitLeases.Concat(mandates.Where(m => m.IsActiveOn(horizon) || m.IsActiveOn(today)).Select(m => m.LeaseId)).Distinct().ToList();
         var names = (await leases.ListAsync(false, cancellationToken)).ToDictionary(l => l.Id);
+        var inFiles = await PaymentFiles.ActiveAsync(db, PaymentFileKind.DirectDebit, cancellationToken);
         var result = new List<Item>();
         foreach (var leaseId in leaseIds)
         {
@@ -134,9 +148,14 @@ internal sealed class DirectDebits(
             foreach (var group in rents.OrderBy(g => g.Key))
             {
                 var mandate = mandates.Where(m => m.LeaseId == leaseId && m.IsActiveOn(group.Key)).OrderByDescending(m => m.SignedOn).FirstOrDefault();
-                var problem = mandate is null ? "Es gibt kein gültiges SEPA-Mandat für den Fälligkeitstag, oder es ist abgelaufen: Ein Mandat verfällt 36 Monate nach dem letzten Einzug (Geld → Bank → Lastschrift-Mandate)." : null;
+                var usedUp = mandate is null && mandates.Any(m => m.LeaseId == leaseId && m.IsUsedUp && m.SignedOn <= group.Key);
+                var problem = mandate is not null ? null
+                    : usedUp ? "Das Einmal-Mandat wurde bereits für einen Einzug verwendet. Für einen weiteren Einzug braucht es ein neues Mandat (Geld → Bank → Lastschrift-Mandate)."
+                    : "Es gibt kein gültiges SEPA-Mandat für den Fälligkeitstag, oder es ist abgelaufen: Ein Mandat verfällt 36 Monate nach dem letzten Einzug (Geld → Bank → Lastschrift-Mandate).";
+                var key = $"debit:{leaseId}:{group.Key:yyyy-MM-dd}";
+                var amount = group.Sum(e => e.Open!.Value);
                 result.Add(new Item(
-                    new DebitCandidate($"debit:{leaseId}:{group.Key:yyyy-MM-dd}", leaseId, lease.Tenant, lease.RentalUnit, mandate?.Reference, group.Sum(e => e.Open!.Value), group.Key, problem), mandate));
+                    new DebitCandidate(key, leaseId, lease.Tenant, lease.RentalUnit, mandate?.Reference, amount, group.Key, problem, PaymentFiles.Find(inFiles, key, amount)), mandate));
             }
         }
 

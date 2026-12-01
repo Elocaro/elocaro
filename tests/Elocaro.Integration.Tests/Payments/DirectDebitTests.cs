@@ -128,6 +128,51 @@ public class DirectDebitTests(PostgresFixture postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_rent_in_a_file_is_not_offered_again_until_the_file_is_discarded()
+    {
+        Validate(await With<IDirectDebitMandates, Result>(s => s.CreateAsync(lease, Mandate(), Ct)));
+        var next = (await With<IDirectDebits, IReadOnlyList<DebitCandidate>>(s => s.CandidatesAsync(Ct))).Single(c => c.Due.Month == 12);
+        Assert.Null(next.InFile);
+        Assert.True((await With<IDirectDebits, PaymentOrderResult>(s => s.CreateFileAsync([next.Key], next.Due, Ct))).Succeeded);
+
+        var listed = (await With<IDirectDebits, IReadOnlyList<DebitCandidate>>(s => s.CandidatesAsync(Ct))).Single(c => c.Due.Month == 12);
+        Assert.NotNull(listed.InFile);
+        var again = await With<IDirectDebits, PaymentOrderResult>(s => s.CreateFileAsync([next.Key], next.Due, Ct));
+        Assert.False(again.Succeeded);
+        Assert.Contains("bereits in der Datei", again.Errors.Single(), StringComparison.Ordinal);
+
+        Validate(await With<IPaymentFiles, Result>(s => s.DiscardAsync(listed.InFile!.Id, Ct)));
+
+        Assert.Null((await With<IDirectDebits, IReadOnlyList<DebitCandidate>>(s => s.CandidatesAsync(Ct))).Single(c => c.Due.Month == 12).InFile);
+        Assert.True((await With<IDirectDebits, PaymentOrderResult>(s => s.CreateFileAsync([next.Key], next.Due, Ct))).Succeeded);
+    }
+
+    [Fact]
+    public async Task A_one_off_mandate_is_used_up_by_its_first_collection_and_free_again_after_the_file_is_discarded()
+    {
+        var input = Mandate("MND-OOFF");
+        input.Sequence = MandateSequence.OneOff;
+        Validate(await With<IDirectDebitMandates, Result>(s => s.CreateAsync(lease, input, Ct)));
+        var candidates = await With<IDirectDebits, IReadOnlyList<DebitCandidate>>(s => s.CandidatesAsync(Ct));
+        var first = candidates.Single(c => c.Due.Month == 12);
+
+        var both = await With<IDirectDebits, PaymentOrderResult>(s => s.CreateFileAsync([first.Key, candidates.First(c => c.Due.Month != 12).Key], candidates.Max(c => c.Due), Ct));
+        Assert.False(both.Succeeded);
+        Assert.Contains("Einmal-Mandat", both.Errors.Single(), StringComparison.Ordinal);
+
+        Assert.True((await With<IDirectDebits, PaymentOrderResult>(s => s.CreateFileAsync([first.Key], first.Due, Ct))).Succeeded);
+
+        var after = await With<IDirectDebits, IReadOnlyList<DebitCandidate>>(s => s.CandidatesAsync(Ct));
+        var other = after.First(c => c.InFile is null);
+        Assert.Contains("Einmal-Mandat", other.Problem, StringComparison.Ordinal);
+        Assert.False((await With<IDirectDebits, PaymentOrderResult>(s => s.CreateFileAsync([other.Key], other.Due, Ct))).Succeeded);
+
+        Validate(await With<IPaymentFiles, Result>(s => s.DiscardAsync(after.First(c => c.InFile is not null).InFile!.Id, Ct)));
+
+        Assert.All(await With<IDirectDebits, IReadOnlyList<DebitCandidate>>(s => s.CandidatesAsync(Ct)), c => Assert.Null(c.Problem));
+    }
+
+    [Fact]
     public async Task Without_the_creditor_id_in_the_profile_no_file_is_made()
     {
         Validate(await With<IDirectDebitMandates, Result>(s => s.CreateAsync(lease, Mandate(), Ct)));

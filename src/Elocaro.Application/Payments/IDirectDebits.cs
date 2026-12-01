@@ -87,11 +87,13 @@ public interface IDirectDebits
 
     /// <summary>
     /// The file for the chosen candidates (their <see cref="DebitCandidate.Key"/>). Amount, account and mandate are read again from the data. The collection date
-    /// has to be at least one day away and not before the due date. Every person whose IBAN goes into the file is logged as an access.
+    /// has to be at least one day away and not before the due date. A rent that is already in a file that was not discarded is refused, and a one-off mandate
+    /// is used up by its first collection. Every person whose IBAN goes into the file is logged as an access.
     /// </summary>
     Task<PaymentOrderResult> CreateFileAsync(IReadOnlyList<string> keys, DateOnly collectionDate, CancellationToken cancellationToken = default);
 }
 
 /// <param name="Key">Stable identification for the selection: <c>debit:{leaseId}:{due}</c>.</param>
 /// <param name="Problem">Why it cannot be put into a file yet (German), otherwise <c>null</c>.</param>
-public sealed record DebitCandidate(string Key, Guid LeaseId, string Tenant, string RentalUnit, string? MandateReference, decimal Amount, DateOnly Due, string? Problem);
+/// <param name="InFile">The file this rent is already in (not discarded); then it cannot be chosen again.</param>
+public sealed record DebitCandidate(string Key, Guid LeaseId, string Tenant, string RentalUnit, string? MandateReference, decimal Amount, DateOnly Due, string? Problem, PaymentFileRef? InFile = null);
