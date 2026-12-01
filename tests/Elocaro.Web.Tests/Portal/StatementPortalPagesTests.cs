@@ -47,7 +47,7 @@ public class StatementPortalPagesTests(PostgresFixture postgres) : AccountTestBa
         var page = await setup.Tenant.GetAsync($"/portal/abrechnungen/{setup.OwnDispatch}", followRedirects: false);
         Assert.Equal(HttpStatusCode.OK, page.Status);
         var text = page.TextWithStreaming;
-        Assert.Contains("1.000,00 € nach Wohnfläche: Ihr Anteil 600,00 €", text, StringComparison.Ordinal);
+        Assert.Contains("Gesamtkosten 1.000,00 €, verteilt nach Wohnfläche. Ihr Anteil: 600,00 €", text, StringComparison.Ordinal);
         Assert.Contains("Vergleich mit dem Vorjahr", text, StringComparison.Ordinal);
         Assert.Contains("Für das Vorjahr liegt keine an Sie versendete Abrechnung vor.", text, StringComparison.Ordinal);
         Assert.Contains("ersetzt keinen förmlichen Einwand", text, StringComparison.Ordinal);

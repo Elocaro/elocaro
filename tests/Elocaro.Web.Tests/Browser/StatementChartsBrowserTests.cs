@@ -291,7 +291,7 @@ public class StatementChartsEdgeCaseBrowserTests(PostgresFixture postgres) : Bro
             new(Extreme, Guid.Empty, Guid.Empty, "Wohnung 1", "Lindenweg 3", Period.CalendarYear(2026), 1, new DateOnly(2027, 2, 1), balance, null, false);
 
         private static PortalStatementLine Line(string costType, string name, decimal share) =>
-            new(costType, name, false, "Wohnfläche", share * 2, share, $"{share * 2:0.00} € nach Wohnfläche: Ihr Anteil {share:0.00} €", ["Ihr Anteil am Schlüssel: 60 von 100 m² (Ø 365 Tage) = 60,00 %"]);
+            new(costType, name, false, "Wohnfläche", share * 2, share, $"Gesamtkosten {share * 2:0.00} €, verteilt nach Wohnfläche. Ihr Anteil: {share:0.00} €", ["So viel entfällt auf Ihre Wohnung: 60 von 100 m² (Ø 365 Tage) = 60,00 %"]);
     }
 }
 

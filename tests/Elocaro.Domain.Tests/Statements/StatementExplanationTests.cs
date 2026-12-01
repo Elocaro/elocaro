@@ -30,7 +30,7 @@ public class StatementExplanationTests
 
         var summary = StatementExplainer.Summary(line);
 
-        Assert.Equal($"1.240,00 € nach {line.Key}: Ihr Anteil 744,00 €", summary);
+        Assert.Equal($"Gesamtkosten 1.240,00 €, verteilt nach {line.Key}. Ihr Anteil: 744,00 €", summary);
         Assert.Contains("Wohnfläche", summary, StringComparison.Ordinal);
     }
 
@@ -42,7 +42,7 @@ public class StatementExplanationTests
         var details = StatementExplainer.Details(line);
         var notAgreed = StatementExplainer.Details(line with { NotAgreed = 25m });
 
-        Assert.Equal($"Ihr Anteil am Schlüssel: {line.Basis}", Assert.Single(details));
+        Assert.Equal($"So viel entfällt auf Ihre Wohnung: {line.Basis}", Assert.Single(details));
         Assert.Contains(notAgreed, d => d.Contains("nicht vereinbart", StringComparison.Ordinal) && d.Contains("25,00 €", StringComparison.Ordinal));
     }
 
@@ -52,7 +52,7 @@ public class StatementExplanationTests
         var line = Line(Calculate(Year2026, 1000m), 1, "betrkv-01") with { Basis = "", Key = "" };
 
         Assert.Empty(StatementExplainer.Details(line));
-        Assert.DoesNotContain(" nach ", StatementExplainer.Summary(line), StringComparison.Ordinal);
+        Assert.DoesNotContain("verteilt nach", StatementExplainer.Summary(line), StringComparison.Ordinal);
     }
 
     [Fact]

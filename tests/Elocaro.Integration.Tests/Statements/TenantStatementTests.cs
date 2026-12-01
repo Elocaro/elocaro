@@ -163,7 +163,7 @@ public class TenantStatementTests(PostgresFixture postgres) : IAsyncLifetime
         // 60 of 100 m²: 600 € of the 1,000 € property tax, 300 € of the 500 € insurance.
         var tax = statement.Lines.Single(l => l.CostType == "betrkv-01");
         Assert.Equal((1000m, 600m), (tax.CostTotal, tax.Share));
-        Assert.StartsWith("1.000,00 € nach Wohnfläche: Ihr Anteil 600,00 €", tax.Summary, StringComparison.Ordinal);
+        Assert.StartsWith("Gesamtkosten 1.000,00 €, verteilt nach Wohnfläche. Ihr Anteil: 600,00 €", tax.Summary, StringComparison.Ordinal);
         Assert.Equal(900m, statement.Lines.Sum(l => l.Share));
         Assert.Equal(900m, statement.Balance); // no prepayments paid: the whole share is an additional payment
 

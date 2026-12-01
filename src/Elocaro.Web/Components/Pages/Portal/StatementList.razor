@@ -3,7 +3,7 @@
 @using Elocaro.Application.Statements
 @inject ITenantStatements Statements
 
-<PageHeader Title="Abrechnungen" Subtitle="Ihre Nebenkostenabrechnungen mit Erläuterung der einzelnen Positionen." />
+<PageHeader Title="Abrechnungen" Subtitle="Ihre Nebenkostenabrechnungen, jeweils mit Erklärung, wie sich der Betrag zusammensetzt." />
 
 @if (rows is null)
 {
@@ -41,7 +41,7 @@ else
                             }
                         </td>
                         <td>
-                            <a href="/portal/abrechnungen/@row.DispatchId">Erläuterung</a>
+                            <a href="/portal/abrechnungen/@row.DispatchId">Erklärung ansehen</a>
                             · <a href="/dateien/@row.LetterFileId" target="_blank" rel="noopener">Schreiben (PDF)</a>
                         </td>
                     </tr>

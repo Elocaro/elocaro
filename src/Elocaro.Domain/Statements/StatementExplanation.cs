@@ -9,13 +9,19 @@ namespace Elocaro.Domain.Statements;
 /// </summary>
 public static class StatementExplainer
 {
-    /// <summary>E.g. "1.240,00 € nach Wohnfläche: Ihr Anteil 248,00 €".</summary>
+    /// <summary>E.g. "Gesamtkosten 1.240,00 €, verteilt nach Wohnfläche. Ihr Anteil: 248,00 €".</summary>
     public static string Summary(TenantCostLine line)
     {
         ArgumentNullException.ThrowIfNull(line);
-        var key = string.IsNullOrWhiteSpace(line.Key) ? "" : $" nach {line.Key}";
-        return $"{GermanText.Money(line.CostTotal)}{key}: Ihr Anteil {GermanText.Money(line.Share)}";
+        var key = string.IsNullOrWhiteSpace(line.Key) ? "" : $", verteilt nach {PlainKey(line.Key)}";
+        return $"Gesamtkosten {GermanText.Money(line.CostTotal)}{key}. Ihr Anteil: {GermanText.Money(line.Share)}";
     }
+
+    /// <summary>The allocation key worded for a tenant ("Personen (Personentage)" → "Personenzahl").</summary>
+    public static string PlainKey(string key) => key
+        .Replace("Personen (Personentage)", "Personenzahl", StringComparison.Ordinal)
+        .Replace("Einheiten", "Zahl der Wohnungen", StringComparison.Ordinal)
+        .Replace("direkte Zuordnung", "direkter Zuordnung zu Ihrer Wohnung", StringComparison.Ordinal);
 
     /// <summary>Subject of a question about a statement or one of its positions, e.g. "Frage zur Abrechnung 2026: Grundsteuer".</summary>
     public static string QuestionSubject(Period billingPeriod, string? position = null)
@@ -27,19 +33,19 @@ public static class StatementExplainer
         return subject.Length > 200 ? subject[..200] : subject;
     }
 
-    /// <summary>Further sentences of the derivation: the tenant's share of the key and costs that are not charged.</summary>
+    /// <summary>Further sentences of the derivation: the tenant's part of the key and costs that are not charged.</summary>
     public static IReadOnlyList<string> Details(TenantCostLine line)
     {
         ArgumentNullException.ThrowIfNull(line);
         var details = new List<string>();
         if (!string.IsNullOrWhiteSpace(line.Basis))
         {
-            details.Add($"Ihr Anteil am Schlüssel: {line.Basis}");
+            details.Add($"So viel entfällt auf Ihre Wohnung: {line.Basis}");
         }
 
         if (line.NotAgreed > 0)
         {
-            details.Add($"Die Kostenart ist im Mietvertrag nicht vereinbart; {GermanText.Money(line.NotAgreed)} werden Ihnen nicht berechnet.");
+            details.Add($"Diese Kostenart ist in Ihrem Mietvertrag nicht vereinbart; {GermanText.Money(line.NotAgreed)} werden Ihnen nicht berechnet.");
         }
 
         return details;

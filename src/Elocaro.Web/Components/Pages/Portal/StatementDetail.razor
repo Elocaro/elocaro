@@ -13,7 +13,7 @@ else if (statement is null)
 else
 {
     var header = statement.Header;
-    <PageHeader Title="@($"Abrechnung {Format.Period(header.BillingPeriod)}")" Subtitle="@($"{header.RentalUnit} · {header.Property} · Fassung {header.Revision}")" Back="/portal/abrechnungen" BackText="Abrechnungen">
+    <PageHeader Title="@($"Abrechnung {Format.Period(header.BillingPeriod)}")" Subtitle="@($"{header.RentalUnit} · {header.Property} · {(header.Revision > 1 ? $"{header.Revision}. Fassung" : "1. Fassung")}")" Back="/portal/abrechnungen" BackText="Abrechnungen">
         <Actions>
             <a class="button button-outlined" href="/dateien/@header.LetterFileId" target="_blank" rel="noopener">Schreiben (PDF)</a>
         </Actions>
@@ -21,15 +21,15 @@ else
 
     @if (header.Superseded)
     {
-        <Notice Level="NoticeLevel.Warning" id="superseded">Diese Fassung wurde durch eine neuere Fassung ersetzt. Maßgeblich ist die neuere Fassung; Sie finden sie in der <a href="/portal/abrechnungen">Liste Ihrer Abrechnungen</a>.</Notice>
+        <Notice Level="NoticeLevel.Warning" id="superseded">Diese Fassung wurde durch eine neuere ersetzt. Es gilt die neuere Fassung; Sie finden sie in der <a href="/portal/abrechnungen">Liste Ihrer Abrechnungen</a>.</Notice>
     }
 
     @if (statement.Reason is not null)
     {
-        <Notice Level="NoticeLevel.Info" id="correction">Korrigierte Abrechnung (Fassung @header.Revision). Grund der Korrektur: @statement.Reason</Notice>
+        <Notice Level="NoticeLevel.Info" id="correction">Dies ist die @header.Revision. <HelpTerm Term="Fassung einer Abrechnung" Text="Fassung" />; sie ersetzt die vorherige. Grund der Korrektur: @statement.Reason</Notice>
     }
 
-    <p class="statement-result" id="statement-result"><span class="small">Ergebnis</span> <strong>@Labels.StatementResult(statement.Balance)</strong></p>
+    <p class="statement-result" id="statement-result"><span class="small">Unter dem Strich</span> <strong>@Labels.StatementResult(statement.Balance)</strong>@if (statement.Balance != 0m) { <text> </text><HelpTerm Term="Nachzahlung und Guthaben" Text="Was bedeutet das?" /> }</p>
 
     @if (statement.Balance != 0m)
     {
@@ -53,18 +53,22 @@ else
     </dl>
 
     <section id="calculation">
-        <h2>So wurde gerechnet</h2>
-        <p class="help">Die Angaben stammen aus der Abrechnung, die Ihnen zugesendet wurde. Zu jeder Position können Sie eine Frage stellen.</p>
+        <h2>So setzt sich Ihr Betrag zusammen</h2>
+        <p class="help">Die Angaben stammen aus der Abrechnung, die Ihnen zugesendet wurde. Jede Zeile zeigt, wie die Kosten auf die Wohnungen <HelpTerm Term="Verteilung der Kosten" Text="verteilt" /> wurden und was auf Sie entfällt. Zu jeder Position können Sie eine Frage stellen.</p>
+        <details class="explain" id="how-calculated">
+            <summary>Wie wird mein Anteil berechnet?</summary>
+            <p class="small">@Glossary.Explain("So wird Ihr Anteil berechnet")</p>
+        </details>
         <StatementCostChart Lines="@statement.Lines" />
         <div class="table-wrapper">
             <table class="data-table card-rows statement-lines">
-                <thead><tr><th>Kostenart</th><th>Rechenweg</th><th class="number">Ihr Anteil</th><th></th></tr></thead>
+                <thead><tr><th>Kostenart</th><th>So wurde gerechnet</th><th class="number">Ihr Anteil</th><th></th></tr></thead>
                 <tbody>
                     @foreach (var line in statement.Lines)
                     {
                         <tr>
                             <td>@line.Name</td>
-                            <td class="derivation" data-label="Rechenweg">
+                            <td class="derivation" data-label="So wurde gerechnet">
                                 @line.Summary
                                 @foreach (var detail in line.Details)
                                 {
@@ -136,7 +140,7 @@ else
     </section>
 
     <section id="receipts">
-        <h2>Belege</h2>
+        <h2>Rechnungen und Belege</h2>
         @if (statement.Receipts.Count == 0)
         {
             <EmptyState Compact="true" Text="Zu dieser Abrechnung hat Ihr Vermieter noch keine Belege freigegeben. Sie können die Belege nach Terminabsprache einsehen." />
@@ -169,7 +173,7 @@ else
     <section id="question">
         <h2>Fragen zur Abrechnung</h2>
         <p><a class="button" href="/portal/nachrichten/neu?abrechnung=@Id">Frage zur Abrechnung stellen</a></p>
-        <p class="help">Eine Rückfrage ersetzt keinen förmlichen Einwand. Einwendungen müssen Sie Ihrem Vermieter innerhalb von zwölf Monaten nach Zugang der Abrechnung mitteilen (§ 556 Abs. 3 BGB); diese Frist läuft auch während einer Rückfrage weiter.</p>
+        <p class="help">Eine Rückfrage ersetzt keinen förmlichen Einwand. Einwände müssen Sie Ihrem Vermieter innerhalb von zwölf Monaten nach Zugang der Abrechnung mitteilen (§ 556 Abs. 3 BGB); diese <HelpTerm Term="Frist für Einwendungen" Text="Frist" /> läuft auch während einer Rückfrage weiter.</p>
     </section>
 }
 

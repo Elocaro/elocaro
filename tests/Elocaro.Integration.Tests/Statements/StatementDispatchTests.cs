@@ -96,8 +96,8 @@ public class StatementDispatchTests(PostgresFixture postgres, GotenbergFixture g
         Assert.DoesNotContain("Heizkosten", text, StringComparison.Ordinal); // no heating part without heating costs
         Assert.Contains("1.200,00 €", text, StringComparison.Ordinal);
         Assert.Contains("Wohnfläche", text, StringComparison.Ordinal);
-        Assert.Contains("Ihr Anteil am Schlüssel", text, StringComparison.Ordinal);
-        Assert.Contains("abzüglich geleisteter Vorauszahlungen", text, StringComparison.Ordinal);
+        Assert.Contains("Ihr Teil der Verteilung", text, StringComparison.Ordinal);
+        Assert.Contains("abzüglich Ihrer geleisteten Vorauszahlungen", text, StringComparison.Ordinal);
         Assert.Contains("Nachzahlung Betriebskosten", text, StringComparison.Ordinal);
         Assert.Contains("Girocode", text, StringComparison.Ordinal); // payment due and the landlord has an IBAN
         // Inspection of receipts, due date, payment details.

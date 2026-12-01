@@ -2,35 +2,35 @@
 <p>{{ salutation }}</p>
 <p>Nachstehend erhalten Sie die Abrechnung der {{ if has_operating }}Betriebskosten{{ if has_heating }} und Heizkosten{{ end }}{{ else }}Heizkosten{{ end }} für Ihr Mietverhältnis ({{ rental_unit }}) für den Abrechnungszeitraum vom <strong>{{ date period_from }}</strong> bis zum <strong>{{ date period_to }}</strong>{{ if tenancy_from }} (Ihre Mietzeit in diesem Zeitraum: {{ date tenancy_from }} bis {{ date tenancy_to }}, {{ days }} Tage){{ end }}.</p>
 {{~ if correction ~}}
-<p><strong>Korrigierte Abrechnung (Fassung {{ correction.revision }}).</strong> Diese Abrechnung ersetzt die bisherige Fassung. Grund der Korrektur: {{ correction.reason }}</p>
+<p><strong>Korrigierte Abrechnung (Fassung {{ correction.revision }}).</strong> Dies ist die {{ correction.revision }}. Fassung; sie ersetzt die vorherige. Grund der Korrektur: {{ correction.reason }}</p>
 {{~ end ~}}
 
 {{~ if has_operating ~}}
 <h2>1. Betriebskosten</h2>
 <table>
-  <thead><tr><th>Kostenart</th><th>Verteilerschlüssel</th><th class="number">Gesamtkosten</th><th>Ihr Anteil am Schlüssel</th><th class="number">Ihr Anteil</th></tr></thead>
+  <thead><tr><th>Kostenart</th><th>Verteilung nach</th><th class="number">Gesamtkosten</th><th>Ihr Teil der Verteilung</th><th class="number">Ihr Anteil</th></tr></thead>
   <tbody>
   {{~ for l in operating_lines ~}}
     <tr><td>{{ l.name }}</td><td>{{ l.key }}</td><td class="number">{{ money l.cost_total }}</td><td class="small">{{ l.basis }}</td><td class="number">{{ money l.share }}</td></tr>
     {{~ if l.not_agreed != 0 ~}}
-    <tr><td colspan="5" class="small">Die Kostenart „{{ l.name }}“ ist im Mietvertrag nicht vereinbart; {{ money l.not_agreed }} werden Ihnen nicht berechnet.</td></tr>
+    <tr><td colspan="5" class="small">Die Kostenart „{{ l.name }}“ ist in Ihrem Mietvertrag nicht vereinbart; {{ money l.not_agreed }} werden Ihnen nicht berechnet.</td></tr>
     {{~ end ~}}
   {{~ end ~}}
   </tbody>
   <tfoot>
     <tr><td colspan="4">Summe Ihrer Betriebskosten</td><td class="number">{{ money operating.share }}</td></tr>
-    <tr><td colspan="4">abzüglich geleisteter Vorauszahlungen (Soll {{ money operating.prepayments_due }})</td><td class="number">{{ money operating.prepayments_paid }}</td></tr>
+    <tr><td colspan="4">abzüglich Ihrer geleisteten Vorauszahlungen (Soll {{ money operating.prepayments_due }})</td><td class="number">{{ money operating.prepayments_paid }}</td></tr>
     <tr><td colspan="4"><strong>{{ if operating.balance >= 0 }}Nachzahlung Betriebskosten{{ else }}Guthaben Betriebskosten{{ end }}</strong></td><td class="number"><strong>{{ money operating.balance_abs }}</strong></td></tr>
   </tfoot>
 </table>
-<p class="small">Die Verteilerschlüssel sind in der Spalte „Verteilerschlüssel“ benannt; „Ihr Anteil am Schlüssel“ zeigt die auf Sie entfallende Bezugsgröße im Verhältnis zur Gesamtgröße, zeitanteilig bei Änderungen während des Zeitraums. Kosten, die nicht auf die Mieter umgelegt werden können (z. B. Leerstand), trägt der Vermieter.</p>
+<p class="small">So lesen Sie die Tabelle: Die Gesamtkosten eines Hauses werden nach einer festen Regel auf die Wohnungen verteilt (Spalte „Verteilung nach“, zum Beispiel nach Wohnfläche). „Ihr Teil der Verteilung“ zeigt, wie viel davon auf Ihre Wohnung entfällt; ändert sich etwas während des Zeitraums, wird zeitanteilig gerechnet. Ihr Anteil = Gesamtkosten × Ihr Teil der Verteilung × Tage Ihres Mietverhältnisses ÷ Tage der Abrechnung. Kosten, die nicht auf die Mieter umgelegt werden können (z. B. Leerstand), trägt der Vermieter.</p>
 {{~ end ~}}
 
 {{~ if heating ~}}
 <h2>{{ heating_number }}. Heiz- und Warmwasserkosten</h2>
-<p>Die Heizkosten wurden nach der Heizkostenverordnung verteilt, die CO₂-Kosten nach dem Kohlendioxidkostenaufteilungsgesetz. Einzelheiten stehen in der Anlage „Heizkostenabrechnung“.</p>
+<p>Die Heizkosten wurden überwiegend nach Ihrem Verbrauch verteilt (Heizkostenverordnung), die CO₂-Kosten zwischen Vermieter und Mieter nach dem Kohlendioxidkostenaufteilungsgesetz. Einzelheiten stehen in der Anlage „Heizkostenabrechnung“.</p>
 <table>
-  <thead><tr><th>Kostenart</th><th>Verteilerschlüssel</th><th class="number">Gesamtkosten</th><th>Ihr Anteil am Schlüssel</th><th class="number">Ihr Anteil</th></tr></thead>
+  <thead><tr><th>Kostenart</th><th>Verteilung nach</th><th class="number">Gesamtkosten</th><th>Ihr Teil der Verteilung</th><th class="number">Ihr Anteil</th></tr></thead>
   <tbody>
   {{~ for l in heating_lines ~}}
     <tr><td>{{ l.name }}</td><td>{{ l.key }}</td><td class="number">{{ money l.cost_total }}</td><td class="small">{{ l.basis }}</td><td class="number">{{ money l.share }}</td></tr>
@@ -45,6 +45,7 @@
 {{~ end ~}}
 
 <h2>{{ result_number }}. Ergebnis</h2>
+<p class="small">Eine Nachzahlung entsteht, wenn Ihr Anteil höher ist als Ihre Vorauszahlungen; ist er niedriger, erhalten Sie ein Guthaben.</p>
 <table>
   <tbody>
     <tr><td>Gesamtergebnis der Abrechnung</td><td class="number"><strong>{{ if balance >= 0 }}Nachzahlung {{ else }}Guthaben {{ end }}{{ money balance_abs }}</strong></td></tr>
@@ -88,7 +89,7 @@
 {{~ end ~}}
 
 <h2>Belegeinsicht</h2>
-<p>Sie können die der Abrechnung zugrunde liegenden Belege (Rechnungen, Verträge, Zählerprotokolle) nach Terminabsprache bei uns einsehen. Auf Wunsch senden wir Ihnen gegen Erstattung der Kosten Kopien zu. Einwendungen gegen die Abrechnung müssen Sie uns spätestens zwölf Monate nach Zugang der Abrechnung mitteilen (§ 556 Abs. 3 Satz 5 BGB).</p>
+<p>Sie können die der Abrechnung zugrunde liegenden Belege (Rechnungen, Verträge, Zählerprotokolle) nach Terminabsprache bei uns einsehen. Auf Wunsch senden wir Ihnen gegen Erstattung der Kosten Kopien zu. Einwände gegen die Abrechnung müssen Sie uns spätestens zwölf Monate nach Zugang der Abrechnung mitteilen (§ 556 Abs. 3 Satz 5 BGB).</p>
 {{~ if portal_qr ~}}
 <p class="small"><img src="{{ portal_qr }}" alt="QR-Code zum Mieterportal" width="90" height="90" style="float: right; margin: 0 0 0.3cm 0.5cm;">Diese Abrechnung können Sie auch in Ihrem Mieterportal ansehen, mit Erläuterung der einzelnen Positionen, Vergleich zum Vorjahr und, soweit freigegeben, den zugehörigen Belegen. Scannen Sie den QR-Code oder öffnen Sie {{ portal_link }}. Dafür melden Sie sich mit Ihrem Konto an. Eine Rückfrage im Portal ersetzt keine förmliche Einwendung; die Frist läuft weiter.</p>
 {{~ end ~}}
