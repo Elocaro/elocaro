@@ -37,7 +37,7 @@
                         {
                             <tr>
                                 <td><a href="/verwaltung/personen/@owner.PersonId">@owner.Name</a>@if (owner.Current) {<StatusChip Level="StatusLevel.Success">aktuell</StatusChip>}</td>
-                                <td class="number">@owner.SharePercent.ToString("0.##") %</td>
+                                <td class="number">@Format.Percent(owner.SharePercent)</td>
                                 <td>@(owner.ValidFrom is { } from ? $"ab {Format.Date(from)}" : "seit jeher")@(owner.ValidTo is { } to ? $" bis {Format.Date(to)}" : "")</td>
                                 <td>
                                     <MudButton Variant="Variant.Text" OnClick="@(() => gate.RunAsync(() => EditAsync(owner)))" aria-label="@($"Eintrag von {owner.Name} bearbeiten")" Disabled="@gate.Busy">Bearbeiten</MudButton>

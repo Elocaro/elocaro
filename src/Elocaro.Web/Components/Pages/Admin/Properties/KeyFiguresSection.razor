@@ -15,10 +15,10 @@
     else
     {
         <div class="kpi-row">
-            <KpiTile Label="Nettomietrendite" Value="@(figures.NetYield is { } yield ? Percent(yield) : "–")" Note="@(figures.NetYield is null ? "Kaufpreis unter Steuer → Anschaffung erfassen" : null)" />
+            <KpiTile Label="Nettomietrendite" Value="@(figures.NetYield is { } yield ? Format.Percent(yield) : "–")" Note="@(figures.NetYield is null ? "Kaufpreis unter Steuer → Anschaffung erfassen" : null)" />
             <KpiTile Label="Cashflow" Value="@Format.Money(figures.Cashflow)" Level="@(figures.Cashflow < 0m ? NoticeLevel.Warning : null)" />
-            <KpiTile Label="Leerstand" Value="@(figures.VacancyPercent is { } vacancy ? Percent(vacancy) : "–")" />
-            <KpiTile Label="Rückstände" Value="@(figures.ArrearsPercent is { } arrears ? Percent(arrears) : "–")" />
+            <KpiTile Label="Leerstand" Value="@(figures.VacancyPercent is { } vacancy ? Format.Percent(vacancy) : "–")" />
+            <KpiTile Label="Rückstände" Value="@(figures.ArrearsPercent is { } arrears ? Format.Percent(arrears) : "–")" />
         </div>
         @if (series.Count >= 2)
         {
@@ -28,7 +28,7 @@
                 </div>
                 @if (ChartPoints is { Count: >= 2 } points)
                 {
-                    <LineChart id="history-chart" Caption="@(MetricLabel(metric) + " je Jahr")" LabelHeading="Jahr" ValueHeading="@MetricLabel(metric)" Points="points" FormatValue="@(metric == Metric.Cashflow ? null : Percent)" />
+                    <LineChart id="history-chart" Caption="@(MetricLabel(metric) + " je Jahr")" LabelHeading="Jahr" ValueHeading="@MetricLabel(metric)" Points="points" FormatValue="@(metric == Metric.Cashflow ? null : (v => Format.Percent(v)))" />
                 }
                 else
                 {
@@ -43,10 +43,10 @@
                             {
                                 <tr>
                                     <td>@row.Year</td>
-                                    <td class="number">@(row.NetYield is { } y ? Percent(y) : "–")</td>
+                                    <td class="number">@(row.NetYield is { } y ? Format.Percent(y) : "–")</td>
                                     <td class="number">@Format.Money(row.Cashflow)</td>
-                                    <td class="number">@(row.VacancyPercent is { } v ? Percent(v) : "–")</td>
-                                    <td class="number">@(row.ArrearsPercent is { } a ? Percent(a) : "–")</td>
+                                    <td class="number">@(row.VacancyPercent is { } v ? Format.Percent(v) : "–")</td>
+                                    <td class="number">@(row.ArrearsPercent is { } a ? Format.Percent(a) : "–")</td>
                                 </tr>
                             }
                         </tbody>
@@ -67,7 +67,7 @@
                     <tbody>
                         @foreach (var step in figures.Steps)
                         {
-                            <tr><td>@step.Label</td><td class="number">@(step.Label.EndsWith("(%)", StringComparison.Ordinal) ? Percent(step.Amount) : Format.Money(step.Amount))</td><td>@step.Formula</td></tr>
+                            <tr><td>@step.Label</td><td class="number">@(step.Label.EndsWith("(%)", StringComparison.Ordinal) ? Format.Percent(step.Amount) : Format.Money(step.Amount))</td><td>@step.Formula</td></tr>
                         }
                     </tbody>
                 </table>
@@ -160,5 +160,4 @@
         _ => r.ArrearsPercent,
     })).Where(x => x.Value is not null).Select(x => new ChartPoint(x.Year.ToString(System.Globalization.CultureInfo.InvariantCulture), x.Value!.Value))];
 
-    private static string Percent(decimal value) => value.ToString("0.##", System.Globalization.CultureInfo.GetCultureInfo("de-DE")) + " %";
 }

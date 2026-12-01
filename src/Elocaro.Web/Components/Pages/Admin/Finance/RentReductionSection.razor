@@ -45,7 +45,7 @@
                                     }
                                 </td>
                                 <td>@Format.Date(row.From) – @(row.To is { } to ? Format.Date(to) : "offen")</td>
-                                <td class="number">@(row.Percent is { } percent ? $"{percent.ToString("0.##", System.Globalization.CultureInfo.GetCultureInfo("de-DE"))} %" : $"{Format.Money(row.MonthlyAmount ?? 0m)} / Monat")</td>
+                                <td class="number">@(row.Percent is { } percent ? Format.Percent(percent) : $"{Format.Money(row.MonthlyAmount ?? 0m)} / Monat")</td>
                                 <td><StatusChip Level="Level(row.Status)">@Labels.From(row.Status)</StatusChip></td>
                                 <td class="number">@(row.Granted ? Format.Money(row.CreditsTotal) : "–")</td>
                                 <td class="number">@(row.Status == RentReductionStatus.Disputed ? Format.Money(row.DisputedTotal) : "–")</td>

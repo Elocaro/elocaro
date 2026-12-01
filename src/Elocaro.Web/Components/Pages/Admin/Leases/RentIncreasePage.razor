@@ -34,7 +34,7 @@ else
         <dt>Grundmiete heute</dt><dd>@Format.Money(overview.BaseRent)</dd>
         <dt>Letzte Erhöhung</dt><dd>@(overview.LastIncrease is { } last ? Format.Date(last) : "keine seit Mietbeginn")</dd>
         <dt><HelpTerm Term="Kappungsgrenze" /></dt><dd>@overview.CapPercent % in drei Jahren (am Objekt einstellbar) · Miete vor drei Jahren @Format.Money(overview.RentThreeYearsAgo)@(overview.ModernisationRaises > 0 ? $" · zuzüglich Modernisierungserhöhungen {Format.Money(overview.ModernisationRaises)}, die die Kappungsgrenze nicht mindern (§ 558 Abs. 3 BGB)" : "")</dd>
-        <dt>Wohnfläche für den Mietspiegel</dt><dd>@(overview.LivingArea is { } area ? $"{area:N2} m²" : "nicht hinterlegt")</dd>
+        <dt>Wohnfläche für den Mietspiegel</dt><dd>@(overview.LivingArea is { } area ? Format.Area(area) : "nicht hinterlegt")</dd>
         <dt>Frühester Zugang eines Verlangens</dt><dd>@Format.Date(overview.EarliestDeclaration)</dd>
     </dl>
 
@@ -104,7 +104,7 @@ else
             case RentIncreaseKind.Index:
                 @if (overview.Index is { } index)
                 {
-                    <p>Neuester VPI: @Format.Month(index.CpiMonth) = @index.CpiValue.ToString("0.0", System.Globalization.CultureInfo.GetCultureInfo("de-DE")) (@index.ChangePercent.ToString("0.0", System.Globalization.CultureInfo.GetCultureInfo("de-DE")) % seit dem Ausgangsindex) → neue Grundmiete <strong>@Format.Money(index.NewBaseRent)</strong>. Frühestens wirksam ab @Format.Date(index.EarliestEffective).</p>
+                    <p>Neuester VPI: @Format.Month(index.CpiMonth) = @Format.Number(index.CpiValue) (@Format.Percent(index.ChangePercent) seit dem Ausgangsindex) → neue Grundmiete <strong>@Format.Money(index.NewBaseRent)</strong>. Frühestens wirksam ab @Format.Date(index.EarliestEffective).</p>
                 }
                 else
                 {

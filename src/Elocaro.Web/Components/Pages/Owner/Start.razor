@@ -24,7 +24,7 @@ else
                 {
                     <tr>
                         <td>@property.Name <span class="small">· @property.Address</span></td>
-                        <td class="number">@property.SharePercent.ToString("0.##") %</td>
+                        <td class="number">@Format.Percent(property.SharePercent)</td>
                         <td>@(property.Since is { } since ? $"ab {Format.Date(since)}" : "seit jeher")@(property.Until is { } until ? $" bis {Format.Date(until)}" : "")</td>
                         <td>
                             @if (property.Since is { } firstDay && firstDay.Year > YearFor(property))

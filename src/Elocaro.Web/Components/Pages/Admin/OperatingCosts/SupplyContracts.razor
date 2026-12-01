@@ -57,7 +57,7 @@ else
                         <tr>
                             <td>@Format.Date(tariff.Validity.From)</td>
                             <td>@(tariff.Validity.To is { } to ? Format.Date(to) : "offen")</td>
-                            <td class="number">@tariff.UnitPrice.ToString("0.######", German)</td>
+                            <td class="number">@Format.Places(tariff.UnitPrice, 6)</td>
                             <td class="number">@Format.Money(tariff.BaseFeePerMonth)</td>
                             <td class="small">@tariff.Note</td>
                             <td>
@@ -87,8 +87,6 @@ else
 
 @code {
     private readonly ActionGate gate = new();
-
-    private static readonly System.Globalization.CultureInfo German = System.Globalization.CultureInfo.GetCultureInfo("de-DE");
 
     private SupplyOverview? overview;
     private IReadOnlyList<string>? errors;

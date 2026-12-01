@@ -292,7 +292,7 @@ var result = preview.Result;
             {
                 <p>
                     <StatusChip Level="@(check.Level switch { CheckLevel.Ok => StatusLevel.Success, CheckLevel.Warning => StatusLevel.Warning, _ => StatusLevel.Error })">@(check.Level switch { CheckLevel.Ok => "Passt", CheckLevel.Warning => "Auffällig", _ => "Prüfen" })</StatusChip>
-                    Hauptzähler @Format.Quantity(check.Main) · Zähler der Einheiten zusammen @Format.Quantity(check.UnitsTotal) · Differenz @difference.ToString("0.#") %
+                    Hauptzähler @Format.Quantity(check.Main) · Zähler der Einheiten zusammen @Format.Quantity(check.UnitsTotal) · Differenz @Format.Percent(difference)
                 </p>
             }
             @if (check.Consumption.Count > 0)

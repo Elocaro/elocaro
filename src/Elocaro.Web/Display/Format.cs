@@ -51,6 +51,13 @@ public static class Format
 
     public static string Area(decimal? value) => value is null ? "–" : value.Value.ToString("#,##0.##", German) + " m²";
 
+    /// <summary>A percentage with up to two decimal places and German decimal comma, e.g. "5,5 %"; a dash if unknown.</summary>
+    public static string Percent(decimal? value) => value is null ? "–" : value.Value.ToString("#,##0.##", German) + " %";
+
+    /// <summary>A number with up to <paramref name="maxDecimals"/> decimal places, e.g. a unit price; a dash if unknown.</summary>
+    public static string Places(decimal? value, int maxDecimals) =>
+        value is null ? "–" : value.Value.ToString("#,##0." + new string('#', maxDecimals), German);
+
     public static string Number(decimal? value) => value?.ToString("#,##0.##", German) ?? "–";
 
     /// <summary>Meter readings/quantities with up to three decimal places.</summary>
