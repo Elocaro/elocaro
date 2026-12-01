@@ -167,4 +167,20 @@ public class LoanServiceTests(PostgresFixture postgres) : IAsyncLifetime
         Assert.False((await WithAsync(s => s.CreateAsync(invalid, Ct))).Succeeded);
         Assert.False((await WithAsync(s => s.RemoveExtraPaymentAsync(id, Guid.NewGuid(), Ct))).Succeeded);
     }
+
+    [Fact]
+    public async Task A_deleted_loan_takes_its_certificates_and_costs_with_it_and_no_longer_feeds_the_expenses()
+    {
+        var id = (await WithAsync(s => s.CreateAsync(Input(), Ct))).Id!.Value;
+        await WithAsync(s => s.SaveCertificateAsync(id, new CertificateInput { Year = 2024, Interest = 6_000m }, Ct));
+        await WithAsync(s => s.AddFinancingCostAsync(id, new FinancingCostInput { Date = new DateOnly(2024, 1, 5), Amount = 2_000m, Kind = FinancingCostKind.Disagio, Description = "Disagio" }, Ct));
+
+        Assert.True((await WithAsync(s => s.DeleteAsync(id, Ct))).Succeeded);
+
+        Assert.Null(await WithAsync(s => s.GetAsync(id, Ct)));
+        Assert.Empty(await WithAsync(s => s.ListAsync(Ct)));
+        var expenses = await WithAsync(s => s.ExpensesAsync(propertyId, 2024, Ct));
+        Assert.Equal(0m, expenses.Total);
+        Assert.False((await WithAsync(s => s.DeleteAsync(id, Ct))).Succeeded);
+    }
 }

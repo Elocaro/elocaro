@@ -6,6 +6,7 @@
 @inject IDatevExport Export
 @inject TimeProvider Clock
 @inject Notifier Notify
+@inject Confirmations Confirm
 
 <InteractiveShell>
     <PageHeader Title="DATEV-Export" Subtitle="Buchungsstapel für den Steuerberater: erhaltene Mieten und bezahlte Belege nach Zahlungsdatum." />
@@ -30,12 +31,16 @@
                     </div>
                     <div class="form-row">
                         <MudButton Variant="Variant.Outlined" OnClick="@(() => gate.RunAsync(PreviewAsync))" Disabled="@gate.Busy">Vorschau</MudButton>
-                        @if (preview is { Bookings.Count: > 0 })
+                        @if (preview is { Bookings.Count: > 0 } && PreviewIsCurrent)
                         {
-                            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="@(() => gate.RunAsync(ExportAsync))" Disabled="!preview.SettingsComplete">Export erstellen</MudButton>
-                            <a class="button" href="/verwaltung/finanzen/datev/buchungen.csv?von=@from?.ToString("yyyy-MM-dd")&bis=@to?.ToString("yyyy-MM-dd")">Alle Buchungen als CSV</a>
+                            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="@(() => gate.RunAsync(ExportAsync))" Disabled="@(!preview.SettingsComplete || gate.Busy)">Export erstellen</MudButton>
+                            <a class="button" href="/verwaltung/finanzen/datev/buchungen.csv?von=@previewFrom?.ToString("yyyy-MM-dd")&bis=@previewTo?.ToString("yyyy-MM-dd")">Alle Buchungen als CSV</a>
                         }
                     </div>
+                    @if (preview is not null && !PreviewIsCurrent)
+                    {
+                        <Notice Level="NoticeLevel.Info">Zeitraum oder Auswahl wurden geändert. Die Vorschau zeigt noch @Format.Date(previewFrom) bis @Format.Date(previewTo); bitte die Vorschau neu erstellen, bevor Sie exportieren.</Notice>
+                    }
 
                     @if (preview is not null)
                     {
@@ -97,7 +102,7 @@
                     {
                         <div class="table-wrapper">
                             <table class="data-table">
-                                <thead><tr><th>Erstellt</th><th>Zeitraum</th><th>Buchungen</th><th>Summe</th><th>Von</th><th></th></tr></thead>
+                                <thead><tr><th>Erstellt</th><th>Zeitraum</th><th>Buchungen</th><th>Summe</th><th>Erstellt von</th><th></th></tr></thead>
                                 <tbody>
                                     @foreach (var export in exports)
                                     {
@@ -126,8 +131,7 @@
                             <AppNumberField T="int" @bind-Value="settings.ConsultantNumber" Label="Beraternummer" Required="true" />
                             <AppNumberField T="int" @bind-Value="settings.ClientNumber" Label="Mandantennummer" Required="true" />
                             <AppSelect T="DatevChart" @bind-Value="settings.Chart" Label="Kontenrahmen" Items="Enum.GetValues<DatevChart>()" Text="@(v => v == DatevChart.Skr03 ? "SKR 03" : "SKR 04")" />
-                            <p class="small">Unklar? Siehe <HelpTerm Term="Sachkontenlänge" />.</p>
-                            <AppSelect T="int" @bind-Value="settings.AccountLength" Label="Sachkontenlänge" Items="AccountLengths" Text="@(v => $"{v} Stellen")" />
+                            <AppSelect T="int" @bind-Value="settings.AccountLength" Label="Sachkontenlänge" Items="AccountLengths" Text="@(v => $"{v} Stellen")" Hint="Unklar? Fragen Sie den Steuerberater (meist 4 Stellen)." />
                             <AppSelect T="int" @bind-Value="settings.FiscalYearStartMonth" Label="Wirtschaftsjahr beginnt im" Items="Months" Text="@(m => System.Globalization.CultureInfo.GetCultureInfo("de-DE").DateTimeFormat.GetMonthName(m))" Hint="Januar = Kalenderjahr" />
                             <AppTextField @bind-Value="settings.DictationCode" Label="Diktatkürzel" Hint="optional, höchstens 2 Zeichen" />
                         </div>
@@ -182,6 +186,12 @@
     private bool fixedPosting;
     private bool includeExported;
     private int tab;
+    private DateOnly? previewFrom;
+    private DateOnly? previewTo;
+    private bool previewIncludeExported;
+
+    // The export always runs on the period of the preview the user has seen, never on fields changed since.
+    private bool PreviewIsCurrent => previewFrom == from && previewTo == to && previewIncludeExported == includeExported;
 
     protected override async Task OnInitializedAsync()
     {
@@ -244,17 +254,25 @@
 
         errors = null;
         preview = await Export.PreviewAsync(f, t, includeExported);
+        previewFrom = f;
+        previewTo = t;
+        previewIncludeExported = includeExported;
     }
 
     private async Task ExportAsync()
     {
-        if (from is not { } f || to is not { } t)
+        if (preview is null || previewFrom is not { } f || previewTo is not { } t || !PreviewIsCurrent)
+        {
+            return;
+        }
+
+        if (fixedPosting && !await Confirm.AskAsync("Export festschreiben?", $"{preview.Bookings.Count} Buchung(en) vom {Format.Date(f)} bis {Format.Date(t)} werden als festgeschrieben gekennzeichnet und sind danach für spätere Exporte gesperrt.", "Ja, festschreiben"))
         {
             return;
         }
 
         var user = (await Authentication).User;
-        var result = await Export.ExportAsync(f, t, fixedPosting, includeExported, user.Identity?.Name ?? "Elocaro");
+        var result = await Export.ExportAsync(f, t, fixedPosting, previewIncludeExported, user.Identity?.Name ?? "Elocaro");
         errors = result.Succeeded ? null : result.Errors;
         if (result.Succeeded)
         {

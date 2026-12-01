@@ -44,6 +44,12 @@ internal sealed class DatevExportService(ElocaroDbContext db, TimeProvider clock
                 db.Add(settings);
             }
 
+            var tooLong = await db.Set<DatevAccount>().AsNoTracking().ToListAsync(cancellationToken);
+            if (tooLong.FirstOrDefault(a => a.Account >= Math.Pow(10, input.AccountLength)) is { } conflict)
+            {
+                throw new RuleViolationException($"Das Konto {conflict.Account} bei „{DatevAccountKeys.Label(conflict.Key)}“ passt nicht zur Sachkontenlänge von {input.AccountLength} Stellen. Bitte zuerst die Kontenzuordnung ändern.");
+            }
+
             settings.Set(input.ConsultantNumber, input.ClientNumber, input.Chart, input.AccountLength, input.FiscalYearStartMonth, input.DictationCode);
             await db.SaveChangesAsync(cancellationToken);
             return settings.Id;
@@ -64,10 +70,16 @@ internal sealed class DatevExportService(ElocaroDbContext db, TimeProvider clock
         Command.ExecuteAsync(async () =>
         {
             ArgumentNullException.ThrowIfNull(accounts);
-            var chart = (await GetSettingsAsync(cancellationToken)).Chart;
+            var current = await GetSettingsAsync(cancellationToken);
+            var chart = current.Chart;
             var existing = await db.Set<DatevAccount>().ToDictionaryAsync(a => a.Key, cancellationToken);
             foreach (var (key, account) in accounts)
             {
+                if (DatevAccountKeys.All.Contains(key) && account >= Math.Pow(10, current.AccountLength))
+                {
+                    throw new RuleViolationException($"Das Konto {account} bei „{DatevAccountKeys.Label(key)}“ passt nicht zur Sachkontenlänge von {current.AccountLength} Stellen.");
+                }
+
                 if (!DatevAccountKeys.All.Contains(key))
                 {
                     throw new RuleViolationException("Unbekannter Schlüssel für das Konto.");

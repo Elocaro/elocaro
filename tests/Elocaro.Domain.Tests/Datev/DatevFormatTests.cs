@@ -86,6 +86,18 @@ public class DatevFormatTests
     }
 
     [Fact]
+    public void Validation_messages_name_the_posting_instead_of_the_internal_key()
+    {
+        var problems = DatevFormat.Validate(Header(), [Booking(0m, number: "RE-7", text: "Stadt Köln")]);
+
+        var message = Assert.Single(problems);
+        Assert.Contains("05.03.2026", message, StringComparison.Ordinal);
+        Assert.Contains("Stadt Köln", message, StringComparison.Ordinal);
+        Assert.Contains("RE-7", message, StringComparison.Ordinal);
+        Assert.DoesNotContain("payment:", message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Settings_are_validated()
     {
         var settings = new DatevSettings();

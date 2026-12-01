@@ -75,6 +75,7 @@ public static class LoanCalculator
         var balance = terms.Principal;
         var from = terms.DisbursementDate;
         var due = terms.FirstPaymentDate;
+        var periodIndex = 0;
         var pendingExtras = extras.OrderBy(e => e.Date).ToList();
         var checkedInstalment = false;
 
@@ -103,7 +104,9 @@ public static class LoanCalculator
             balance -= extra;
             payments.Add(new LoanPayment(due, interest, repayment, extra, balance));
             from = due;
-            due = due.AddMonths(terms.MonthsPerPeriod);
+            periodIndex++;
+            // Counted from the anchor date so a 31st does not drift down after a short month.
+            due = terms.FirstPaymentDate.AddMonths(periodIndex * terms.MonthsPerPeriod);
         }
 
         if (payments.Count >= MaxPayments && balance > 0m)

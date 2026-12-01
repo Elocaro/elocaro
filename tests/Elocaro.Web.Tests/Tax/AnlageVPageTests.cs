@@ -52,6 +52,26 @@ public class AnlageVPageTests(PostgresFixture postgres) : AccountTestBase(postgr
     }
 
     [Fact]
+    public async Task An_owner_without_a_share_in_the_year_gets_a_notice_and_export_links_for_the_whole_property()
+    {
+        var (admin, _) = await SignedInAsAsync(Roles.Admin);
+        using var _ = admin;
+        var (property, _) = await PropertyWithReceiptAsync();
+        var anna = await App.WithScopeAsync(async sp =>
+        {
+            var people = sp.GetRequiredService<Elocaro.Application.People.IPersonService>();
+            var a = (await people.CreateAsync(new Elocaro.Application.People.PersonInput { FirstName = "Anna", LastName = "Schmidt" }, null, Ct)).Id!.Value;
+            await sp.GetRequiredService<IPropertyOwners>().AddAsync(property, new OwnerInput { PersonId = a, SharePercent = 100m, ValidFrom = new DateOnly(2020, 1, 1) }, Ct);
+            return a;
+        });
+
+        var page = await admin.GetAsync($"/verwaltung/objekte/{property}/anlage-v?jahr=2018&eigentuemer={anna}");
+
+        Assert.Contains("nicht Eigentümer", page.Text, StringComparison.Ordinal);
+        Assert.DoesNotContain(page.Document.QuerySelectorAll("a").Select(a => a.GetAttribute("href")), h => h is not null && h.Contains("eigentuemer=", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task Evaluation_for_an_owner_shows_the_share_of_every_amount_in_page_and_csv()
     {
         var (admin, _) = await SignedInAsAsync(Roles.Admin);

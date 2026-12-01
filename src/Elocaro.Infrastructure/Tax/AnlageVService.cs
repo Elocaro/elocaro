@@ -237,6 +237,12 @@ internal sealed class AnlageVService(
             warnings.Add($"{unpaid} Beleg(e) aus {year} sind noch nicht bezahlt und fehlen deshalb (Zuflussprinzip). Bitte das Zahlungsdatum erfassen.");
         }
 
+        var modernisation = rows.Where(r => r.CostType == "modernisierung" && r.PaidOn?.Year == year).Select(r => r.ReceiptId).Distinct().Count();
+        if (modernisation > 0)
+        {
+            warnings.Add($"{modernisation} bezahlte(r) Beleg(e) der Kostenart „Modernisierung / Herstellungskosten“ stehen weder hier noch in der AfA. Bitte die Kosten unter AfA als nachträgliche Herstellungskosten erfassen.");
+        }
+
         var postings = new List<AnlageVPosting>();
         foreach (var row in rows)
         {

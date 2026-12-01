@@ -42,6 +42,18 @@ public sealed class MaintenanceDistribution : Entity
 
     public int Years { get; private set; }
 
+    /// <summary>Takes over the current amount and payment year of the cost item, so a corrected receipt shows in the distribution.</summary>
+    public void Refresh(decimal amount, int startYear)
+    {
+        if (amount <= 0)
+        {
+            throw new RuleViolationException("Nur Aufwendungen mit positivem Betrag können verteilt werden.");
+        }
+
+        Amount = amount;
+        StartYear = startYear;
+    }
+
     public void SetYears(int years)
     {
         if (years is < MinYears or > MaxYears)

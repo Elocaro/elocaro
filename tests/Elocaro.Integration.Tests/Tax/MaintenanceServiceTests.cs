@@ -4,6 +4,7 @@ using Elocaro.Domain.Common;
 using Elocaro.Domain.Receipts;
 using Elocaro.Infrastructure.Persistence;
 using Elocaro.Integration.Tests.Infrastructure;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Elocaro.Integration.Tests.Tax;
@@ -87,5 +88,25 @@ public class MaintenanceServiceTests(PostgresFixture postgres) : IAsyncLifetime
         var result = await WithAsync(s => s.DistributeAsync(propertyId, new DistributionInput { CostItemId = unpaid, Years = 3 }, Ct));
 
         Assert.False(result.Succeeded);
+    }
+
+    [Fact]
+    public async Task A_distribution_follows_a_corrected_receipt_amount_and_payment_year()
+    {
+        await WithAsync(s => s.DistributeAsync(propertyId, new DistributionInput { CostItemId = costItemId, Years = 4 }, Ct));
+        await using (var scope = environment.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ElocaroDbContext>();
+            var receipt = await db.Set<Receipt>().Include(r => r.Items).SingleAsync(Ct);
+            receipt.PaidOn = new DateOnly(2026, 1, 5);
+            var item = receipt.Items.Single();
+            receipt.ChangeCostItem(item.Id, item.CostType, 8_000m, propertyId, item.BillingPeriod);
+            await db.SaveChangesAsync(Ct);
+        }
+
+        Assert.Equal(0m, (await WithAsync(s => s.DeductionAsync(propertyId, 2025, Ct))).Total);
+        Assert.Equal(2_000m, (await WithAsync(s => s.DeductionAsync(propertyId, 2026, Ct))).Total);
+        Assert.Equal(2_000m, (await WithAsync(s => s.DeductionAsync(propertyId, 2029, Ct))).Total);
+        Assert.Single((await WithAsync(s => s.GetAsync(propertyId, Ct)))!.Warnings);
     }
 }

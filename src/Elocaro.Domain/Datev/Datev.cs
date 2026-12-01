@@ -300,30 +300,34 @@ public static class DatevFormat
         {
             if (booking.Amount <= 0 || decimal.Round(booking.Amount, 2) != booking.Amount || booking.Amount > 999_999_999.99m)
             {
-                problems.Add($"{booking.SourceKey}: Der Betrag muss positiv sein, höchstens zwei Nachkommastellen haben und unter einer Milliarde liegen.");
+                problems.Add($"{Describe(booking)}: Der Betrag muss positiv sein, höchstens zwei Nachkommastellen haben und unter einer Milliarde liegen.");
             }
 
             foreach (var account in new[] { booking.Account, booking.CounterAccount })
             {
                 if (account < 1 || account >= limit)
                 {
-                    problems.Add($"{booking.SourceKey}: Das Konto {account} passt nicht zur Sachkontenlänge {header.AccountLength}.");
+                    problems.Add($"{Describe(booking)}: Das Konto {account} passt nicht zur Sachkontenlänge {header.AccountLength}.");
                 }
             }
 
             if (booking.Account == booking.CounterAccount)
             {
-                problems.Add($"{booking.SourceKey}: Konto und Gegenkonto sind gleich.");
+                problems.Add($"{Describe(booking)}: Konto und Gegenkonto sind gleich.");
             }
 
             if (booking.Date < header.From || booking.Date > header.To)
             {
-                problems.Add($"{booking.SourceKey}: Das Datum liegt außerhalb des Zeitraums.");
+                problems.Add($"{Describe(booking)}: Das Datum liegt außerhalb des Zeitraums.");
             }
         }
 
         return problems;
     }
+
+    /// <summary>Names a posting for the user (date, text, document number) instead of its internal key.</summary>
+    private static string Describe(DatevBooking booking) =>
+        $"Buchung vom {booking.Date.ToString("dd.MM.yyyy", German)} „{booking.Text}“{(string.IsNullOrWhiteSpace(booking.DocumentNumber) ? "" : $" (Beleg {booking.DocumentNumber})")}";
 
     /// <summary>Complete file (header, column names, rows) in Windows-1252, as DATEV expects it.</summary>
     public static byte[] Write(DatevHeader header, IReadOnlyList<DatevBooking> bookings)

@@ -28,7 +28,7 @@ else
 <details class="explain">
     <summary>Erhaltungsaufwand verteilen</summary>
     <p class="small">
-    Belegpositionen der Kostenart „Instandhaltung und Reparaturen“ sind Erhaltungsaufwand. Du kannst sie im Jahr der Zahlung sofort abziehen
+    Belegpositionen der Kostenart „Instandhaltung und Reparaturen“ sind Erhaltungsaufwand. Sie können sie im Jahr der Zahlung sofort abziehen
     oder gleichmäßig auf 2 bis 5 Jahre verteilen (§ 82b EStDV, nur bei überwiegend Wohnzwecken dienenden Gebäuden).
     Aufwendungen, die zu Herstellungskosten gehören (Erweiterung, wesentliche Verbesserung, anschaffungsnahe Kosten über 15 % in den ersten drei Jahren),
     gehören nicht hierher, sondern in die <a href="/verwaltung/objekte/@PropertyId/afa">AfA</a>.
@@ -37,7 +37,7 @@ else
 
 @if (overview.Items.Count == 0)
 {
-    <EmptyState Text="Für dieses Objekt gibt es noch keine Belegpositionen der Kostenart Instandhaltung." />
+    <EmptyState Text="Für dieses Objekt gibt es noch keine Belegpositionen der Kostenart Instandhaltung. Sie entstehen, wenn Sie einen Beleg erfassen und eine Position dieser Kostenart zuordnen."><a href="/verwaltung/belege/neu">Beleg erfassen</a></EmptyState>
 }
 else
 {
@@ -62,7 +62,7 @@ else
                             <td>
                                 @if (item.PaidOn is not null)
                                 {
-                                    <MudButton Variant="Variant.Outlined" OnClick="@(() => gate.RunAsync(() => DistributeAsync(item)))" Disabled="@gate.Busy">Verteilen</MudButton>
+                                    <MudButton Variant="Variant.Outlined" OnClick="@(() => gate.RunAsync(() => DistributeAsync(item)))" Disabled="@gate.Busy">@(item.Years is null ? $"Auf {YearsOf(item)} Jahre verteilen" : "Verteilung ändern")</MudButton>
                                 }
                                 @if (item.Years is not null)
                                 {

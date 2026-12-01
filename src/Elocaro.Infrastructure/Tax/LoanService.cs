@@ -76,6 +76,24 @@ internal sealed class LoanService(ElocaroDbContext db, ILoanBookings bookings) :
             return loan.Id;
         });
 
+    public Task<Result> DeleteAsync(Guid loanId, CancellationToken cancellationToken = default) =>
+        Command.ExecuteAsync(async () =>
+        {
+            var loan = await db.Set<Loan>().SingleOrDefaultAsync(d => d.Id == loanId, cancellationToken) ?? throw new NotFoundException();
+            var booked = (await bookings.ForLoanAsync(loanId, cancellationToken)).Count;
+            if (booked > 0)
+            {
+                throw new RuleViolationException($"Das Darlehen kann nicht gelöscht werden: {booked} Bankumsatz/Bankumsätze sind ihm zugeordnet. Bitte zuerst die Zuordnung der Umsätze ändern.");
+            }
+
+            db.RemoveRange(await db.Set<LoanExtraPayment>().Where(s => s.LoanId == loanId).ToListAsync(cancellationToken));
+            db.RemoveRange(await db.Set<LoanCertificate>().Where(b => b.LoanId == loanId).ToListAsync(cancellationToken));
+            db.RemoveRange(await db.Set<FinancingCost>().Where(k => k.LoanId == loanId).ToListAsync(cancellationToken));
+            db.Remove(loan);
+            await db.SaveChangesAsync(cancellationToken);
+            return loanId;
+        });
+
     public Task<Result> AddExtraPaymentAsync(Guid loanId, ExtraPaymentInput input, CancellationToken cancellationToken = default) =>
         Command.ExecuteAsync(async () =>
         {

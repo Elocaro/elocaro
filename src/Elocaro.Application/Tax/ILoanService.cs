@@ -16,6 +16,12 @@ public interface ILoanService
 
     Task<Result> UpdateAsync(Guid loanId, LoanInput input, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Deletes the loan with its extra payments, interest certificates and financing costs. Refused while bank transactions are
+    /// assigned to the loan (assign them differently first).
+    /// </summary>
+    Task<Result> DeleteAsync(Guid loanId, CancellationToken cancellationToken = default);
+
     Task<Result> AddExtraPaymentAsync(Guid loanId, ExtraPaymentInput input, CancellationToken cancellationToken = default);
 
     Task<Result> UpdateExtraPaymentAsync(Guid loanId, Guid extraPaymentId, ExtraPaymentInput input, CancellationToken cancellationToken = default);
@@ -87,6 +93,9 @@ public sealed class LoanInput
 
     [StringLength(2000)]
     public string? Notes { get; set; }
+
+    /// <summary>A copy for a form, so that unsaved entries do not change the shown loan.</summary>
+    public LoanInput Copy() => (LoanInput)MemberwiseClone();
 }
 
 public sealed class ExtraPaymentInput

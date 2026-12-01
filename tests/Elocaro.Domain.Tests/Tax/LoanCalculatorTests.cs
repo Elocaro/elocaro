@@ -88,4 +88,16 @@ public class LoanCalculatorTests
         Assert.Equal(933.33m, LoanCalculator.InstalmentFor(200_000m, 3.6m, 2m));
         Assert.Equal(2_800m, LoanCalculator.InstalmentFor(200_000m, 3.6m, 2m, 3));
     }
+
+    [Fact]
+    public void Instalments_on_the_31st_return_to_the_31st_after_a_short_month()
+    {
+        var terms = new LoanTerms(100_000m, new DateOnly(2024, 1, 15), new DateOnly(2024, 1, 31), 3m, 1_000m);
+
+        var plan = LoanCalculator.Calculate(terms, []);
+
+        Assert.Equal(new DateOnly(2024, 2, 29), plan.Payments[1].Date);
+        Assert.Equal(new DateOnly(2024, 3, 31), plan.Payments[2].Date);
+        Assert.Equal(new DateOnly(2024, 5, 31), plan.Payments[4].Date);
+    }
 }

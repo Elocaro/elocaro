@@ -37,6 +37,13 @@ else
         }
     </div>
 
+    @if (ownerWithoutShare is { } missingOwner)
+    {
+        <Notice Level="NoticeLevel.Warning">
+            <strong>@missingOwner</strong> war @year nicht Eigentümer des Objekts. Die Seite zeigt deshalb die Werte des ganzen Objekts, nicht die einer Person; die Exporte enthalten ebenfalls das ganze Objekt.
+        </Notice>
+    }
+
     @if (report.Result.IncomeTotal > 0m && report.Result.DeductibleExpenses > 0m)
     {
     <SegmentBar id="anlage-v-split" Caption="@($"Einnahmen und Werbungskosten {report.Year}")" Segments="@([
@@ -88,6 +95,13 @@ else
         }
         <dt>Überschuss</dt><dd>@Format.Money(report.Result.Surplus)</dd>
     </dl>
+    @if (report.Warnings.Any(w => w.StartsWith("Für das Objekt sind keine Anschaffungsdaten", StringComparison.Ordinal)))
+    {
+        <Notice Level="NoticeLevel.Warning" id="anlage-v-no-depreciation">
+            Der Überschuss ist vorläufig: Ohne Anschaffungsdaten fehlt die AfA.
+            <a href="@($"/verwaltung/objekte/{PropertyId}/afa")">Anschaffung erfassen</a>
+        </Notice>
+    }
 
     <section>
         <h2>Verbilligte Vermietung</h2>
@@ -109,7 +123,7 @@ else
         </details>
         <div class="form-row">
             <AppNumberField T="decimal?" @bind-Value="localRent" Label="Ortsübliche Jahresmiete" Suffix="€" />
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="@(() => gate.RunAsync(SaveLocalRentAsync))" Disabled="@gate.Busy">Speichern</MudButton>
+            <MudButton Variant="Variant.Outlined" OnClick="@(() => gate.RunAsync(SaveLocalRentAsync))" Disabled="@gate.Busy">Ortsübliche Miete speichern</MudButton>
         </div>
     </section>
 }
@@ -161,7 +175,10 @@ else
     private async Task LoadOwnersAsync() =>
         ownerChoices = (await Owners.GetAsync(PropertyId)).Owners.Where(o => o.Current).DistinctBy(o => o.PersonId).ToList();
 
-    private string Link(string file) => $"/verwaltung/objekte/{PropertyId}/{file}?jahr={year}&prognose={forecast.ToString().ToLowerInvariant()}{(ownerId is { } owner ? $"&eigentuemer={owner}" : "")}";
+    // Set when the chosen owner has no share in the year; the page then shows the whole property and the exports must too.
+    private string? ownerWithoutShare;
+
+    private string Link(string file) => $"/verwaltung/objekte/{PropertyId}/{file}?jahr={year}&prognose={forecast.ToString().ToLowerInvariant()}{(ownerId is { } owner && ownerWithoutShare is null ? $"&eigentuemer={owner}" : "")}";
 
     private async Task OnYearChanged(int value)
     {
@@ -189,10 +206,15 @@ else
         await loading.WaitAsync();
         try
         {
-            report = ownerId is { } person
-                ? await Admin.GetForOwnerAsync(PropertyId, year, person, forecast) ?? await Admin.GetAsync(PropertyId, year, forecast)
-                : await Admin.GetAsync(PropertyId, year, forecast);
-            previous = ownerId is { } earlierOwner
+            ownerWithoutShare = null;
+            report = ownerId is { } person ? await Admin.GetForOwnerAsync(PropertyId, year, person, forecast) : null;
+            if (ownerId is { } missing && report is null)
+            {
+                ownerWithoutShare = ownerChoices.FirstOrDefault(o => o.PersonId == missing)?.Name ?? "Die gewählte Person";
+            }
+
+            report ??= await Admin.GetAsync(PropertyId, year, forecast);
+            previous = ownerId is { } earlierOwner && ownerWithoutShare is null
                 ? await Admin.GetForOwnerAsync(PropertyId, year - 1, earlierOwner, forecast) ?? await Admin.GetAsync(PropertyId, year - 1, forecast)
                 : await Admin.GetAsync(PropertyId, year - 1, forecast);
             localRent = report?.LocalRent;

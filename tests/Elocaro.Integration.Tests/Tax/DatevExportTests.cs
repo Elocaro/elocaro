@@ -169,14 +169,20 @@ public class DatevExportTests(PostgresFixture postgres) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Accounts_that_do_not_fit_the_account_length_stop_the_export_and_longer_accounts_are_padded()
+    public async Task Accounts_that_do_not_fit_the_account_length_are_refused_when_saving_and_longer_accounts_are_padded()
     {
         await AddReceiptAsync("betrkv-01", 300m, new DateOnly(2026, 12, 3));
         Validate(await ConfigureAsync());
-        Validate(await With(d => d.SaveAccountsAsync(new Dictionary<string, int> { [DatevAccountKeys.Cost("betrkv-01")] = 42700 }, Ct)));
-        Assert.False((await With(d => d.ExportAsync(Start, End, false, false, "Admin", Ct))).Succeeded);
+        var tooLong = await With(d => d.SaveAccountsAsync(new Dictionary<string, int> { [DatevAccountKeys.Cost("betrkv-01")] = 42700 }, Ct));
+        Assert.False(tooLong.Succeeded);
+        Assert.Contains("Sachkontenlänge", tooLong.Errors[0], StringComparison.Ordinal);
 
         Validate(await ConfigureAsync(accountLength: 6));
+        Validate(await With(d => d.SaveAccountsAsync(new Dictionary<string, int> { [DatevAccountKeys.Cost("betrkv-01")] = 42700 }, Ct)));
+        var shorter = await With(d => d.SaveSettingsAsync(new DatevSettingsInput { ConsultantNumber = 1001, ClientNumber = 4711, AccountLength = 4 }, Ct));
+        Assert.False(shorter.Succeeded);
+        Assert.Contains("42700", shorter.Errors[0], StringComparison.Ordinal);
+
         var id = Validate(await With(d => d.ExportAsync(Start, End, false, false, "Admin", Ct)));
         var text = System.Text.Encoding.GetEncoding(1252).GetString((await With(d => d.FileAsync(id, Ct)))!.Content);
         Assert.Contains(";427000;120000;", text, StringComparison.Ordinal);

@@ -7,6 +7,7 @@
 @inject Notifier Notify
 @inject IDialogService Dialogs
 @inject Confirmations Confirm
+@inject NavigationManager Navigation
 
 <InteractiveShell>
 @if (!loaded)
@@ -241,6 +242,12 @@ else
                 <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" Disabled="@gate.Busy">Speichern</MudButton>
             </EditForm>
         </section>
+
+        <section>
+            <h2>Darlehen löschen</h2>
+            <p class="small">Löscht das Darlehen mit Sondertilgungen, Bescheinigungen und Finanzierungskosten; seine Zinsen fließen danach nicht mehr in die Anlage V. Solange Bankumsätze dem Darlehen zugeordnet sind, lässt es sich nicht löschen.</p>
+            <MudButton Variant="Variant.Outlined" Color="Color.Error" OnClick="@(() => gate.RunAsync(DeleteAsync))" Disabled="@gate.Busy">Darlehen löschen</MudButton>
+        </section>
     </MudTabPanel>
 </MudTabs>
 }
@@ -249,24 +256,9 @@ else
 @code {
     private readonly ActionGate gate = new();
 
-    private List<ChartPoint> BalancePoints => [.. detail!.Years.Select(y => new ChartPoint(
-        y.Year.ToString(System.Globalization.CultureInfo.InvariantCulture),
-        y.ClosingBalance,
-        detail.Input.FixedUntil?.Year == y.Year ? "Zinsbindung endet" : null))];
+    private List<ChartPoint> BalancePoints => LoanCharts.BalancePoints(detail!);
 
-    private List<ChartSegment> SplitSegments
-    {
-        get
-        {
-            var interest = detail!.Years.Sum(y => y.CertificateInterest ?? y.PlanInterest);
-            var repayment = detail.Years.Sum(y => y.Repayment);
-            return
-            [
-                new("Zinsen", interest, Format.Money(interest), ChartTone.Tertiary),
-                new("Tilgung", repayment, Format.Money(repayment), ChartTone.Primary),
-            ];
-        }
-    }
+    private List<ChartSegment> SplitSegments => LoanCharts.SplitSegments(detail!);
 
     private LoanDetail? detail;
     private IReadOnlyList<PropertyOverview> properties = [];
@@ -285,11 +277,29 @@ else
     {
         properties = await Properties.ListAsync();
         await LoadAsync();
-        Data = detail?.Input;
+        Data = detail?.Input.Copy();
         loaded = true;
     }
 
     private async Task LoadAsync() => detail = await Admin.GetAsync(LoanId);
+
+    private async Task DeleteAsync()
+    {
+        var message = $"Soll das Darlehen {detail!.Input.Bank} für {detail.PropertyName} gelöscht werden? "
+            + $"Dabei gehen {detail.Certificates.Count} Jahreswert(e), {detail.ExtraPayments.Count} Sondertilgung(en) und {detail.Costs.Count} Finanzierungskosten verloren.";
+        if (!await Confirm.AskAsync("Darlehen löschen", message, "Ja, löschen"))
+        {
+            return;
+        }
+
+        var result = await Admin.DeleteAsync(LoanId);
+        errors = result.Succeeded ? null : result.Errors;
+        if (result.Succeeded)
+        {
+            Notify.Success("Das Darlehen wurde gelöscht.");
+            Navigation.NavigateTo("/verwaltung/finanzen/darlehen");
+        }
+    }
 
     private static string KindText(FinancingCostKind kind) => kind switch
     {
@@ -299,7 +309,8 @@ else
         _ => "Sonstiges",
     };
 
-    private Task UpdateAsync() => ExecuteAsync(Admin.UpdateAsync(LoanId, Data!), "Das Darlehen wurde gespeichert.");
+    private async Task UpdateAsync() =>
+        Data = await ExecuteAsync(Admin.UpdateAsync(LoanId, Data!), "Das Darlehen wurde gespeichert.") ? detail?.Input.Copy() : Data;
 
     private BankPlanPreview? plan;
     private byte[]? planFile;

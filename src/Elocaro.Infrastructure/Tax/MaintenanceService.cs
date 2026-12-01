@@ -31,7 +31,7 @@ internal sealed class MaintenanceService(ElocaroDbContext db) : IMaintenanceServ
                 r.PaidOn,
                 r.Amount,
                 distributions.TryGetValue(r.CostItemId, out var v) ? v.Years : null,
-                distributions.TryGetValue(r.CostItemId, out var d) ? d.Schedule() : []))
+                distributions.TryGetValue(r.CostItemId, out var d) ? ScheduleOf(d, r) : []))
             .OrderByDescending(i => i.InvoiceDate)
             .ToList();
 
@@ -40,6 +40,12 @@ internal sealed class MaintenanceService(ElocaroDbContext db) : IMaintenanceServ
         if (unpaid > 0)
         {
             warnings.Add($"{unpaid} Position(en) sind noch nicht bezahlt. Nach dem Zuflussprinzip (§ 11 EStG) zählen sie erst ab der Zahlung und können erst dann verteilt werden.");
+        }
+
+        var changed = rows.Count(r => distributions.TryGetValue(r.CostItemId, out var d) && r.PaidOn is { } paid && r.Amount > 0 && (d.Amount != r.Amount || d.StartYear != paid.Year));
+        if (changed > 0)
+        {
+            warnings.Add($"{changed} Beleg(e) wurden nach dem Verteilen geändert (Betrag oder Zahlungsjahr). Die Verteilung rechnet mit den aktuellen Werten des Belegs.");
         }
 
         return new MaintenanceOverview(propertyId, name, items, warnings);
@@ -62,6 +68,7 @@ internal sealed class MaintenanceService(ElocaroDbContext db) : IMaintenanceServ
             else
             {
                 distribution.SetYears(input.Years);
+                distribution.Refresh(item.Amount, paidOn.Year);
             }
 
             await db.SaveChangesAsync(cancellationToken);
@@ -86,7 +93,7 @@ internal sealed class MaintenanceService(ElocaroDbContext db) : IMaintenanceServ
         {
             if (distributions.TryGetValue(row.CostItemId, out var distribution))
             {
-                if (distribution.Schedule().FirstOrDefault(r => r.Year == year) is { } instalment)
+                if (ScheduleOf(distribution, row).FirstOrDefault(r => r.Year == year) is { } instalment)
                 {
                     portions.Add(new MaintenancePortion(row.CostItemId, row.ReceiptId, row.Description, instalment.Amount, true));
                 }
@@ -99,6 +106,10 @@ internal sealed class MaintenanceService(ElocaroDbContext db) : IMaintenanceServ
 
         return new MaintenanceDeduction(year, portions);
     }
+
+    /// <summary>The distribution follows the receipt as it is now; the stored values are only the fallback while the receipt has no usable payment.</summary>
+    private static IReadOnlyList<MaintenanceInstalment> ScheduleOf(MaintenanceDistribution distribution, Row row) =>
+        row.PaidOn is { } paidOn && row.Amount > 0 ? MaintenanceCalculator.Schedule(row.Amount, paidOn.Year, distribution.Years) : distribution.Schedule();
 
     private async Task<List<Row>> LoadAsync(Guid propertyId, CancellationToken cancellationToken)
     {

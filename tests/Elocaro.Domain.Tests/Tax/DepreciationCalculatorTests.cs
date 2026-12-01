@@ -100,4 +100,12 @@ public class DepreciationCalculatorTests
     [Fact]
     public void Costs_close_to_the_limit_give_a_hint() =>
         Assert.Contains("nahe", Assert.Single(Plan(Building(), 2025, [new SubsequentCost(new DateOnly(2025, 3, 1), 35_000m, "Bad", true)]).Warnings));
+
+    [Fact]
+    public void The_three_year_window_ends_the_day_before_the_anniversary_of_the_purchase()
+    {
+        // purchase 15.07.2024: 14.07.2027 is the last day inside, 15.07.2027 is outside
+        Assert.Single(Plan(Building(), 2027, [new SubsequentCost(new DateOnly(2027, 7, 14), 40_000m, "Sanierung", true)]).Warnings);
+        Assert.Empty(Plan(Building(), 2027, [new SubsequentCost(new DateOnly(2027, 7, 15), 40_000m, "Sanierung", true)]).Warnings);
+    }
 }

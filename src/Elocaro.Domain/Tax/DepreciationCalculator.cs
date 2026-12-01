@@ -158,7 +158,7 @@ public static class DepreciationCalculator
     private static List<string> AcquisitionRelatedWarnings(BuildingAcquisition acquisition, decimal buildingBase, IReadOnlyList<SubsequentCost> costs)
     {
         var limit = Math.Round(buildingBase * AcquisitionRelatedLimit, 2, MidpointRounding.AwayFromZero);
-        var end = acquisition.PurchaseDate.AddYears(3);
+        var end = acquisition.PurchaseDate.AddYears(3).AddDays(-1); // three years: the anniversary itself is outside
         var inWindow = costs.Where(k => k.IsMaintenance && k.Date >= acquisition.PurchaseDate && k.Date <= end).Sum(k => k.Amount);
         var warnings = new List<string>();
         if (inWindow > limit)

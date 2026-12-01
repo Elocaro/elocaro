@@ -86,6 +86,16 @@ public class AnlageVServiceTests(PostgresFixture postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_paid_modernisation_receipt_is_reported_as_missing_instead_of_vanishing_silently()
+    {
+        await AddReceiptAsync("modernisierung", 5_000m, new DateOnly(2026, 4, 1));
+
+        var report = await ReportAsync(2026);
+
+        Assert.Contains(report.Warnings, w => w.Contains("Modernisierung", StringComparison.Ordinal) && w.Contains("AfA", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task Receipts_count_by_payment_date_and_every_amount_has_a_source()
     {
         await AddReceiptAsync("betrkv-01", 300m, new DateOnly(2026, 3, 1));
