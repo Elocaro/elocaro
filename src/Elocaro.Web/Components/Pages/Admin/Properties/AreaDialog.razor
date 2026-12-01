@@ -2,7 +2,7 @@
 @inject Notifier Notify
 
 @* Dialog "new area value from a cut-off date"; the service call is passed in (property, unit or room). *@
-<EditForm Model="input" OnValidSubmit="SaveAsync" novalidate class="dialog-form">
+<EditForm Model="input" OnValidSubmit="@(() => gate.RunAsync(SaveAsync))" novalidate class="dialog-form">
     <DataAnnotationsValidator />
     <MudDialog>
         <DialogContent>
@@ -16,12 +16,14 @@
         </DialogContent>
         <DialogActions>
             <MudButton OnClick="Cancel">Abbrechen</MudButton>
-            <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary">Fläche speichern</MudButton>
+            <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" Disabled="@gate.Busy">Fläche speichern</MudButton>
         </DialogActions>
     </MudDialog>
 </EditForm>
 
 @code {
+    private readonly ActionGate gate = new();
+
     private AreaInput input = new();
     private IReadOnlyList<string>? errors;
 

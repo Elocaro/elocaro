@@ -41,7 +41,7 @@ else
         <h2>Rolle</h2>
         <div class="form-row">
             <AppSelect T="string" Value="role" ValueChanged="@(r => role = r!)" Label="Rolle" Items="actor!.AssignableRoles" Text="@(r => Roles.DisplayName(r!))" />
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="ChangeRoleAsync">Rolle ändern</MudButton>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="@(() => gate.RunAsync(ChangeRoleAsync))" Disabled="@gate.Busy">Rolle ändern</MudButton>
         </div>
         <p class="small">Nach einer Änderung von Rolle oder Rechten muss sich die Person neu anmelden.</p>
     </section>
@@ -59,7 +59,7 @@ else
         {
             <AppCheckBox Value="permissionSelection.Contains(permission)" ValueChanged="@(on => Toggle(permissionSelection, permission, on))" Label="@Permissions.DisplayName(permission)" />
         }
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SetPermissionsAsync">Rechte speichern</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="@(() => gate.RunAsync(SetPermissionsAsync))" Disabled="@gate.Busy">Rechte speichern</MudButton>
     </section>
 }
 
@@ -77,7 +77,7 @@ else
             {
                 <AppCheckBox Value="propertySelection.Contains(property.Id)" ValueChanged="@(on => Toggle(propertySelection, property.Id, on))" Label="@($"{property.Name} ({property.Address})")" />
             }
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SetPropertiesAsync">Objekte speichern</MudButton>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="@(() => gate.RunAsync(SetPropertiesAsync))" Disabled="@gate.Busy">Objekte speichern</MudButton>
             <p class="small">Hausmeister sehen nur diese Objekte (ohne Mieterdaten).</p>
         }
     </section>
@@ -89,11 +89,11 @@ else
         <h2>Zugang</h2>
         @if (user.Locked)
         {
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="ToggleLockAsync">Konto entsperren</MudButton>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="@(() => gate.RunAsync(ToggleLockAsync))" Disabled="@gate.Busy">Konto entsperren</MudButton>
         }
         else
         {
-            <MudButton Variant="Variant.Outlined" Color="Color.Error" OnClick="ToggleLockAsync">Konto sperren</MudButton>
+            <MudButton Variant="Variant.Outlined" Color="Color.Error" OnClick="@(() => gate.RunAsync(ToggleLockAsync))" Disabled="@gate.Busy">Konto sperren</MudButton>
         }
     </section>
 }
@@ -103,6 +103,8 @@ else
 </InteractiveShell>
 
 @code {
+    private readonly ActionGate gate = new();
+
     private UserOverview? user;
     private UserManagementActor? actor;
     private System.Security.Claims.ClaimsPrincipal principal = new();

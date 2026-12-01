@@ -13,14 +13,15 @@
             @Note
         </DialogContent>
         <DialogActions>
-            <MudButton OnClick="Cancel">Abbrechen</MudButton>
-            <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary">@SubmitText</MudButton>
+            <MudButton OnClick="Cancel" Disabled="saving">Abbrechen</MudButton>
+            <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" Disabled="saving">@(saving ? "Speichert …" : SubmitText)</MudButton>
         </DialogActions>
     </MudDialog>
 </EditForm>
 
 @code {
     private IReadOnlyList<string>? errors;
+    private bool saving;
 
     [Parameter, EditorRequired]
     public object Model { get; set; } = default!;
@@ -45,14 +46,28 @@
 
     private async Task SaveAsync()
     {
-        var result = await Save();
-        if (result.Succeeded)
+        // A second submit (double click) arrives before the browser has seen the disabled button: the handler itself must refuse it.
+        if (saving)
         {
-            MudDialog.Close(DialogResult.Ok(true));
+            return;
         }
-        else
+
+        saving = true;
+        try
         {
-            errors = result.Errors;
+            var result = await Save();
+            if (result.Succeeded)
+            {
+                MudDialog.Close(DialogResult.Ok(true));
+            }
+            else
+            {
+                errors = result.Errors;
+            }
+        }
+        finally
+        {
+            saving = false;
         }
     }
 }

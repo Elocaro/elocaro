@@ -29,7 +29,7 @@ else
 <div class="split split-editor">
 <div class="split-main">
 
-    <EditForm Model="data" OnValidSubmit="SaveAsync" novalidate>
+    <EditForm Model="data" OnValidSubmit="@(() => gate.RunAsync(SaveAsync))" novalidate>
         <DataAnnotationsValidator />
         <div class="form-grid">
             @if (Id is null)
@@ -49,8 +49,8 @@ else
                         Hint="HTML mit Platzhaltern, z. B. <p>{{ salutation }}</p>. Strg+B fett, Strg+I kursiv, Strg+S speichern." />
         </div>
         <div class="form-row">
-            <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary">Speichern</MudButton>
-            <MudButton Variant="Variant.Outlined" OnClick="PreviewAsync">PDF-Vorschau</MudButton>
+            <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" Disabled="@gate.Busy">Speichern</MudButton>
+            <MudButton Variant="Variant.Outlined" OnClick="@(() => gate.RunAsync(PreviewAsync))" Disabled="@gate.Busy">PDF-Vorschau</MudButton>
             @if (Id is not null)
             {
                 <MudButton Variant="Variant.Outlined" Href="@($"/verwaltung/einstellungen/vorlagen/{Id}/export.json")" download>Exportieren</MudButton>
@@ -90,7 +90,7 @@ else
 
         <section>
             <h2>Löschen</h2>
-            <MudButton Variant="Variant.Outlined" Color="Color.Error" OnClick="DeleteAsync">Vorlage löschen</MudButton>
+            <MudButton Variant="Variant.Outlined" Color="Color.Error" OnClick="@(() => gate.RunAsync(DeleteAsync))" Disabled="@gate.Busy">Vorlage löschen</MudButton>
         </section>
     }
 </div>
@@ -153,6 +153,8 @@ else
 </InteractiveShell>
 
 @code {
+    private readonly ActionGate gate = new();
+
     private TemplateInput? data;
     private IReadOnlyList<TemplateRevisionRow> revisions = [];
     private IReadOnlyList<string> snippetNames = [];

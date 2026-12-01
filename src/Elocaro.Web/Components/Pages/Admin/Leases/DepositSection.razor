@@ -62,8 +62,8 @@
                                 <td>@row.Note</td>
                                 <td class="number">@(row.Kind is DepositEntryKind.Refund or DepositEntryKind.Deduction ? "−" : "")@Format.Money(row.Amount)</td>
                                 <td>
-                                    <MudIconButton Icon="@Icons.Material.Outlined.Edit" OnClick="() => EditAsync(row)" aria-label="@($"{Labels.From(row.Kind)} vom {Format.Date(row.Date)} bearbeiten")" title="Bearbeiten" />
-                                    <MudButton Variant="Variant.Text" Size="Size.Small" OnClick="() => DeleteAsync(row)" aria-label="@($"{Labels.From(row.Kind)} vom {Format.Date(row.Date)} löschen")">Löschen</MudButton></td>
+                                    <MudIconButton Icon="@Icons.Material.Outlined.Edit" OnClick="@(() => gate.RunAsync(() => EditAsync(row)))" aria-label="@($"{Labels.From(row.Kind)} vom {Format.Date(row.Date)} bearbeiten")" title="Bearbeiten" Disabled="@gate.Busy" />
+                                    <MudButton Variant="Variant.Text" Size="Size.Small" OnClick="@(() => gate.RunAsync(() => DeleteAsync(row)))" aria-label="@($"{Labels.From(row.Kind)} vom {Format.Date(row.Date)} löschen")" Disabled="@gate.Busy">Löschen</MudButton></td>
                             </tr>
                         }
                     </tbody>
@@ -71,11 +71,13 @@
             </div>
         }
 
-        <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="AddAsync">Buchung hinzufügen</MudButton>
+        <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="@(() => gate.RunAsync(AddAsync))" Disabled="@gate.Busy">Buchung hinzufügen</MudButton>
     }
 </section>
 
 @code {
+    private readonly ActionGate gate = new();
+
     private DepositView? view;
     private IReadOnlyList<string>? errors;
     private DepositEntryInput input = new();
@@ -107,7 +109,7 @@
         var dialog = await Dialogs.ShowAsync<DepositEntryDialog>(
             "Kautionsbuchung bearbeiten",
             new DialogParameters { ["Row"] = row },
-            new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true });
+            new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true, BackdropClick = false });
         if (!(await dialog.Result)!.Canceled)
         {
             view = await Deposits.GetAsync(LeaseId);

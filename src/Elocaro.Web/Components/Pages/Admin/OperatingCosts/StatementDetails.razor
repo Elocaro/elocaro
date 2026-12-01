@@ -166,12 +166,12 @@ var result = statement.Result;
                                     <br /><a href="/dateien/@done.FileId?download=true">Schreiben herunterladen</a>
                                     @if (done.ReceivedOn is null)
                                     {
-                                        <br /><MudButton Variant="Variant.Outlined" OnClick="() => ConfirmAsync(done.Id, tenancy.Label)" aria-label="@($"Zugang bestätigen: {tenancy.Label}")">Zugang bestätigen</MudButton>
+                                        <br /><MudButton Variant="Variant.Outlined" OnClick="@(() => gate.RunAsync(() => ConfirmAsync(done.Id, tenancy.Label)))" aria-label="@($"Zugang bestätigen: {tenancy.Label}")" Disabled="@gate.Busy">Zugang bestätigen</MudButton>
                                     }
                                 }
                                 else if (summary.Current)
                                 {
-                                    <br /><MudButton Variant="Variant.Outlined" OnClick="() => DispatchAsync(tenancy.LeaseId)" aria-label="@($"Versenden: {tenancy.Label}")">Versenden</MudButton>
+                                    <br /><MudButton Variant="Variant.Outlined" OnClick="@(() => gate.RunAsync(() => DispatchAsync(tenancy.LeaseId)))" aria-label="@($"Versenden: {tenancy.Label}")" Disabled="@gate.Busy">Versenden</MudButton>
                                 }
                             </td>
                         </tr>
@@ -181,7 +181,7 @@ var result = statement.Result;
         </div>
         @if (summary.Current && Unsent.Count > 1)
         {
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="DispatchAllAsync" id="dispatch-all">An alle @Unsent.Count versenden</MudButton>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="@(() => gate.RunAsync(DispatchAllAsync))" id="dispatch-all" Disabled="@gate.Busy">An alle @Unsent.Count versenden</MudButton>
         }
     </EditForm>
 
@@ -205,8 +205,8 @@ var result = statement.Result;
                                     <td>
                                         @if (proposal.Status == ProposalStatus.Open)
                                         {
-                                            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="() => ApplyAsync(proposal)">Übernehmen</MudButton>
-                                            <MudButton Variant="Variant.Outlined" OnClick="() => DeclineAsync(proposal)">Verwerfen</MudButton>
+                                            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="@(() => gate.RunAsync(() => ApplyAsync(proposal)))" Disabled="@gate.Busy">Übernehmen</MudButton>
+                                            <MudButton Variant="Variant.Outlined" OnClick="@(() => gate.RunAsync(() => DeclineAsync(proposal)))" Disabled="@gate.Busy">Verwerfen</MudButton>
                                         }
                                         else
                                         {
@@ -264,7 +264,7 @@ var result = statement.Result;
                 </table>
             </div>
             <div class="form-row">
-                <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveReceiptsAsync">Auswahl speichern</MudButton>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="@(() => gate.RunAsync(SaveReceiptsAsync))" Disabled="@gate.Busy">Auswahl speichern</MudButton>
                 <MudButton Variant="Variant.Outlined" OnClick="SelectAllReceipts">Alle auswählen</MudButton>
                 <MudButton Variant="Variant.Outlined" OnClick="SelectNoReceipts">Keine auswählen</MudButton>
             </div>
@@ -366,6 +366,8 @@ var result = statement.Result;
 </InteractiveShell>
 
 @code {
+    private readonly ActionGate gate = new();
+
     private DispatchOverview? overview;
     private IReadOnlyList<string>? errors;
 

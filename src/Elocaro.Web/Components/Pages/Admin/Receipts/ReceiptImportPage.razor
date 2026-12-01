@@ -90,13 +90,15 @@ else
 
         @if (preview.CanImport)
         {
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="ImportAsync" Disabled="busy">@preview.New Belege anlegen</MudButton>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="@(() => gate.RunAsync(ImportAsync))" Disabled="busy">@preview.New Belege anlegen</MudButton>
         }
     }
 }
 </InteractiveShell>
 
 @code {
+    private readonly ActionGate gate = new();
+
     private PropertyDetails? property;
     private ReceiptImportPreview? preview;
     private byte[]? file;

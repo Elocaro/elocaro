@@ -32,7 +32,7 @@ else
 
 <PageHeader Title="Übersicht" Back="/verwaltung/objekte" BackText="Alle Objekte">
     <Actions>
-        <MudButton Variant="Variant.Outlined" OnClick="EditAsync" StartIcon="@Icons.Material.Outlined.Edit">Bearbeiten</MudButton>
+        <MudButton Variant="Variant.Outlined" OnClick="@(() => gate.RunAsync(EditAsync))" StartIcon="@Icons.Material.Outlined.Edit" Disabled="@gate.Busy">Bearbeiten</MudButton>
         @if (ModuleState.IsEnabled(AppModule.Receipts) || property.Units.Count == 0)
         {
             @* Rare actions in a menu; links to sub-pages belong in the workspace tabs, not in the header (docs/ui.md). *@
@@ -43,7 +43,7 @@ else
                 }
                 @if (property.Units.Count == 0)
                 {
-                    <MudMenuItem OnClick="DeleteAsync">Objekt löschen</MudMenuItem>
+                    <MudMenuItem OnClick="@(() => gate.RunAsync(DeleteAsync))" Disabled="@gate.Busy">Objekt löschen</MudMenuItem>
                 }
             </MudMenu>
         }
@@ -157,7 +157,7 @@ else
         </div>
     }
 
-    <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="AddUnitAsync">Einheit hinzufügen</MudButton>
+    <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="@(() => gate.RunAsync(AddUnitAsync))" Disabled="@gate.Busy">Einheit hinzufügen</MudButton>
 </section>
 
     </MudTabPanel>
@@ -214,7 +214,7 @@ else
                 <AppFileUpload Text="@(property.ImageFileId is null ? "Foto hochladen" : "Foto ersetzen")" Accept="image/jpeg,image/png,image/webp,image/heic" Capture="environment" OnSelected="UploadImageAsync" />
                 @if (property.ImageFileId is not null)
                 {
-                    <MudButton Variant="Variant.Outlined" Color="Color.Error" OnClick="RemoveImageAsync">Foto entfernen</MudButton>
+                    <MudButton Variant="Variant.Outlined" Color="Color.Error" OnClick="@(() => gate.RunAsync(RemoveImageAsync))" Disabled="@gate.Busy">Foto entfernen</MudButton>
                 }
             </div>
             <p class="small">Fotos werden verkleinert, gedreht und ohne Metadaten (GPS) gespeichert.</p>
@@ -232,6 +232,8 @@ else
 </InteractiveShell>
 
 @code {
+    private readonly ActionGate gate = new();
+
     private PropertyDetails? property;
     private PropertyInput data = new();
     private IReadOnlyList<string>? editErrors;
@@ -287,7 +289,7 @@ else
 
     private async Task AddUnitAsync()
     {
-        var dialog = await Dialogs.ShowAsync<UnitDialog>("Einheit hinzufügen", new DialogParameters { ["PropertyId"] = Id }, new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true });
+        var dialog = await Dialogs.ShowAsync<UnitDialog>("Einheit hinzufügen", new DialogParameters { ["PropertyId"] = Id }, new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true, BackdropClick = false });
         if (await dialog.Result is { Canceled: false })
         {
             await LoadAsync();

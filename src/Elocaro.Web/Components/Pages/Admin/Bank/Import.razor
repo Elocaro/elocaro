@@ -40,8 +40,8 @@ else
         }
 
         <div class="form-row">
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(preview.DifferentIban is not null || newItem == 0)" OnClick="ImportAsync">@newItem Umsätze importieren</MudButton>
-            <MudButton Variant="Variant.Outlined" OnClick="DiscardAsync">Verwerfen</MudButton>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(preview.DifferentIban is not null || newItem == 0)" OnClick="@(() => gate.RunAsync(ImportAsync))">@newItem Umsätze importieren</MudButton>
+            <MudButton Variant="Variant.Outlined" OnClick="@(() => gate.RunAsync(DiscardAsync))" Disabled="@gate.Busy">Verwerfen</MudButton>
         </div>
 
         <div class="table-wrapper">
@@ -66,6 +66,8 @@ else
 </InteractiveShell>
 
 @code {
+    private readonly ActionGate gate = new();
+
     private ImportPreview? preview;
     private int newItem;
     private IReadOnlyList<string>? errors;

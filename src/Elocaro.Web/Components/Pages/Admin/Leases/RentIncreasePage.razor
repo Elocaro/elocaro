@@ -79,14 +79,14 @@ else
                                 <MudTd DataLabel="Nettokaltmiete" Style="text-align:right">@Format.Money(flat.Rent)</MudTd>
                                 <MudTd DataLabel="je m²" Style="text-align:right">@(flat is { Area: > 0, Rent: not null } ? Format.Money(flat.Rent / flat.Area) : "–")</MudTd>
                                 <MudTd Style="text-align:right; white-space:nowrap">
-                                    <MudButton Variant="Variant.Text" OnClick="() => EditComparableAsync(flat)" aria-label="@($"{flat.Address} bearbeiten")">Bearbeiten</MudButton>
+                                    <MudButton Variant="Variant.Text" OnClick="@(() => gate.RunAsync(() => EditComparableAsync(flat)))" aria-label="@($"{flat.Address} bearbeiten")" Disabled="@gate.Busy">Bearbeiten</MudButton>
                                     <MudButton Variant="Variant.Text" Color="Color.Error" OnClick="() => input.Comparables.Remove(flat)" aria-label="@($"{flat.Address} entfernen")">Entfernen</MudButton>
                                 </MudTd>
                             </RowTemplate>
                         </MudTable>
                     }
 
-                    <MudButton Variant="Variant.Outlined" OnClick="AddComparableAsync">Vergleichswohnung hinzufügen</MudButton>
+                    <MudButton Variant="Variant.Outlined" OnClick="@(() => gate.RunAsync(AddComparableAsync))" Disabled="@gate.Busy">Vergleichswohnung hinzufügen</MudButton>
                 }
                 else
                 {
@@ -146,9 +146,9 @@ else
         }
 
         <div class="form-row">
-            <MudButton Variant="Variant.Outlined" OnClick="CheckAsync">Prüfen</MudButton>
-            <MudButton Variant="Variant.Outlined" Disabled="Blocked" OnClick="PreviewAsync">Vorschau</MudButton>
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="Blocked" OnClick="CreateAsync">Schreiben erzeugen</MudButton>
+            <MudButton Variant="Variant.Outlined" OnClick="@(() => gate.RunAsync(CheckAsync))" Disabled="@gate.Busy">Prüfen</MudButton>
+            <MudButton Variant="Variant.Outlined" Disabled="Blocked" OnClick="@(() => gate.RunAsync(PreviewAsync))">Vorschau</MudButton>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="Blocked" OnClick="@(() => gate.RunAsync(CreateAsync))">Schreiben erzeugen</MudButton>
         </div>
         <details class="explain">
             <summary>Prüfen, Vorschau und Schreiben</summary>
@@ -214,8 +214,8 @@ else
                                 <td>
                                     @if (row.DocumentId is not null) {<a href="/verwaltung/dokumente/@row.DocumentId">Schreiben</a>}
                                     @if (row.Status == RentIncreaseStatus.Draft) {<MudButton Variant="Variant.Text" OnClick="() => Act(row.Id, Step.Declare)">Zugang erfassen</MudButton>}
-                                    @if (row.Status == RentIncreaseStatus.Declared && row.Kind == RentIncreaseKind.Comparative) {<MudButton Variant="Variant.Text" OnClick="() => Act(row.Id, Step.Agree)">Zustimmung erfassen</MudButton><MudButton Variant="Variant.Text" Color="Color.Error" OnClick="() => RefuseAsync(row)">Abgelehnt / Frist abgelaufen</MudButton>}
-                                    @if (row.Status == RentIncreaseStatus.Draft || (row.Status == RentIncreaseStatus.Declared && row.Kind == RentIncreaseKind.Comparative)) {<MudButton Variant="Variant.Text" Color="Color.Error" OnClick="() => WithdrawAsync(row)">Verwerfen</MudButton>}
+                                    @if (row.Status == RentIncreaseStatus.Declared && row.Kind == RentIncreaseKind.Comparative) {<MudButton Variant="Variant.Text" OnClick="() => Act(row.Id, Step.Agree)">Zustimmung erfassen</MudButton><MudButton Variant="Variant.Text" Color="Color.Error" OnClick="@(() => gate.RunAsync(() => RefuseAsync(row)))" Disabled="@gate.Busy">Abgelehnt / Frist abgelaufen</MudButton>}
+                                    @if (row.Status == RentIncreaseStatus.Draft || (row.Status == RentIncreaseStatus.Declared && row.Kind == RentIncreaseKind.Comparative)) {<MudButton Variant="Variant.Text" Color="Color.Error" OnClick="@(() => gate.RunAsync(() => WithdrawAsync(row)))" Disabled="@gate.Busy">Verwerfen</MudButton>}
                                 </td>
                             </tr>
                         }
@@ -226,12 +226,12 @@ else
 
         @if (acting is not null)
         {
-            <EditForm Model="this" OnSubmit="ConfirmActAsync" novalidate>
+            <EditForm Model="this" OnSubmit="@(() => gate.RunAsync(ConfirmActAsync))" novalidate>
                 <div class="form-grid">
                     <AppDateField @bind-Value="actDate" Label="@(step == Step.Declare ? "Zugegangen am" : "Zugestimmt am")" Required="true"
                                   Hint="@(step == Step.Declare ? "Tag, an dem der Mieter das Schreiben erhalten hat. Die Termine werden daraus berechnet." : "Der Mieter muss innerhalb der Zustimmungsfrist zugestimmt haben.")" />
                 </div>
-                <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary">@(step == Step.Declare ? "Zugang übernehmen" : "Zustimmung übernehmen")</MudButton>
+                <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" Disabled="@gate.Busy">@(step == Step.Declare ? "Zugang übernehmen" : "Zustimmung übernehmen")</MudButton>
             </EditForm>
         }
     </section>
@@ -239,6 +239,8 @@ else
 </InteractiveShell>
 
 @code {
+    private readonly ActionGate gate = new();
+
     private async Task AddComparableAsync()
     {
         var dialog = await Dialogs.ShowAsync<ComparableFlatDialog>("Vergleichswohnung", new DialogParameters(), ListDialogOptions);
@@ -257,7 +259,7 @@ else
         }
     }
 
-    private static readonly DialogOptions ListDialogOptions = new() { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true };
+    private static readonly DialogOptions ListDialogOptions = new() { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true, BackdropClick = false };
 
     private enum Step
     {

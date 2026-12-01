@@ -15,7 +15,7 @@
 
     @if (data is not null)
     {
-        <EditForm Model="data" OnValidSubmit="SaveAsync" novalidate>
+        <EditForm Model="data" OnValidSubmit="@(() => gate.RunAsync(SaveAsync))" novalidate>
             <DataAnnotationsValidator />
             <section>
                 <h2>E-Mail-Erinnerungen</h2>
@@ -26,7 +26,7 @@
                 <AppCheckBox @bind-Value="data.SendReminders" Label="Erinnerung zum Vorlauf senden" />
                 <AppCheckBox @bind-Value="data.SendWeeklySummary" Label="Montags eine Wochenübersicht senden (Überfälliges und die nächsten 30 Tage)" />
             </section>
-            <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary">Speichern</MudButton>
+            <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" Disabled="@gate.Busy">Speichern</MudButton>
         </EditForm>
     }
 
@@ -39,17 +39,19 @@
         @if (calendarUrl is { } url)
         {
             <p><a href="@url">@url</a></p>
-            <MudButton Variant="Variant.Outlined" OnClick="() => RenewAsync(true)">Neuen Link erzeugen</MudButton>
-            <MudButton Variant="Variant.Text" Color="Color.Error" OnClick="() => RenewAsync(false)">Abo abschalten</MudButton>
+            <MudButton Variant="Variant.Outlined" OnClick="@(() => gate.RunAsync(() => RenewAsync(true)))" Disabled="@gate.Busy">Neuen Link erzeugen</MudButton>
+            <MudButton Variant="Variant.Text" Color="Color.Error" OnClick="@(() => gate.RunAsync(() => RenewAsync(false)))" Disabled="@gate.Busy">Abo abschalten</MudButton>
         }
         else
         {
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="() => RenewAsync(true)">Abo-Link erzeugen</MudButton>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="@(() => gate.RunAsync(() => RenewAsync(true)))" Disabled="@gate.Busy">Abo-Link erzeugen</MudButton>
         }
     </section>
 </InteractiveShell>
 
 @code {
+    private readonly ActionGate gate = new();
+
     private DeadlineSettingsInput? data;
     private string? calendarUrl;
     private IReadOnlyList<string>? errors;

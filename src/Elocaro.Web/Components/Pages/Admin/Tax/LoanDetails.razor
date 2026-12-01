@@ -126,7 +126,7 @@ else
                                     <tr>
                                         <td>@Format.Date(extra.Date)</td>
                                         <td class="number">@Format.Money(extra.Amount)</td>
-                                        <td><MudButton Variant="Variant.Text" OnClick="() => EditExtraAsync(extra)" aria-label="@($"Sondertilgung vom {Format.Date(extra.Date)} bearbeiten")">Bearbeiten</MudButton> <MudButton Variant="Variant.Text" Color="Color.Error" OnClick="() => RemoveExtraAsync(extra)" aria-label="@($"Sondertilgung vom {Format.Date(extra.Date)} entfernen")">Entfernen</MudButton></td>
+                                        <td><MudButton Variant="Variant.Text" OnClick="@(() => gate.RunAsync(() => EditExtraAsync(extra)))" aria-label="@($"Sondertilgung vom {Format.Date(extra.Date)} bearbeiten")" Disabled="@gate.Busy">Bearbeiten</MudButton> <MudButton Variant="Variant.Text" Color="Color.Error" OnClick="@(() => gate.RunAsync(() => RemoveExtraAsync(extra)))" aria-label="@($"Sondertilgung vom {Format.Date(extra.Date)} entfernen")" Disabled="@gate.Busy">Entfernen</MudButton></td>
                                     </tr>
                                 }
                             </tbody>
@@ -134,7 +134,7 @@ else
                     </div>
             }
 
-            <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="AddExtraAsync">Sondertilgung hinzufügen</MudButton>
+            <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="@(() => gate.RunAsync(AddExtraAsync))" Disabled="@gate.Busy">Sondertilgung hinzufügen</MudButton>
         </section>
 
         <section>
@@ -153,7 +153,7 @@ else
                                         <td>@KindText(cost.Kind)</td>
                                         <td>@cost.Description</td>
                                         <td class="number">@Format.Money(cost.Amount)</td>
-                                        <td><MudButton Variant="Variant.Text" OnClick="() => EditCostAsync(cost)" aria-label="@($"{cost.Description} bearbeiten")">Bearbeiten</MudButton> <MudButton Variant="Variant.Text" Color="Color.Error" OnClick="() => RemoveCostAsync(cost)" aria-label="@($"{cost.Description} entfernen")">Entfernen</MudButton></td>
+                                        <td><MudButton Variant="Variant.Text" OnClick="@(() => gate.RunAsync(() => EditCostAsync(cost)))" aria-label="@($"{cost.Description} bearbeiten")" Disabled="@gate.Busy">Bearbeiten</MudButton> <MudButton Variant="Variant.Text" Color="Color.Error" OnClick="@(() => gate.RunAsync(() => RemoveCostAsync(cost)))" aria-label="@($"{cost.Description} entfernen")" Disabled="@gate.Busy">Entfernen</MudButton></td>
                                     </tr>
                                 }
                             </tbody>
@@ -161,7 +161,7 @@ else
                     </div>
             }
 
-            <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="AddCostAsync">Kosten hinzufügen</MudButton>
+            <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="@(() => gate.RunAsync(AddCostAsync))" Disabled="@gate.Busy">Kosten hinzufügen</MudButton>
         </section>
     </MudTabPanel>
 
@@ -200,7 +200,7 @@ else
 
                 @if (plan.CanImport)
                 {
-                    <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="ImportPlanAsync">Als Jahreswerte übernehmen</MudButton>
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="@(() => gate.RunAsync(ImportPlanAsync))" Disabled="@gate.Busy">Als Jahreswerte übernehmen</MudButton>
                 }
             }
         </section>
@@ -219,7 +219,7 @@ else
                                         <td>@certificate.Year</td>
                                         <td class="number">@Format.Money(certificate.Interest)</td>
                                         <td class="number">@(certificate.ClosingBalance is { } balance ? Format.Money(balance) : "–")</td>
-                                        <td><MudButton Variant="Variant.Text" Color="Color.Error" OnClick="() => RemoveCertificateAsync(certificate)" aria-label="@($"Bescheinigung {certificate.Year} entfernen")">Entfernen</MudButton></td>
+                                        <td><MudButton Variant="Variant.Text" Color="Color.Error" OnClick="@(() => gate.RunAsync(() => RemoveCertificateAsync(certificate)))" aria-label="@($"Bescheinigung {certificate.Year} entfernen")" Disabled="@gate.Busy">Entfernen</MudButton></td>
                                     </tr>
                                 }
                             </tbody>
@@ -227,17 +227,17 @@ else
                     </div>
             }
 
-            <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="SaveCertificateAsync">Bescheinigung erfassen</MudButton>
+            <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="@(() => gate.RunAsync(SaveCertificateAsync))" Disabled="@gate.Busy">Bescheinigung erfassen</MudButton>
         </section>
     </MudTabPanel>
 
     <MudTabPanel Text="Darlehensdaten">
         <section>
             <h2>Darlehensdaten</h2>
-            <EditForm Model="Data" OnValidSubmit="UpdateAsync" novalidate>
+            <EditForm Model="Data" OnValidSubmit="@(() => gate.RunAsync(UpdateAsync))" novalidate>
                 <DataAnnotationsValidator />
                 <LoanEditor Data="Data!" Properties="properties" />
-                <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary">Speichern</MudButton>
+                <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" Disabled="@gate.Busy">Speichern</MudButton>
             </EditForm>
         </section>
     </MudTabPanel>
@@ -246,6 +246,8 @@ else
 </InteractiveShell>
 
 @code {
+    private readonly ActionGate gate = new();
+
     private List<ChartPoint> BalancePoints => [.. detail!.Years.Select(y => new ChartPoint(
         y.Year.ToString(System.Globalization.CultureInfo.InvariantCulture),
         y.ClosingBalance,

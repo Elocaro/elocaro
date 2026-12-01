@@ -25,10 +25,10 @@ else
     <Actions>
         @if (!meter.Meter.IsDerived && meter.Meter.RemovedOn is null)
         {
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="RecordReadingAsync">Stand erfassen</MudButton>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="@(() => gate.RunAsync(RecordReadingAsync))" Disabled="@gate.Busy">Stand erfassen</MudButton>
         }
         <MudMenu Icon="@Icons.Material.Filled.MoreVert" AriaLabel="Weitere Aktionen" Dense="true">
-            <MudMenuItem OnClick="DeleteAsync">Zähler löschen</MudMenuItem>
+            <MudMenuItem OnClick="@(() => gate.RunAsync(DeleteAsync))" Disabled="@gate.Busy">Zähler löschen</MudMenuItem>
         </MudMenu>
     </Actions>
 </PageHeader>
@@ -173,11 +173,11 @@ else
 {
     <section>
         <p class="small">Beim Tausch wird der Verbrauch über alten und neuen Zähler durchgängig berechnet.</p>
-        <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="ReplaceAsync">Zähler tauschen</MudButton>
+        <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="@(() => gate.RunAsync(ReplaceAsync))" Disabled="@gate.Busy">Zähler tauschen</MudButton>
     </section>
 
     <section>
-        <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="SaveDataAsync">Angaben ändern</MudButton>
+        <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="@(() => gate.RunAsync(SaveDataAsync))" Disabled="@gate.Busy">Angaben ändern</MudButton>
     </section>
 }
 
@@ -190,6 +190,8 @@ else
 </InteractiveShell>
 
 @code {
+    private readonly ActionGate gate = new();
+
     private RenderFragment ReadingRows(IEnumerable<ReadingView> entries) => __builder =>
     {
         <text>
@@ -211,10 +213,10 @@ else
                 </td>
                 <td class="small">@entry.ReadBy</td>
                 <td>
-                    <MudButton Variant="Variant.Text" OnClick="() => EditReadingAsync(entry)" aria-label="@($"Stand vom {Format.Date(entry.Date)} bearbeiten")">Bearbeiten</MudButton>
+                    <MudButton Variant="Variant.Text" OnClick="@(() => gate.RunAsync(() => EditReadingAsync(entry)))" aria-label="@($"Stand vom {Format.Date(entry.Date)} bearbeiten")" Disabled="@gate.Busy">Bearbeiten</MudButton>
                     @if (entry.Kind is not (ReadingType.Installation or ReadingType.Removal))
                     {
-                        <MudButton Variant="Variant.Text" Color="Color.Error" OnClick="() => RemoveReadingAsync(entry)" aria-label="@($"Stand vom {Format.Date(entry.Date)} entfernen")">Entfernen</MudButton>
+                        <MudButton Variant="Variant.Text" Color="Color.Error" OnClick="@(() => gate.RunAsync(() => RemoveReadingAsync(entry)))" aria-label="@($"Stand vom {Format.Date(entry.Date)} entfernen")" Disabled="@gate.Busy">Entfernen</MudButton>
                     }
                 </td>
             </tr>
@@ -256,7 +258,7 @@ else
         var dialog = await Dialogs.ShowAsync<ReadingEntryDialog>(
             "Stand erfassen",
             new DialogParameters { ["MeterId"] = Id, ["UnitText"] = Labels.From(meter!.Meter.MeasurementUnit) },
-            new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true });
+            new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true, BackdropClick = false });
         if (!(await dialog.Result)!.Canceled)
         {
             await LoadAsync();
@@ -267,7 +269,7 @@ else
         var dialog = await Dialogs.ShowAsync<ReadingDialog>(
             "Stand bearbeiten",
             new DialogParameters { ["MeterId"] = Id, ["Reading"] = reading },
-            new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true });
+            new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true, BackdropClick = false });
         if (!(await dialog.Result)!.Canceled)
         {
             await LoadAsync();

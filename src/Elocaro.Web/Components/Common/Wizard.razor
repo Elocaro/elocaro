@@ -82,12 +82,12 @@
             <div class="wizard-actions">
                 @if (SkipText is not null && OnSkip.HasDelegate && !IsLast)
                 {
-                    <MudButton Variant="Variant.Text" Class="wizard-skip" OnClick="SkipAsync" Disabled="busy">@SkipText</MudButton>
+                    <MudButton Variant="Variant.Text" Class="wizard-skip" OnClick="@(() => gate.RunAsync(SkipAsync))" Disabled="busy">@SkipText</MudButton>
                 }
                 <span class="wizard-spacer"></span>
                 @if (Current > 0)
                 {
-                    <MudButton Variant="Variant.Outlined" StartIcon="@AppIcons.Back" OnClick="() => MoveToAsync(Current - 1)" Disabled="busy" id="wizard-back">@BackText</MudButton>
+                    <MudButton Variant="Variant.Outlined" StartIcon="@AppIcons.Back" OnClick="@(() => gate.RunAsync(() => MoveToAsync(Current - 1)))" Disabled="busy" id="wizard-back">@BackText</MudButton>
                 }
                 <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" Class="wizard-next" id="wizard-next"
                            EndIcon="@(IsLast ? AppIcons.Check : AppIcons.Next)" Disabled="@(busy || (IsLast && FinishDisabled))">@(IsLast ? FinishText : NextText)</MudButton>
@@ -97,6 +97,8 @@
 </div>
 
 @code {
+    private readonly ActionGate gate = new();
+
     private readonly object placeholder = new();
     private ElementReference heading;
     private bool focusHeading;
@@ -235,6 +237,11 @@
             return;
         }
 
+        if (busy)
+        {
+            return;
+        }
+
         busy = true;
         try
         {
@@ -248,6 +255,11 @@
 
     private async Task SkipAsync()
     {
+        if (busy)
+        {
+            return;
+        }
+
         busy = true;
         try
         {

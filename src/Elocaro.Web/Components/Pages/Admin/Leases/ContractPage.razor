@@ -38,8 +38,8 @@ else
                 <AppSelect T="Guid" @bind-Value="templateId" Label="Vorlage" Items="templates.Select(t => t.Id)" Text="@(id => templates.FirstOrDefault(t => t.Id == id)?.Name ?? "")" />
             </div>
             <div class="form-row">
-                <MudButton Variant="Variant.Outlined" Disabled="Blocked" OnClick="PreviewAsync">Vorschau</MudButton>
-                <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="Blocked" OnClick="CreateAsync">Entwurf als PDF erstellen</MudButton>
+                <MudButton Variant="Variant.Outlined" Disabled="Blocked" OnClick="@(() => gate.RunAsync(PreviewAsync))">Vorschau</MudButton>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="Blocked" OnClick="@(() => gate.RunAsync(CreateAsync))">Entwurf als PDF erstellen</MudButton>
             </div>
             @if (previewId is not null)
             {
@@ -75,7 +75,7 @@ else
                                 <td>
                                     <a href="/dateien/@row.DraftFileId">Entwurf (PDF)</a>
                                     @if (row.SignedDocumentId is not null) {<text> · </text><a href="/verwaltung/dokumente/@row.SignedDocumentId">Unterschrieben</a>}
-                                    @if (row.Status == ContractStatus.Draft) {<text> · </text><MudButton Variant="Variant.Text" OnClick="() => SelectSigned(row.Id)" aria-label="Unterschriebenen Vertrag hochladen">Unterschrieben hochladen</MudButton><MudButton Variant="Variant.Text" Color="Color.Error" OnClick="() => WithdrawAsync(row)" aria-label="Vertragsentwurf verwerfen">Verwerfen</MudButton>}
+                                    @if (row.Status == ContractStatus.Draft) {<text> · </text><MudButton Variant="Variant.Text" OnClick="() => SelectSigned(row.Id)" aria-label="Unterschriebenen Vertrag hochladen">Unterschrieben hochladen</MudButton><MudButton Variant="Variant.Text" Color="Color.Error" OnClick="@(() => gate.RunAsync(() => WithdrawAsync(row)))" aria-label="Vertragsentwurf verwerfen" Disabled="@gate.Busy">Verwerfen</MudButton>}
                                 </td>
                             </tr>
                         }
@@ -97,7 +97,7 @@ else
                 </details>
                 <Notice Level="NoticeLevel.Info">Das ist eine einfache elektronische Signatur, keine qualifizierte (§ 126a BGB) und keine eigenhändige Unterschrift. Ein unbefristeter Wohnraummietvertrag braucht keine Schriftform. Bei einer Befristung über ein Jahr kann der Vertrag ohne Schriftform (§ 550 BGB) als unbefristet gelten: dann besser auf Papier unterschreiben lassen. Siehe docs/digitale-unterschrift.md.</Notice>
                 <AppCheckBox @bind-Value="includeLandlord" Label="Ich unterschreibe auch (Sie erhalten einen eigenen Link)" />
-                <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="StartSigningAsync">Zur Unterschrift senden</MudButton>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="@(() => gate.RunAsync(StartSigningAsync))" Disabled="@gate.Busy">Zur Unterschrift senden</MudButton>
             }
             else
             {
@@ -126,7 +126,7 @@ else
                                     <td>
                                         @if (signer.SignedAt is null)
                                         {
-                                            <MudButton Variant="Variant.Text" OnClick="() => ReissueAsync(signer.Id)" aria-label="Neuen Unterschriftslink erzeugen">Neuer Link@(signer.Email is null ? "" : " senden")</MudButton>
+                                            <MudButton Variant="Variant.Text" OnClick="@(() => gate.RunAsync(() => ReissueAsync(signer.Id)))" aria-label="Neuen Unterschriftslink erzeugen" Disabled="@gate.Busy">Neuer Link@(signer.Email is null ? "" : " senden")</MudButton>
                                         }
                                     </td>
                                 </tr>
@@ -137,7 +137,7 @@ else
                 @if (signatureRows.All(s => s.SignedAt is not null))
                 {
                     <Notice Level="NoticeLevel.Warning">Alle haben unterschrieben, der Vertrag ist aber noch nicht abgelegt (z. B. war der PDF-Dienst nicht erreichbar).</Notice>
-                    <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="CompleteSigningAsync">Vertrag jetzt ablegen</MudButton>
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="@(() => gate.RunAsync(CompleteSigningAsync))" Disabled="@gate.Busy">Vertrag jetzt ablegen</MudButton>
                 }
                 else if (signatureRows.All(s => s.SignedAt is null))
                 {
@@ -164,14 +164,14 @@ else
         <section>
             <h2>Unterschriebenen Vertrag ablegen</h2>
             <p class="small">Der Scan oder das Foto des unterschriebenen Vertrags wird bei den Dokumenten des Vertrags abgelegt. Damit gilt der Vertrag als abgeschlossen.</p>
-            <EditForm Model="signedData" OnValidSubmit="ConcludeAsync" novalidate>
+            <EditForm Model="signedData" OnValidSubmit="@(() => gate.RunAsync(ConcludeAsync))" novalidate>
                 <DataAnnotationsValidator />
                 <div class="form-grid">
                     <AppFileUpload Text="Datei auswählen *" Accept="application/pdf,image/*" OnSelected="f => signedFile = f" />
                     <AppDateField @bind-Value="signedData.SignedOn" Label="Unterschrieben am" Required="true" />
                 </div>
                 <AppCheckBox @bind-Value="signedData.ShareWithTenants" Label="Im Mieterportal freigeben" />
-                <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary">Ablegen</MudButton>
+                <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" Disabled="@gate.Busy">Ablegen</MudButton>
             </EditForm>
         </section>
     }
@@ -179,6 +179,8 @@ else
 </InteractiveShell>
 
 @code {
+    private readonly ActionGate gate = new();
+
     private LeaseDetails? lease;
     private IReadOnlyList<TemplateRow> templates = [];
     private IReadOnlyList<ReadinessIssue> readiness = [];

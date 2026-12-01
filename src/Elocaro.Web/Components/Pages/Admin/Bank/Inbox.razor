@@ -13,7 +13,7 @@
             <MudButton Variant="Variant.Outlined" Href="@ImportLink">Kontoauszug importieren</MudButton>
             @if (Certain.Count > 1)
             {
-                <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="AcceptAllAsync">@Certain.Count sichere Vorschläge bestätigen</MudButton>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="@(() => gate.RunAsync(AcceptAllAsync))" Disabled="@gate.Busy">@Certain.Count sichere Vorschläge bestätigen</MudButton>
             }
         </Actions>
     </PageHeader>
@@ -77,10 +77,10 @@
                     <div class="row-actions">
                         @if (row.Suggestion is not null)
                         {
-                            <MudButton Variant="@(row.Suggestion.Score >= 70 ? Variant.Filled : Variant.Outlined)" Color="Color.Primary" OnClick="() => AcceptAsync(u)" aria-label="@($"Vorschlag für den Umsatz vom {Format.Date(u.BookingDate)} über {Format.Money(u.Amount)} bestätigen")">Bestätigen</MudButton>
+                            <MudButton Variant="@(row.Suggestion.Score >= 70 ? Variant.Filled : Variant.Outlined)" Color="Color.Primary" OnClick="@(() => gate.RunAsync(() => AcceptAsync(u)))" aria-label="@($"Vorschlag für den Umsatz vom {Format.Date(u.BookingDate)} über {Format.Money(u.Amount)} bestätigen")" Disabled="@gate.Busy">Bestätigen</MudButton>
                         }
                         <MudButton Variant="Variant.Outlined" Href="@($"/verwaltung/bank/umsaetze/{u.Id}/zuordnen")" aria-label="@($"Umsatz vom {Format.Date(u.BookingDate)} über {Format.Money(u.Amount)} ändern oder aufteilen")">Ändern / Aufteilen</MudButton>
-                        <MudButton Variant="Variant.Text" OnClick="() => IgnoreAsync(u)" aria-label="@($"Umsatz vom {Format.Date(u.BookingDate)} über {Format.Money(u.Amount)} ignorieren")">Ignorieren</MudButton>
+                        <MudButton Variant="Variant.Text" OnClick="@(() => gate.RunAsync(() => IgnoreAsync(u)))" aria-label="@($"Umsatz vom {Format.Date(u.BookingDate)} über {Format.Money(u.Amount)} ignorieren")" Disabled="@gate.Busy">Ignorieren</MudButton>
                     </div>
                 </li>
             }
@@ -93,6 +93,8 @@
 </InteractiveShell>
 
 @code {
+    private readonly ActionGate gate = new();
+
     private const int PageSize = 50;
 
     private int visible = PageSize;
@@ -170,7 +172,7 @@
 
     private async Task IgnoreAsync(TransactionRow transaction)
     {
-        var dialog = await Dialogs.ShowAsync<IgnoreDialog>("Umsatz ignorieren", new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true });
+        var dialog = await Dialogs.ShowAsync<IgnoreDialog>("Umsatz ignorieren", new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true, BackdropClick = false });
         if (await dialog.Result is { Canceled: false, Data: string note })
         {
             await ChangeAsync(await Bank.IgnoreAsync(transaction.Id, note.Length == 0 ? null : note), "Der Umsatz wird ignoriert.");

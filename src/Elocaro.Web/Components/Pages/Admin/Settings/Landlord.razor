@@ -34,7 +34,7 @@
 
     @if (data is not null)
     {
-        <EditForm Model="data" OnValidSubmit="SaveAsync" novalidate>
+        <EditForm Model="data" OnValidSubmit="@(() => gate.RunAsync(SaveAsync))" novalidate>
             <DataAnnotationsValidator />
             <div class="form-grid">
                 <AppTextField @bind-Value="data.Name" Label="Name" Required="true" Autocomplete="name" />
@@ -60,10 +60,10 @@
                 <AppTextField @bind-Value="data.EmergencyInfo" Label="Notdienst für Mieter" Lines="3" Hint="Nummern und Hinweise für Notfälle (Wasserrohrbruch, Gas, Heizungsausfall); erscheint im Portal." />
             </div>
 
-            <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary">Speichern</MudButton>
+            <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" Disabled="@gate.Busy">Speichern</MudButton>
             @if (Selected is { IsDefault: false } chosen)
             {
-                <MudButton Variant="Variant.Text" Color="Color.Error" OnClick="() => DeleteAsync(chosen)">Profil löschen</MudButton>
+                <MudButton Variant="Variant.Text" Color="Color.Error" OnClick="@(() => gate.RunAsync(() => DeleteAsync(chosen)))" Disabled="@gate.Busy">Profil löschen</MudButton>
             }
         </EditForm>
         <ErrorList Errors="errors" />
@@ -71,6 +71,8 @@
 </InteractiveShell>
 
 @code {
+    private readonly ActionGate gate = new();
+
     private bool newItem;
     private bool creating;
     private LandlordProfileInput? data;

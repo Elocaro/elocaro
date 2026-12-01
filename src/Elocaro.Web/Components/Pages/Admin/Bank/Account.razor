@@ -23,7 +23,7 @@ else
 <PageHeader Title="@account.Name" Subtitle="@account.Iban" Back="/verwaltung/bank/konten" BackText="Alle Konten">
     <Actions>
         <MudButton Variant="Variant.Outlined" Href="@($"/verwaltung/bank/umsaetze?konto={Id}")">Umsätze</MudButton>
-        <MudButton Variant="Variant.Outlined" OnClick="EditAsync" StartIcon="@Icons.Material.Outlined.Edit">Bearbeiten</MudButton>
+        <MudButton Variant="Variant.Outlined" OnClick="@(() => gate.RunAsync(EditAsync))" StartIcon="@Icons.Material.Outlined.Edit" Disabled="@gate.Busy">Bearbeiten</MudButton>
     </Actions>
 </PageHeader>
 
@@ -44,7 +44,7 @@ else
         </div>
         <AppSelect T="string" @bind-Value="profile" Label="CSV-Profil" Items="profileNames" EmptyText="automatisch erkennen" />
     </div>
-    <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="UploadAsync">Vorschau anzeigen</MudButton>
+    <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="@(() => gate.RunAsync(UploadAsync))" Disabled="@gate.Busy">Vorschau anzeigen</MudButton>
 </section>
 
 <FinTsFetch BankAccountId="Id" Enabled="@(account.FinTsUrl is not null && account.FinTsBankCode is not null && account.FinTsUserId is not null)" />
@@ -95,6 +95,8 @@ else
 </InteractiveShell>
 
 @code {
+    private readonly ActionGate gate = new();
+
     private BankAccountInput? account;
     private BankAccountInput data = new();
     private IReadOnlyList<ImportRow>? imports;

@@ -28,7 +28,7 @@
         {
             <div class="bulk-bar" role="group" aria-label="Auswahl" id="bulk-bar">
                 <span><strong>@SelectedOpen.Count</strong> offene Umsätze ausgewählt</span>
-                <MudButton Variant="Variant.Outlined" OnClick="IgnoreSelectedAsync">Ausgewählte ignorieren</MudButton>
+                <MudButton Variant="Variant.Outlined" OnClick="@(() => gate.RunAsync(IgnoreSelectedAsync))" Disabled="@gate.Busy">Ausgewählte ignorieren</MudButton>
                 <MudButton Variant="Variant.Text" OnClick="ClearSelection">Auswahl aufheben</MudButton>
             </div>
         }
@@ -72,7 +72,7 @@
                     {
                         <div class="row-actions">
                             <MudButton Variant="Variant.Outlined" Href="@($"/verwaltung/bank/umsaetze/{context.Id}/zuordnen")" aria-label="@($"Umsatz vom {Format.Date(context.BookingDate)} zuordnen")">Zuordnen</MudButton>
-                            <MudButton Variant="Variant.Text" OnClick="() => IgnoreAsync(context)" aria-label="@($"Umsatz vom {Format.Date(context.BookingDate)} ignorieren")">Ignorieren</MudButton>
+                            <MudButton Variant="Variant.Text" OnClick="@(() => gate.RunAsync(() => IgnoreAsync(context)))" aria-label="@($"Umsatz vom {Format.Date(context.BookingDate)} ignorieren")" Disabled="@gate.Busy">Ignorieren</MudButton>
                         </div>
                     }
                     else if (context.Status == TransactionStatus.Assigned)
@@ -81,7 +81,7 @@
                     }
                     else if (context.Status == TransactionStatus.Ignored)
                     {
-                        <MudButton Variant="Variant.Outlined" OnClick="() => ReopenAsync(context)" aria-label="@($"Umsatz vom {Format.Date(context.BookingDate)} wieder öffnen")">Wieder öffnen</MudButton>
+                        <MudButton Variant="Variant.Outlined" OnClick="@(() => gate.RunAsync(() => ReopenAsync(context)))" aria-label="@($"Umsatz vom {Format.Date(context.BookingDate)} wieder öffnen")" Disabled="@gate.Busy">Wieder öffnen</MudButton>
                     }
                 </MudTd>
             </RowTemplate>
@@ -93,6 +93,8 @@
 </InteractiveShell>
 
 @code {
+    private readonly ActionGate gate = new();
+
     private static readonly IReadOnlyList<TransactionStatus?> statuses = Enum.GetValues<TransactionStatus>().Select(s => (TransactionStatus?)s).ToList();
 
     private IReadOnlyList<BankAccountRow> accounts = [];
@@ -126,7 +128,7 @@
     private async Task IgnoreSelectedAsync()
     {
         var ids = SelectedOpen;
-        var dialog = await Dialogs.ShowAsync<IgnoreDialog>($"{ids.Count} Umsätze ignorieren", new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true });
+        var dialog = await Dialogs.ShowAsync<IgnoreDialog>($"{ids.Count} Umsätze ignorieren", new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true, BackdropClick = false });
         if (await dialog.Result is not { Canceled: false, Data: string note })
         {
             return;
@@ -221,7 +223,7 @@
 
     private async Task IgnoreAsync(TransactionRow row)
     {
-        var dialog = await Dialogs.ShowAsync<IgnoreDialog>("Umsatz ignorieren", new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true });
+        var dialog = await Dialogs.ShowAsync<IgnoreDialog>("Umsatz ignorieren", new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true, BackdropClick = false });
         if (await dialog.Result is { Canceled: false, Data: string note })
         {
             var result = await Bank.IgnoreAsync(row.Id, note.Length == 0 ? null : note);

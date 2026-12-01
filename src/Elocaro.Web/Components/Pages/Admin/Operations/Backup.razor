@@ -19,7 +19,7 @@
 <InteractiveShell>
     <PageHeader Title="Datensicherung" Subtitle="Wohin und wann gesichert wird, Wiederherstellung und Vollexport aller Daten.">
         <Actions>
-            <button type="button" class="button button-primary" id="backup-add" @onclick="NewTargetAsync">Ziel hinzufügen</button>
+            <button type="button" class="button button-primary" id="backup-add" @onclick="@(() => gate.RunAsync(NewTargetAsync))">Ziel hinzufügen</button>
         </Actions>
     </PageHeader>
 
@@ -33,7 +33,7 @@
                     <strong>Noch keine Sicherung eingerichtet</strong>
                     <p>Richten Sie ein Ziel ein, damit Elocaro Ihre Daten regelmäßig sichert, z. B. in Google Drive oder auf einem NAS. Es sind mehrere Ziele möglich.</p>
                 </div>
-                <button type="button" class="button button-primary" id="backup-empty-add" @onclick="NewTargetAsync">Ziel hinzufügen</button>
+                <button type="button" class="button button-primary" id="backup-empty-add" @onclick="@(() => gate.RunAsync(NewTargetAsync))">Ziel hinzufügen</button>
             </div>
         }
         else if (state is not null && environment is null)
@@ -146,10 +146,10 @@ docker compose -f deploy/docker-compose.yml --env-file deploy/.env run --rm back
                                 }
                             </td>
                             <td class="row-actions">
-                                <button type="button" class="button button-text" id="environment-backup" @onclick="StartEnvironmentBackupAsync" disabled="@(progress.Running || busy || !progress.Available)">Jetzt sichern</button>
+                                <button type="button" class="button button-text" id="environment-backup" @onclick="@(() => gate.RunAsync(StartEnvironmentBackupAsync))" disabled="@(progress.Running || busy || !progress.Available)">Jetzt sichern</button>
                                 @if (BackupProviders.Parse(environment.Repository) is not null)
                                 {
-                                    <button type="button" class="button button-text" id="environment-edit" @onclick="TakeOverEnvironmentAsync" disabled="@busy">Bearbeiten</button>
+                                    <button type="button" class="button button-text" id="environment-edit" @onclick="@(() => gate.RunAsync(TakeOverEnvironmentAsync))" disabled="@busy">Bearbeiten</button>
                                 }
                             </td>
                         </tr>
@@ -184,8 +184,8 @@ docker compose -f deploy/docker-compose.yml --env-file deploy/.env run --rm back
                                     }
                                 </td>
                                 <td class="row-actions">
-                                    <button type="button" class="button button-text" @onclick="() => StartBackupAsync(target)" disabled="@(progress.Running || busy || !progress.Available)">Jetzt sichern</button>
-                                    <button type="button" class="button button-text" @onclick="() => EditTargetAsync(target)" disabled="@busy">Bearbeiten</button>
+                                    <button type="button" class="button button-text" @onclick="@(() => gate.RunAsync(() => StartBackupAsync(target)))" disabled="@(progress.Running || busy || !progress.Available)">Jetzt sichern</button>
+                                    <button type="button" class="button button-text" @onclick="@(() => gate.RunAsync(() => EditTargetAsync(target)))" disabled="@busy">Bearbeiten</button>
                                 </td>
                             </tr>
                         }
@@ -228,6 +228,8 @@ docker compose -f deploy/docker-compose.yml --env-file deploy/.env run --rm back
 </InteractiveShell>
 
 @code {
+    private readonly ActionGate gate = new();
+
     private BackupSnapshot? state;
     private BackupProgress progress = new(false, false, null, null);
     private IReadOnlyList<BackupSettingsView> targets = [];
@@ -378,6 +380,11 @@ docker compose -f deploy/docker-compose.yml --env-file deploy/.env run --rm back
 
     private async Task StartAsync(Func<Task<Result>> start, string? success = null)
     {
+        if (busy)
+        {
+            return;
+        }
+
         busy = true;
         try
         {

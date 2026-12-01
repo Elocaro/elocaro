@@ -3,7 +3,7 @@
 @inject Notifier Notify
 
 @* Dialog "add IBAN": all accounts a person pays from; incoming payments are assigned via the IBAN. *@
-<EditForm Model="bank" OnValidSubmit="SaveAsync" novalidate class="dialog-form">
+<EditForm Model="bank" OnValidSubmit="@(() => gate.RunAsync(SaveAsync))" novalidate class="dialog-form">
     <DataAnnotationsValidator />
     <MudDialog>
         <DialogContent>
@@ -16,12 +16,14 @@
         </DialogContent>
         <DialogActions>
             <MudButton OnClick="Cancel">Abbrechen</MudButton>
-            <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary">@(Existing is null ? "IBAN hinzufügen" : "Speichern")</MudButton>
+            <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" Disabled="@gate.Busy">@(Existing is null ? "IBAN hinzufügen" : "Speichern")</MudButton>
         </DialogActions>
     </MudDialog>
 </EditForm>
 
 @code {
+    private readonly ActionGate gate = new();
+
     private BankDetailsInput bank = new();
     private IReadOnlyList<string>? errors;
 

@@ -45,13 +45,13 @@
                     <Notice Level="NoticeLevel.Error">@state.Message</Notice>
                 }
 
-                <EditForm Model="this" OnSubmit="StartAsync" novalidate>
+                <EditForm Model="this" OnSubmit="@(() => gate.RunAsync(StartAsync))" novalidate>
                     <div class="form-grid">
                         <AppTextField @bind-Value="pin" Label="PIN" Type="password" Autocomplete="off" Required="true" Hint="Wird nicht gespeichert und nur für diesen Abruf verwendet." />
                         <AppDateField @bind-Value="from" Label="Von" />
                         <AppDateField @bind-Value="to" Label="Bis" />
                     </div>
-                    <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary">Umsätze abrufen</MudButton>
+                    <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" Disabled="@gate.Busy">Umsätze abrufen</MudButton>
                 </EditForm>
                 <details class="explain">
                     <summary>Was passiert mit den abgerufenen Umsätzen?</summary>
@@ -63,6 +63,8 @@
 </section>
 
 @code {
+    private readonly ActionGate gate = new();
+
     private readonly CancellationTokenSource disposed = new();
     private IReadOnlyList<string>? errors;
     private FinTsFetchState? state;

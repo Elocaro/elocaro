@@ -22,7 +22,7 @@
     }
     else if (loaded)
     {
-        <EditForm Model="data" OnValidSubmit="SaveAsync" novalidate>
+        <EditForm Model="data" OnValidSubmit="@(() => gate.RunAsync(SaveAsync))" novalidate>
             <DataAnnotationsValidator />
             <div class="form-grid">
                 <AppSelect T="Guid?" @bind-Value="data.RentalUnitId" Label="Mietobjekt" Required="true" Items="units.Select(u => (Guid?)u.Id).ToList()" Text="UnitText" EmptyText="– bitte wählen –" />
@@ -32,7 +32,7 @@
                 <AppDateField @bind-Value="data.ViewingOn" Label="Besichtigung am" />
                 <AppTextField @bind-Value="data.Notes" Label="Notizen" Lines="3" Hint="Nur Sachliches zur Auswahl. Keine Angaben zu Herkunft, Religion, Familienplanung oder ähnlich Sensiblem und keine Vermerke über „auffällige“ Personen." />
             </div>
-            <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary">Speichern</MudButton>
+            <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" Disabled="@gate.Busy">Speichern</MudButton>
         </EditForm>
 
         @if (Id is { } existing)
@@ -45,7 +45,7 @@
                     <div class="actions">
                         @foreach (var next in Steps)
                         {
-                            <MudButton Variant="Variant.Outlined" Disabled="@(status == next)" OnClick="() => SetStatusAsync(next)">@Label(next)</MudButton>
+                            <MudButton Variant="Variant.Outlined" Disabled="@(status == next)" OnClick="@(() => gate.RunAsync(() => SetStatusAsync(next)))">@Label(next)</MudButton>
                         }
                     </div>
                 }
@@ -79,7 +79,7 @@
 
                 @if (personId is null && status is not ProspectStatus.Declined && disclosure?.SubmittedAt is null)
                 {
-                    <MudButton Variant="Variant.Outlined" OnClick="CreateLinkAsync">@(disclosure is { Open: true } ? "Neuen Link erzeugen" : "Link erzeugen")</MudButton>
+                    <MudButton Variant="Variant.Outlined" OnClick="@(() => gate.RunAsync(CreateLinkAsync))" Disabled="@gate.Busy">@(disclosure is { Open: true } ? "Neuen Link erzeugen" : "Link erzeugen")</MudButton>
                 }
 
                 @if (newLink is not null)
@@ -94,6 +94,8 @@
 </InteractiveShell>
 
 @code {
+    private readonly ActionGate gate = new();
+
     private static readonly ProspectStatus[] Steps = Enum.GetValues<ProspectStatus>().Where(s => s != ProspectStatus.Accepted).ToArray();
 
     private IReadOnlyList<RentalUnitOption> units = [];

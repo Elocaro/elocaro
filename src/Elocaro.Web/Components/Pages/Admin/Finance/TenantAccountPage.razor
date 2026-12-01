@@ -23,10 +23,10 @@ else
 {
     <PageHeader Title="@($"Mieterkonto {account.Tenant}")" Back="@($"/verwaltung/vertraege/{Id}")" BackText="Zum Vertrag">
         <Actions>
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="PaymentAsync">Zahlung erfassen</MudButton>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="@(() => gate.RunAsync(PaymentAsync))" Disabled="@gate.Busy">Zahlung erfassen</MudButton>
             <MudMenu Icon="@Icons.Material.Filled.MoreVert" AriaLabel="Weitere Aktionen" Dense="true">
                 <MudMenuItem OnClick="OpenChargeDialog">Forderung oder Gutschrift buchen</MudMenuItem>
-                <MudMenuItem OnClick="RefreshAsync">Fehlende Monatsmieten nachtragen</MudMenuItem>
+                <MudMenuItem OnClick="@(() => gate.RunAsync(RefreshAsync))" Disabled="@gate.Busy">Fehlende Monatsmieten nachtragen</MudMenuItem>
             </MudMenu>
         </Actions>
     </PageHeader>
@@ -117,9 +117,9 @@ else
                                 }
                                 else if (!context.IsPart && !e.Automatic && e.Origin is null or PaymentOrigin.Manual)
                                 {
-                                    <MudButton Variant="Variant.Text" OnClick="() => EditAsync(e)" aria-label="@($"{e.Text} bearbeiten")">Bearbeiten</MudButton>
+                                    <MudButton Variant="Variant.Text" OnClick="@(() => gate.RunAsync(() => EditAsync(e)))" aria-label="@($"{e.Text} bearbeiten")" Disabled="@gate.Busy">Bearbeiten</MudButton>
                                     <MudMenu Icon="@Icons.Material.Filled.MoreVert" AriaLabel="@($"Weitere Aktionen für {e.Text}")" Dense="true">
-                                        <MudMenuItem OnClick="() => DeleteAsync(e)">Löschen</MudMenuItem>
+                                        <MudMenuItem OnClick="@(() => gate.RunAsync(() => DeleteAsync(e)))" Disabled="@gate.Busy">Löschen</MudMenuItem>
                                     </MudMenu>
                                 }
                             </MudTd>
@@ -182,7 +182,7 @@ else
                             {
                                 <li>
                                     @h.Reason (@(h.Until is { } until ? "bis " + Format.Date(until) : "bis auf Weiteres"))
-                                    <MudButton Variant="Variant.Outlined" OnClick="() => EndHoldAsync(h)" aria-label="@($"Mahnsperre „{h.Reason}“ aufheben")">Aufheben</MudButton>
+                                    <MudButton Variant="Variant.Outlined" OnClick="@(() => gate.RunAsync(() => EndHoldAsync(h)))" aria-label="@($"Mahnsperre „{h.Reason}“ aufheben")" Disabled="@gate.Busy">Aufheben</MudButton>
                                 </li>
                             }
                         </ul>
@@ -192,7 +192,7 @@ else
                         <p class="small">Keine aktive Mahnsperre. Mit einer Sperre (z. B. Ratenvereinbarung) gibt es keine Mahnvorschläge für dieses Mietverhältnis.</p>
                     }
 
-                    <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="HoldAsync">Mahnsperre setzen</MudButton>
+                    <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="@(() => gate.RunAsync(HoldAsync))" Disabled="@gate.Busy">Mahnsperre setzen</MudButton>
                 }
             </section>
         </MudTabPanel>
@@ -241,6 +241,8 @@ else
 </InteractiveShell>
 
 @code {
+    private readonly ActionGate gate = new();
+
     /// <summary>The balance at the end of each of the last 24 months with bookings.</summary>
     private List<ChartPoint> BalancePoints => [.. account!.Entries
         .GroupBy(e => new DateOnly(e.Date.Year, e.Date.Month, 1))
@@ -399,7 +401,7 @@ else
         var dialog = await Dialogs.ShowAsync<AccountEntryDialog>(
             entry.EntryType == EntryType.Payment ? "Zahlung bearbeiten" : "Forderung bearbeiten",
             new DialogParameters { ["Entry"] = entry, ["OpenCharges"] = (IReadOnlyList<(Guid, string)>)open },
-            new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true });
+            new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true, BackdropClick = false });
         if (!(await dialog.Result)!.Canceled)
         {
             await LoadAsync();

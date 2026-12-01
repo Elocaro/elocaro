@@ -10,7 +10,7 @@
         @issue.Message
         @if (issue.Kind == ReadinessIssueKind.Template)
         {
-            <span class="notice-action"><MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="InstallTemplatesAsync">Standardvorlagen anlegen</MudButton></span>
+            <span class="notice-action"><MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="@(() => gate.RunAsync(InstallTemplatesAsync))" Disabled="@gate.Busy">Standardvorlagen anlegen</MudButton></span>
         }
         else
         {
@@ -20,6 +20,8 @@
 }
 
 @code {
+    private readonly ActionGate gate = new();
+
     [Parameter, EditorRequired]
     public IReadOnlyList<ReadinessIssue> Issues { get; set; } = [];
 

@@ -59,17 +59,17 @@ else if (document.Document.MimeType == "application/pdf")
 {
     <section>
         <h2>Angaben</h2>
-        <EditForm Model="data" OnValidSubmit="SaveAsync" novalidate>
+        <EditForm Model="data" OnValidSubmit="@(() => gate.RunAsync(SaveAsync))" novalidate>
             <DataAnnotationsValidator />
             <DocumentEditor Data="data" Options="selection" />
-            <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary">Speichern</MudButton>
+            <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" Disabled="@gate.Busy">Speichern</MudButton>
         </EditForm>
     </section>
 }
 
 <section>
     <h2>Löschen</h2>
-    <MudButton Variant="Variant.Outlined" Color="Color.Error" OnClick="DeleteAsync">Dokument löschen</MudButton>
+    <MudButton Variant="Variant.Outlined" Color="Color.Error" OnClick="@(() => gate.RunAsync(DeleteAsync))" Disabled="@gate.Busy">Dokument löschen</MudButton>
 </section>
 
 <ChangeHistory EntityType="@nameof(Document)" EntityId="Id" />
@@ -77,6 +77,8 @@ else if (document.Document.MimeType == "application/pdf")
 </InteractiveShell>
 
 @code {
+    private readonly ActionGate gate = new();
+
     private DocumentDetails? document;
     private DocumentInput? data;
     private ReferenceOptions? selection;

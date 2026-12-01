@@ -29,7 +29,7 @@
                                 <td>@entry.ProfileName</td>
                                 <td>
                                     <MudButton Variant="Variant.Text" OnClick="() => Edit(entry)" aria-label="@($"Eintrag ab {Format.Date(entry.From)} bearbeiten")">Bearbeiten</MudButton>
-                                    <MudButton Variant="Variant.Text" Color="Color.Error" OnClick="() => RemoveAsync(entry)" aria-label="@($"Eintrag ab {Format.Date(entry.From)} entfernen")">Entfernen</MudButton>
+                                    <MudButton Variant="Variant.Text" Color="Color.Error" OnClick="@(() => gate.RunAsync(() => RemoveAsync(entry)))" aria-label="@($"Eintrag ab {Format.Date(entry.From)} entfernen")" Disabled="@gate.Busy">Entfernen</MudButton>
                                 </td>
                             </tr>
                         }
@@ -38,13 +38,13 @@
             </div>
         }
 
-        <EditForm Model="input" OnValidSubmit="SaveAsync" novalidate>
+        <EditForm Model="input" OnValidSubmit="@(() => gate.RunAsync(SaveAsync))" novalidate>
             <DataAnnotationsValidator />
             <div class="form-grid">
                 <AppSelect T="Guid?" @bind-Value="input.ProfileId" Label="Vermieterprofil" Required="true" Items="history.Profiles.Select(p => (Guid?)p.Id).ToList()" Text="@(id => history.Profiles.FirstOrDefault(p => p.Id == id).Name ?? "")" EmptyText="– bitte wählen –" />
                 <AppDateField @bind-Value="input.From" Label="Gilt ab" Required="true" />
             </div>
-            <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary">@(editing is null ? "Wechsel eintragen" : "Änderung speichern")</MudButton>
+            <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" Disabled="@gate.Busy">@(editing is null ? "Wechsel eintragen" : "Änderung speichern")</MudButton>
             @if (editing is not null)
             {
                 <MudButton Variant="Variant.Text" OnClick="CancelEdit">Abbrechen</MudButton>
@@ -54,6 +54,8 @@
 </section>
 
 @code {
+    private readonly ActionGate gate = new();
+
     private LandlordHistory? history;
     private IReadOnlyList<string>? errors;
     private readonly LandlordChangeInput input = new();

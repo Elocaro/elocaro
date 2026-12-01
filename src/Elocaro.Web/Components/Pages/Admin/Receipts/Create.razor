@@ -31,24 +31,26 @@
                     <p class="small" id="extraction-problem">@Extraction.Info.Problem</p>
                 }
             }
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="ExtractAsync" Disabled="@(selected.Count == 0)">Vorschlag aus Beleg auslesen</MudButton>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="@(() => gate.RunAsync(ExtractAsync))" Disabled="@(selected.Count == 0)">Vorschlag aus Beleg auslesen</MudButton>
         </section>
         <ExtractionPanel Info="Extraction.Info" Outcome="outcome" />
 
-        <EditForm EditContext="editContext" OnValidSubmit="SaveAsync" novalidate>
+        <EditForm EditContext="editContext" OnValidSubmit="@(() => gate.RunAsync(SaveAsync))" novalidate>
             <DataAnnotationsValidator />
             <h2>1 · Rechnung</h2>
             <ReceiptEditor Data="data" Options="selection" Uncertain="uncertain" CostTypes="positions.Select(p => p.CostType)" />
             <h2>2 · Zuordnung zu Kostenart und Objekt</h2>
             <p class="small">Hier entscheidet sich, in welche Abrechnung der Betrag fließt. Ohne Kostenart und Objekt fehlt der Beleg in der Nebenkostenabrechnung und in der Anlage V.</p>
             <AllocationEditor Rows="positions" Options="selection" Gross="data.Gross" Uncertain="uncertain" />
-            <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary">Speichern</MudButton>
+            <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" Disabled="@gate.Busy">Speichern</MudButton>
             <MudButton Variant="Variant.Text" Href="/verwaltung/belege">Abbrechen</MudButton>
         </EditForm>
     }
 </InteractiveShell>
 
 @code {
+    private readonly ActionGate gate = new();
+
     private ReceiptOptions? selection;
     private IReadOnlyList<string>? errors;
     private ExtractionOutcome? outcome;

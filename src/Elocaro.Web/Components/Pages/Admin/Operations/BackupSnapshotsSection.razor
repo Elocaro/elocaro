@@ -21,7 +21,7 @@
             Eine vorbereitete Sicherung wartet auf den Download: <strong>@export.Name</strong> (@Format.Size(export.Size)). Sie bleibt mit dem Passwort der Sicherung verschlüsselt.
             <span class="form-actions">
                 <a class="button button-outlined" id="backup-download-link" href="@BackupFileEndpoints.DownloadPath" download="@export.Name">Datei herunterladen</a>
-                <button type="button" class="button button-text" id="backup-download-discard" @onclick="DiscardExportAsync" disabled="@busy">Verwerfen</button>
+                <button type="button" class="button button-text" id="backup-download-discard" @onclick="@(() => gate.RunAsync(DiscardExportAsync))" disabled="@busy">Verwerfen</button>
             </span>
         </Notice>
     }
@@ -54,9 +54,9 @@
                             <td>@Format.Size(entry.Row.Size)</td>
                             <td><code>@entry.Row.ShortId</code></td>
                             <td class="row-actions">
-                                <button type="button" class="button button-text" @onclick="() => ExportAsync(entry)" disabled="@(Progress.Running || busy)">Herunterladen</button>
+                                <button type="button" class="button button-text" @onclick="@(() => gate.RunAsync(() => ExportAsync(entry)))" disabled="@(Progress.Running || busy)">Herunterladen</button>
                                 <button type="button" class="button button-text" @onclick="() => Select(entry)" disabled="@(Progress.Running || busy)">Wiederherstellen</button>
-                                <button type="button" class="button button-text danger" @onclick="() => DeleteSnapshotAsync(entry)" disabled="@(Progress.Running || busy)">Löschen</button>
+                                <button type="button" class="button button-text danger" @onclick="@(() => gate.RunAsync(() => DeleteSnapshotAsync(entry)))" disabled="@(Progress.Running || busy)">Löschen</button>
                             </td>
                         </tr>
                     }
@@ -73,18 +73,20 @@
             Laden Sie vorher am besten den Vollexport herunter.</p>
             <AppTextField Value="@confirmation" ValueChanged="v => confirmation = v ?? string.Empty" Label="Zur Bestätigung „WIEDERHERSTELLEN“ eingeben" Immediate="true" />
             <div class="form-actions">
-                <button type="button" class="button button-primary" id="restore-start" @onclick="RestoreAsync"
+                <button type="button" class="button button-primary" id="restore-start" @onclick="@(() => gate.RunAsync(RestoreAsync))"
                         disabled="@(busy || !BackupTexts.IsConfirmed(confirmation))">Ja, jetzt wiederherstellen</button>
                 <button type="button" class="button button-outlined" @onclick="CloseSnapshots">Abbrechen</button>
             </div>
         </div>
     }
 
-    <button type="button" class="button button-outlined" id="snapshots-refresh" @onclick="ReloadAsync" disabled="@(busy || Progress.Running)">Aktualisieren</button>
+    <button type="button" class="button button-outlined" id="snapshots-refresh" @onclick="@(() => gate.RunAsync(ReloadAsync))" disabled="@(busy || Progress.Running)">Aktualisieren</button>
     <ErrorList Errors="errors" />
 </section>
 
 @code {
+    private readonly ActionGate gate = new();
+
     /// <summary><see cref="TargetId"/> is <c>null</c> for the target of the server configuration.</summary>
     private sealed record SnapshotEntry(Guid? TargetId, string TargetName, BackupSnapshotRow Row);
 
@@ -209,6 +211,11 @@
 
     private async Task RunAsync(Func<Task> work)
     {
+        if (busy)
+        {
+            return;
+        }
+
         busy = true;
         try
         {

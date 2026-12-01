@@ -45,7 +45,7 @@
                                 }
                                 else if (row.Restorable)
                                 {
-                                    <MudButton Variant="Variant.Text" Color="Color.Primary" OnClick="() => UndoAsync(row)" aria-label="@($"Rückgängig: {row.Label ?? "Änderung"}")">Rückgängig</MudButton>
+                                    <MudButton Variant="Variant.Text" Color="Color.Primary" OnClick="@(() => gate.RunAsync(() => UndoAsync(row)))" aria-label="@($"Rückgängig: {row.Label ?? "Änderung"}")" Disabled="@gate.Busy">Rückgängig</MudButton>
                                 }
                             </td>
                         </tr>
@@ -57,6 +57,8 @@
 </InteractiveShell>
 
 @code {
+    private readonly ActionGate gate = new();
+
     private static readonly ChangeChannel?[] channels = [null, ChangeChannel.Ui, ChangeChannel.Mcp, ChangeChannel.Job, ChangeChannel.Import];
     private IReadOnlyList<ActivityRow>? rows;
     private IReadOnlyList<string>? errors;

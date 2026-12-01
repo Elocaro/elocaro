@@ -3,7 +3,7 @@
 @inject Notifier Notify
 
 @* Dialog "edit reading": corrects date, value, kind and note of a reading; anomalies must be confirmed. *@
-<EditForm Model="data" OnValidSubmit="SaveAsync" novalidate class="dialog-form">
+<EditForm Model="data" OnValidSubmit="@(() => gate.RunAsync(SaveAsync))" novalidate class="dialog-form">
     <DataAnnotationsValidator />
     <MudDialog>
         <DialogContent>
@@ -32,12 +32,14 @@
         </DialogContent>
         <DialogActions>
             <MudButton OnClick="Cancel">Abbrechen</MudButton>
-            <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary">@(warnings is { Count: > 0 } ? "Trotzdem speichern" : "Speichern")</MudButton>
+            <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" Disabled="@gate.Busy">@(warnings is { Count: > 0 } ? "Trotzdem speichern" : "Speichern")</MudButton>
         </DialogActions>
     </MudDialog>
 </EditForm>
 
 @code {
+    private readonly ActionGate gate = new();
+
     private static readonly ReadingType[] kinds = [ReadingType.Reading, ReadingType.InterimReading, ReadingType.Estimate];
 
     private ReadingInput data = new();

@@ -17,10 +17,10 @@
 
     <section>
         <h2>Testnachricht senden</h2>
-        <EditForm Model="test" OnValidSubmit="SendTestAsync" novalidate class="form-row">
+        <EditForm Model="test" OnValidSubmit="@(() => gate.RunAsync(SendTestAsync))" novalidate class="form-row">
             <DataAnnotationsValidator />
             <AppTextField @bind-Value="test.Recipient" Label="Empfänger" Type="email" />
-            <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary">Testnachricht einreihen</MudButton>
+            <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" Disabled="@gate.Busy">Testnachricht einreihen</MudButton>
         </EditForm>
     </section>
 
@@ -53,7 +53,7 @@
                         }
                         else if (context.Status != MailStatus.Sent)
                         {
-                            <MudButton Variant="Variant.Outlined" OnClick="() => RetryAsync(context.Id)">Erneut senden</MudButton>
+                            <MudButton Variant="Variant.Outlined" OnClick="@(() => gate.RunAsync(() => RetryAsync(context.Id)))" Disabled="@gate.Busy">Erneut senden</MudButton>
                         }
                     </MudTd>
                 </RowTemplate>
@@ -66,6 +66,8 @@
 </InteractiveShell>
 
 @code {
+    private readonly ActionGate gate = new();
+
     private IReadOnlyList<MailOverview>? mails;
     private TestModel test = new();
 

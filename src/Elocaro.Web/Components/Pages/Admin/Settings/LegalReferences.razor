@@ -64,7 +64,7 @@ else
                                 @if (marking == item.Key)
                                 {
                                     <AppTextField @bind-Value="source" Label="Verglichen mit" Hint="z. B. Gesetzestext, Bundesbank, Destatis" />
-                                    <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="() => MarkAsync(item.Key)">Vermerken</MudButton>
+                                    <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="@(() => gate.RunAsync(() => MarkAsync(item.Key)))" Disabled="@gate.Busy">Vermerken</MudButton>
                                     <MudButton Variant="Variant.Text" OnClick="() => marking = null">Abbrechen</MudButton>
                                 }
                                 else
@@ -87,6 +87,8 @@ else
 </InteractiveShell>
 
 @code {
+    private readonly ActionGate gate = new();
+
     private IReadOnlyList<LegalReference>? items;
     private string? marking;
     private string? source;

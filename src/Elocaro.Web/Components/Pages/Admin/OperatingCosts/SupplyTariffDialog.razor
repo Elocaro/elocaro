@@ -3,7 +3,7 @@
 @inject Notifier Notify
 
 @* Dialog "new tariff" of a supply contract. *@
-<EditForm Model="data" OnValidSubmit="SaveAsync" novalidate class="dialog-form">
+<EditForm Model="data" OnValidSubmit="@(() => gate.RunAsync(SaveAsync))" novalidate class="dialog-form">
     <DataAnnotationsValidator />
     <MudDialog>
         <DialogContent>
@@ -18,12 +18,14 @@
         </DialogContent>
         <DialogActions>
             <MudButton OnClick="Cancel">Abbrechen</MudButton>
-            <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary">Tarif speichern</MudButton>
+            <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" Disabled="@gate.Busy">Tarif speichern</MudButton>
         </DialogActions>
     </MudDialog>
 </EditForm>
 
 @code {
+    private readonly ActionGate gate = new();
+
     private readonly SupplyTariffInput data = new();
     private IReadOnlyList<string>? errors;
 

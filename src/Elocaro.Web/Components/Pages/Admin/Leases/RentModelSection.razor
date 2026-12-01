@@ -57,8 +57,8 @@
                                     <td>
                                         @if (rentStep.AppliedAt is null)
                                         {
-                                            <MudIconButton Icon="@Icons.Material.Outlined.Edit" OnClick="() => EditStepAsync(rentStep)" aria-label="@($"Staffel {Format.Date(rentStep.From)} bearbeiten")" title="Bearbeiten" />
-                                            <MudButton Variant="Variant.Text" Color="Color.Error" OnClick="() => RemoveStepAsync(rentStep)" aria-label="@($"Staffel {Format.Date(rentStep.From)} entfernen")">Entfernen</MudButton>
+                                            <MudIconButton Icon="@Icons.Material.Outlined.Edit" OnClick="@(() => gate.RunAsync(() => EditStepAsync(rentStep)))" aria-label="@($"Staffel {Format.Date(rentStep.From)} bearbeiten")" title="Bearbeiten" Disabled="@gate.Busy" />
+                                            <MudButton Variant="Variant.Text" Color="Color.Error" OnClick="@(() => gate.RunAsync(() => RemoveStepAsync(rentStep)))" aria-label="@($"Staffel {Format.Date(rentStep.From)} entfernen")" Disabled="@gate.Busy">Entfernen</MudButton>
                                         }
                                     </td>
                                 </tr>
@@ -68,7 +68,7 @@
                 </div>
             }
             <p class="small">§ 557a BGB: Die Miete muss jeweils mindestens ein Jahr unverändert bleiben. Am Stichtag übernimmt Elocaro die Staffel automatisch als Kaltmiete.</p>
-            <MudButton Variant="@(Model.RentSteps.Count == 0 ? Variant.Filled : Variant.Outlined)" Color="Color.Primary" OnClick="AddStepAsync">Staffel hinzufügen</MudButton>
+            <MudButton Variant="@(Model.RentSteps.Count == 0 ? Variant.Filled : Variant.Outlined)" Color="Color.Primary" OnClick="@(() => gate.RunAsync(AddStepAsync))" Disabled="@gate.Busy">Staffel hinzufügen</MudButton>
             break;
 
         case RentModel.Index:
@@ -82,10 +82,10 @@
                     <p>VPI @Format.Month(suggestion.CpiMonth): @Format.Number(suggestion.CpiValue) (@(suggestion.ChangePercent >= 0 ? "+" : "")@Format.Number(suggestion.ChangePercent) %) → neue Kaltmiete <strong>@Format.Money(suggestion.NewBaseRent)</strong> statt @Format.Money(Model.BaseRent).</p>
                     <p class="small">Frühestens wirksam ab @Format.Date(suggestion.EarliestEffective) (ein Jahr nach der letzten Änderung).</p>
                 </Notice>
-                <EditForm Model="adjustment" OnValidSubmit="AdjustIndexAsync" novalidate class="form-row">
+                <EditForm Model="adjustment" OnValidSubmit="@(() => gate.RunAsync(AdjustIndexAsync))" novalidate class="form-row">
                     <DataAnnotationsValidator />
                     <AppDateField @bind-Value="adjustment.DeclaredOn" Label="Erklärung geht zu am" Required="true" Hint="Die neue Miete gilt ab dem übernächsten Monat (§ 557b Abs. 3 BGB)." />
-                    <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary">Anpassung übernehmen</MudButton>
+                    <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" Disabled="@gate.Busy">Anpassung übernehmen</MudButton>
                 </EditForm>
             }
             else
@@ -97,11 +97,13 @@
 
     @if (Choices.Count > 1)
     {
-        <MudButton Variant="Variant.Text" OnClick="SetModelAsync">Mietmodell ändern</MudButton>
+        <MudButton Variant="Variant.Text" OnClick="@(() => gate.RunAsync(SetModelAsync))" Disabled="@gate.Busy">Mietmodell ändern</MudButton>
     }
 </section>
 
 @code {
+    private readonly ActionGate gate = new();
+
     private RentModelForm input = new();
     private RentStepInput graduated = new();
     private IndexAdjustmentInput adjustment = new();
@@ -164,7 +166,7 @@
         var dialog = await Dialogs.ShowAsync<RentStepDialog>(
             "Staffel bearbeiten",
             new DialogParameters { ["LeaseId"] = LeaseId, ["Step"] = step },
-            new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true });
+            new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true, BackdropClick = false });
         if (!(await dialog.Result)!.Canceled)
         {
             await OnChanged.InvokeAsync();

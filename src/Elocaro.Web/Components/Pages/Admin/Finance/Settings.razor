@@ -13,7 +13,7 @@
 
     @if (data is not null)
     {
-        <EditForm Model="data" OnValidSubmit="SaveAsync" novalidate>
+        <EditForm Model="data" OnValidSubmit="@(() => gate.RunAsync(SaveAsync))" novalidate>
             <DataAnnotationsValidator />
             <div class="form-grid">
                 <AppMonthField @bind-Value="AccountingMonth" Label="Buchhaltung ab (Monat)"
@@ -61,12 +61,14 @@
                 }
             </section>
             }
-            <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary">Speichern</MudButton>
+            <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" Disabled="@gate.Busy">Speichern</MudButton>
         </EditForm>
     }
 </InteractiveShell>
 
 @code {
+    private readonly ActionGate gate = new();
+
     private FinanceSettingsInput? data;
 
     /// <summary>The accounting start as "yyyy-MM" for the month field; always the first day of the month.</summary>

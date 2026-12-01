@@ -109,13 +109,15 @@ else
         </details>
         <div class="form-row">
             <AppNumberField T="decimal?" @bind-Value="localRent" Label="Ortsübliche Jahresmiete" Suffix="€" />
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveLocalRentAsync">Speichern</MudButton>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="@(() => gate.RunAsync(SaveLocalRentAsync))" Disabled="@gate.Busy">Speichern</MudButton>
         </div>
     </section>
 }
 </InteractiveShell>
 
 @code {
+    private readonly ActionGate gate = new();
+
     private AnlageVReport? report;
     private AnlageVReport? previous;
     private int year;

@@ -11,7 +11,7 @@
 @* Dialog "backup target": create, edit (and remove) a target, or take over the target of the server configuration (.env) into the app.
    Saving and testing stay disabled until everything that is needed is entered; the dialog says what is missing.
    Result: the text "saved" or "deleted" if something changed. *@
-<EditForm Model="data" OnValidSubmit="SaveAsync" novalidate class="dialog-form">
+<EditForm Model="data" OnValidSubmit="@(() => gate.RunAsync(SaveAsync))" novalidate class="dialog-form">
     <MudDialog>
         <DialogContent>
             <div id="backup-edit">
@@ -68,9 +68,9 @@
             }
             @if (Existing is not null)
             {
-                <MudButton OnClick="DeleteAsync" Disabled="busy" id="backup-delete" Color="Color.Error">Ziel entfernen</MudButton>
+                <MudButton OnClick="@(() => gate.RunAsync(DeleteAsync))" Disabled="busy" id="backup-delete" Color="Color.Error">Ziel entfernen</MudButton>
             }
-            <MudButton OnClick="TestAsync" Disabled="@(busy || missing.Count > 0)" id="backup-test">Verbindung testen</MudButton>
+            <MudButton OnClick="@(() => gate.RunAsync(TestAsync))" Disabled="@(busy || missing.Count > 0)" id="backup-test">Verbindung testen</MudButton>
             <MudButton OnClick="Cancel" Disabled="busy" id="backup-cancel">Abbrechen</MudButton>
             <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" Disabled="@(busy || missing.Count > 0)" id="backup-save">Speichern</MudButton>
         </DialogActions>
@@ -78,6 +78,8 @@
 </EditForm>
 
 @code {
+    private readonly ActionGate gate = new();
+
     private static readonly int[] Intervals = [1, 7];
 
     private static readonly DayOfWeek[] Weekdays =
@@ -117,7 +119,7 @@
             { x => x.Prefill, prefill },
             { x => x.Notice, notice },
         };
-        var dialog = await dialogs.ShowAsync<BackupTargetDialog>(title, parameters, new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true, CloseOnEscapeKey = true });
+        var dialog = await dialogs.ShowAsync<BackupTargetDialog>(title, parameters, new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true, CloseOnEscapeKey = true, BackdropClick = false });
         return await dialog.Result is { Canceled: false };
     }
 

@@ -9,7 +9,7 @@
 <InteractiveShell>
     <PageHeader Title="CSV-Profile" Subtitle="Wie CSV-Exporte der Banken gelesen werden. Spalten werden über ihre Überschrift gefunden." Back="/verwaltung/bank/konten" BackText="Bankkonten">
         <Actions>
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="() => EditAsync(null)">Profil anlegen</MudButton>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="@(() => gate.RunAsync(() => EditAsync(null)))" Disabled="@gate.Busy">Profil anlegen</MudButton>
         </Actions>
     </PageHeader>
 
@@ -27,8 +27,8 @@
             <MudTd>
                 @if (context.Id is not null)
                 {
-                    <MudButton Variant="Variant.Text" OnClick="() => EditAsync(context)" aria-label="@($"Profil {context.Name} bearbeiten")">Bearbeiten</MudButton>
-                    <MudButton Variant="Variant.Text" Color="Color.Error" OnClick="() => DeleteAsync(context)" aria-label="@($"Profil {context.Name} löschen")">Löschen</MudButton>
+                    <MudButton Variant="Variant.Text" OnClick="@(() => gate.RunAsync(() => EditAsync(context)))" aria-label="@($"Profil {context.Name} bearbeiten")" Disabled="@gate.Busy">Bearbeiten</MudButton>
+                    <MudButton Variant="Variant.Text" Color="Color.Error" OnClick="@(() => gate.RunAsync(() => DeleteAsync(context)))" aria-label="@($"Profil {context.Name} löschen")" Disabled="@gate.Busy">Löschen</MudButton>
                 }
             </MudTd>
         </RowTemplate>
@@ -37,6 +37,8 @@
 </InteractiveShell>
 
 @code {
+    private readonly ActionGate gate = new();
+
     private static readonly string[] decimalSeparators = [",", "."];
     private static readonly string[] charsets = ["auto", "utf-8", "windows-1252"];
 

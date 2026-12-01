@@ -25,7 +25,7 @@
     }
 
     <div class="form-row">
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="() => SignAsync(Warnings.Count > 0)">@(Warnings.Count > 0 ? "Trotzdem unterschreiben und ablegen" : "Unterschreiben und ablegen")</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="@(() => gate.RunAsync(() => SignAsync(Warnings.Count > 0)))" Disabled="@gate.Busy">@(Warnings.Count > 0 ? "Trotzdem unterschreiben und ablegen" : "Unterschreiben und ablegen")</MudButton>
     </div>
 </section>
 
@@ -35,10 +35,12 @@
     <div class="form-grid">
         <AppFileUpload Text="Scan oder Foto wählen" Accept="application/pdf,image/*" OnSelected="f => scan = f" />
     </div>
-    <MudButton Variant="Variant.Outlined" OnClick="() => SignScanAsync(Warnings.Count > 0)">Scan ablegen</MudButton>
+    <MudButton Variant="Variant.Outlined" OnClick="@(() => gate.RunAsync(() => SignScanAsync(Warnings.Count > 0)))" Disabled="@gate.Busy">Scan ablegen</MudButton>
 </section>
 
 @code {
+    private readonly ActionGate gate = new();
+
     private IJSObjectReference? module;
     private Task? moduleReady;
     private ElementReference tenantCanvas;

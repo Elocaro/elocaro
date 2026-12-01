@@ -47,7 +47,7 @@
                 <MudTd>
                     @if (context.Status is not (ProspectStatus.Accepted or ProspectStatus.Declined))
                     {
-                        <MudButton Size="Size.Small" Variant="Variant.Outlined" OnClick="() => AdoptAsync(context)">Als Mieter übernehmen</MudButton>
+                        <MudButton Size="Size.Small" Variant="Variant.Outlined" OnClick="@(() => gate.RunAsync(() => AdoptAsync(context)))" Disabled="@gate.Busy">Als Mieter übernehmen</MudButton>
                     }
                 </MudTd>
             </RowTemplate>
@@ -56,6 +56,8 @@
 </InteractiveShell>
 
 @code {
+    private readonly ActionGate gate = new();
+
     private IReadOnlyList<ProspectRow>? rows;
     private IReadOnlyList<string>? errors;
 

@@ -127,13 +127,13 @@
                                     <MudTd DataLabel="Bezeichnung">@row.Name</MudTd>
                                     <MudTd DataLabel="Wohnfläche" Style="text-align:right">@Format.Area(row.Area)</MudTd>
                                     <MudTd Style="text-align:right; white-space:nowrap">
-                                        <MudButton Variant="Variant.Text" OnClick="() => EditUnitAsync(row)" aria-label="@($"{row.Name} bearbeiten")">Bearbeiten</MudButton>
+                                        <MudButton Variant="Variant.Text" OnClick="@(() => gate.RunAsync(() => EditUnitAsync(row)))" aria-label="@($"{row.Name} bearbeiten")" Disabled="@gate.Busy">Bearbeiten</MudButton>
                                         <MudButton Variant="Variant.Text" Color="Color.Error" OnClick="() => unitRows.Remove(row)" aria-label="@($"{row.Name} entfernen")">Entfernen</MudButton>
                                     </MudTd>
                                 </RowTemplate>
                             </MudTable>
                         }
-                        <MudButton Variant="Variant.Outlined" OnClick="AddUnitAsync">Wohnung hinzufügen</MudButton>
+                        <MudButton Variant="Variant.Outlined" OnClick="@(() => gate.RunAsync(AddUnitAsync))" Disabled="@gate.Busy">Wohnung hinzufügen</MudButton>
                     }
                     break;
 
@@ -210,6 +210,8 @@
 </InteractiveShell>
 
 @code {
+    private readonly ActionGate gate = new();
+
     private List<ModuleChoice>? choices;
     private List<OptionChoice>? options;
     private IReadOnlyList<string>? errors;
@@ -243,7 +245,7 @@
         }
     }
 
-    private static readonly DialogOptions UnitDialogOptions = new() { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true };
+    private static readonly DialogOptions UnitDialogOptions = new() { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true, BackdropClick = false };
 
     private IReadOnlyList<SetupStep> Keys
     {

@@ -42,7 +42,7 @@
                 <PersonSelect @bind-Value="form.Guarantor" Label="Bürge" People="people" />
             }
         </div>
-        <MudButton Variant="Variant.Text" Color="Color.Primary" StartIcon="@Icons.Material.Filled.PersonAdd" OnClick="AddPersonAsync">Neue Person anlegen</MudButton>
+        <MudButton Variant="Variant.Text" Color="Color.Primary" StartIcon="@Icons.Material.Filled.PersonAdd" OnClick="@(() => gate.RunAsync(AddPersonAsync))" Disabled="@gate.Busy">Neue Person anlegen</MudButton>
     }
     else if (step == 2)
     {
@@ -109,6 +109,8 @@
 </InteractiveShell>
 
 @code {
+    private readonly ActionGate gate = new();
+
     private IReadOnlyList<RentalUnitOption> rentalUnits = [];
     private IReadOnlyList<PersonOption> people = [];
     private IReadOnlyList<string>? errors;
@@ -181,7 +183,7 @@
     // New person without leaving the form: the person is added to the choices and taken over as tenant.
     private async Task AddPersonAsync()
     {
-        var dialog = await Dialogs.ShowAsync<Elocaro.Web.Components.Pages.Admin.People.PersonDialog>("Person anlegen", new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true, CloseOnEscapeKey = true });
+        var dialog = await Dialogs.ShowAsync<Elocaro.Web.Components.Pages.Admin.People.PersonDialog>("Person anlegen", new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true, CloseOnEscapeKey = true, BackdropClick = false });
         if (await dialog.Result is { Canceled: false, Data: Guid id })
         {
             people = await People.OptionsAsync();

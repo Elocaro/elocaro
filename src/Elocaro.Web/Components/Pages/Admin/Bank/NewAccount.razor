@@ -11,14 +11,16 @@
 
     <ErrorList Errors="errors" />
 
-    <EditForm Model="data" OnValidSubmit="SaveAsync" novalidate>
+    <EditForm Model="data" OnValidSubmit="@(() => gate.RunAsync(SaveAsync))" novalidate>
         <DataAnnotationsValidator />
         <AccountEditor Data="data" Properties="properties" />
-        <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary">Anlegen</MudButton>
+        <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" Disabled="@gate.Busy">Anlegen</MudButton>
     </EditForm>
 </InteractiveShell>
 
 @code {
+    private readonly ActionGate gate = new();
+
     private IReadOnlyList<PropertyOverview> properties = [];
     private IReadOnlyList<string>? errors;
     private readonly BankAccountInput data = new();

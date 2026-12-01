@@ -28,8 +28,8 @@
                         <dt>Mobil</dt><dd>@Change(item.CurrentMobile, item.Mobile)</dd>
                     </dl>
                     <div class="actions">
-                        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="() => ApproveAsync(item)">Übernehmen</MudButton>
-                        <MudButton Variant="Variant.Outlined" OnClick="() => RejectAsync(item)">Ablehnen</MudButton>
+                        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="@(() => gate.RunAsync(() => ApproveAsync(item)))" Disabled="@gate.Busy">Übernehmen</MudButton>
+                        <MudButton Variant="Variant.Outlined" OnClick="@(() => gate.RunAsync(() => RejectAsync(item)))" Disabled="@gate.Busy">Ablehnen</MudButton>
                     </div>
                 </section>
             }
@@ -38,6 +38,8 @@
 </InteractiveShell>
 
 @code {
+    private readonly ActionGate gate = new();
+
     private IReadOnlyList<ContactChangeView>? items;
     private IReadOnlyList<string>? errors;
 

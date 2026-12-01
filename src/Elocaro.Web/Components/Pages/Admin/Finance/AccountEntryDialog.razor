@@ -4,7 +4,7 @@
 @inject Notifier Notify
 
 @* Dialog "edit entry" of the tenant account: corrects a manually recorded payment or a manually created charge. *@
-<EditForm Model="@(Entry.EntryType == EntryType.Payment ? payment : charge)" OnValidSubmit="SaveAsync" novalidate class="dialog-form">
+<EditForm Model="@(Entry.EntryType == EntryType.Payment ? payment : charge)" OnValidSubmit="@(() => gate.RunAsync(SaveAsync))" novalidate class="dialog-form">
     <DataAnnotationsValidator />
     <MudDialog>
         <DialogContent>
@@ -32,12 +32,14 @@
         </DialogContent>
         <DialogActions>
             <MudButton OnClick="Cancel">Abbrechen</MudButton>
-            <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary">Speichern</MudButton>
+            <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" Disabled="@gate.Busy">Speichern</MudButton>
         </DialogActions>
     </MudDialog>
 </EditForm>
 
 @code {
+    private readonly ActionGate gate = new();
+
     private PaymentInput payment = new();
     private ChargeInput charge = new();
     private IReadOnlyList<string>? errors;

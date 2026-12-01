@@ -36,13 +36,15 @@
                 <MudTd DataLabel="Bedingung">@context.Condition</MudTd>
                 <MudTd DataLabel="Ziel">@context.Target</MudTd>
                 <MudTd DataLabel="Priorität" Style="text-align:right">@context.Priority</MudTd>
-                <MudTd><MudButton Variant="Variant.Text" Color="Color.Error" OnClick="() => DeleteAsync(context)" aria-label="@($"Regel {context.Name} löschen")">Löschen</MudButton></MudTd>
+                <MudTd><MudButton Variant="Variant.Text" Color="Color.Error" OnClick="@(() => gate.RunAsync(() => DeleteAsync(context)))" aria-label="@($"Regel {context.Name} löschen")" Disabled="@gate.Busy">Löschen</MudButton></MudTd>
             </RowTemplate>
         </MudTable>
     }
 </InteractiveShell>
 
 @code {
+    private readonly ActionGate gate = new();
+
     private IReadOnlyList<MatchRuleRow>? rules;
     private IReadOnlyList<string>? errors;
 

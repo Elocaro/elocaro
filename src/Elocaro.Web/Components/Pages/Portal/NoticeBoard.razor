@@ -34,7 +34,7 @@
                 }
                 else
                 {
-                    <MudButton Variant="@(item.RequiresAcknowledgement ? Variant.Filled : Variant.Outlined)" Color="Color.Primary" OnClick="() => AcknowledgeAsync(item.Id)">
+                    <MudButton Variant="@(item.RequiresAcknowledgement ? Variant.Filled : Variant.Outlined)" Color="Color.Primary" OnClick="@(() => gate.RunAsync(() => AcknowledgeAsync(item.Id)))" Disabled="@gate.Busy">
                         @(item.RequiresAcknowledgement ? "Gelesen bestätigen (erforderlich)" : "Gelesen")
                     </MudButton>
                 }
@@ -44,6 +44,8 @@
 </InteractiveShell>
 
 @code {
+    private readonly ActionGate gate = new();
+
     [CascadingParameter]
     private Task<AuthenticationState> Authentication { get; set; } = default!;
 

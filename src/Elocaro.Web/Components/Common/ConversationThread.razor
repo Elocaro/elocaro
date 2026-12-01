@@ -38,11 +38,13 @@ else
         <div class="form-row">
             <AppFileUpload Text="Anhang hinzufügen" Multiple="true" OnSelectedMany="files => selected = files" />
         </div>
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SendAsync" Disabled="busy">Senden</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="@(() => gate.RunAsync(SendAsync))" Disabled="busy">Senden</MudButton>
     </section>
 }
 
 @code {
+    private readonly ActionGate gate = new();
+
     [CascadingParameter]
     private Task<AuthenticationState> Authentication { get; set; } = default!;
 

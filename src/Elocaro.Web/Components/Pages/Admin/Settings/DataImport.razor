@@ -25,7 +25,7 @@
                 Das ist für eine Probe-Installation gedacht: Es gibt kein „Entfernen“. Zum Neuanfang wird die Datenbank geleert (siehe Betrieb).
             </p>
             </details>
-            <MudButton Variant="Variant.Outlined" OnClick="LoadDemoAsync" Disabled="busy" id="demo-start">Beispieldaten laden</MudButton>
+            <MudButton Variant="Variant.Outlined" OnClick="@(() => gate.RunAsync(LoadDemoAsync))" Disabled="busy" id="demo-start">Beispieldaten laden</MudButton>
         </section>
     }
 
@@ -53,7 +53,7 @@
     <section>
         <h2>2. Datei prüfen</h2>
         <AppFileUpload Text="Datei auswählen" Accept=".xlsx,.csv,.txt" OnSelected="OnFileSelected" MaxBytes="5242880" />
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="PreviewAsync" Disabled="busy">Prüfen</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="@(() => gate.RunAsync(PreviewAsync))" Disabled="busy">Prüfen</MudButton>
         @if (analysis is not null && !showMapping)
         {
             <MudButton Variant="Variant.Text" OnClick="() => showMapping = true">Spalten selbst zuordnen</MudButton>
@@ -86,7 +86,7 @@
                     </tbody>
                 </table>
             </div>
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="PreviewMappedAsync" Disabled="busy" id="mapping-apply">Zuordnung übernehmen und prüfen</MudButton>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="@(() => gate.RunAsync(PreviewMappedAsync))" Disabled="busy" id="mapping-apply">Zuordnung übernehmen und prüfen</MudButton>
         </section>
     }
 
@@ -145,7 +145,7 @@
 
                 @if (preview.CanImport)
                 {
-                    <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="ImportAsync" Disabled="busy" id="import-start">Jetzt importieren</MudButton>
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="@(() => gate.RunAsync(ImportAsync))" Disabled="busy" id="import-start">Jetzt importieren</MudButton>
                     <p class="small">Es wird alles oder nichts übernommen. Jede Änderung steht im Änderungsprotokoll.</p>
                 }
                 else
@@ -158,6 +158,8 @@
 </InteractiveShell>
 
 @code {
+    private readonly ActionGate gate = new();
+
     private FileSelection? file;
     private ColumnAnalysis? analysis;
     private bool showMapping;

@@ -17,7 +17,7 @@
         </dl>
     }
 
-    <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="EnterAsync">@(Current is null ? "Fläche erfassen" : "Fläche ändern (neuer Stand ab Stichtag)")</MudButton>
+    <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="@(() => gate.RunAsync(EnterAsync))" Disabled="@gate.Busy">@(Current is null ? "Fläche erfassen" : "Fläche ändern (neuer Stand ab Stichtag)")</MudButton>
 
     @if (History.Count > 1)
     {
@@ -41,6 +41,8 @@
 </section>
 
 @code {
+    private readonly ActionGate gate = new();
+
     [Parameter, EditorRequired]
     public Func<AreaInput, Task<Result>> Save { get; set; } = default!;
 
@@ -69,7 +71,7 @@
         {
             ["Save"] = Save, ["AreaText"] = AreaText, ["AdditionalText"] = AdditionalText, ["AdditionalHint"] = AdditionalHint, ["Current"] = Current,
         };
-        var dialog = await Dialogs.ShowAsync<AreaDialog>(Current is null ? "Fläche erfassen" : "Fläche ändern", parameters, new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true });
+        var dialog = await Dialogs.ShowAsync<AreaDialog>(Current is null ? "Fläche erfassen" : "Fläche ändern", parameters, new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true, BackdropClick = false });
         if (await dialog.Result is { Canceled: false })
         {
             await OnSaved.InvokeAsync();

@@ -85,7 +85,7 @@ else
                 </Notice>
             }
 
-            <EditForm Model="entry" OnValidSubmit="SaveAsync" novalidate>
+            <EditForm Model="entry" OnValidSubmit="@(() => gate.RunAsync(SaveAsync))" novalidate>
                 <DataAnnotationsValidator />
                 <div class="input-large">
                     <AppNumberField T="decimal?" @bind-Value="entry.Value" Label="@($"Zählerstand ({Labels.From(meter.MeasurementUnit)})")" Required="true" />
@@ -94,7 +94,7 @@ else
                     <AppFileUpload Text="@(photo is null ? "Foto vom Zähler" : "Foto ersetzen")" Accept="image/*" Capture="environment" OnSelected="OnPhotoSelected" />
                 </div>
                 <div class="form-row">
-                    <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary">@(warnings is { Count: > 0 } ? "Trotzdem speichern & weiter" : "Speichern & weiter")</MudButton>
+                    <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" Disabled="@gate.Busy">@(warnings is { Count: > 0 } ? "Trotzdem speichern & weiter" : "Speichern & weiter")</MudButton>
                     <MudButton Variant="Variant.Outlined" OnClick="() => GoTo(step + 1)">Überspringen</MudButton>
                 </div>
             </EditForm>
@@ -104,6 +104,8 @@ else
 </InteractiveShell>
 
 @code {
+    private readonly ActionGate gate = new();
+
     private PropertyDetails? property;
     private IReadOnlyList<MeterRow> round = [];
     private IReadOnlyList<string>? errors;

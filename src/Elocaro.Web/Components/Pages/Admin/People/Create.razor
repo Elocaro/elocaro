@@ -10,15 +10,17 @@
 
     <ErrorList Errors="errors" />
 
-    <EditForm Model="data" OnValidSubmit="CreateAsync" novalidate>
+    <EditForm Model="data" OnValidSubmit="@(() => gate.RunAsync(CreateAsync))" novalidate>
         <DataAnnotationsValidator />
         <PersonEditor Data="data" Address="address" />
-        <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary">Person anlegen</MudButton>
+        <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" Disabled="@gate.Busy">Person anlegen</MudButton>
         <MudButton Variant="Variant.Text" Href="/verwaltung/personen">Abbrechen</MudButton>
     </EditForm>
 </InteractiveShell>
 
 @code {
+    private readonly ActionGate gate = new();
+
     private readonly PersonInput data = new();
     private readonly AddressInput address = new();
     private IReadOnlyList<string>? errors;

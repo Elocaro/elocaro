@@ -7,7 +7,7 @@
 <InteractiveShell>
     <PageHeader Title="Benutzer" Subtitle="Wer Zugang zu Elocaro hat – Verwaltung, Hausmeister, Handwerker und Mieter.">
         <Actions>
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.PersonAdd" OnClick="InviteAsync">Person einladen</MudButton>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.PersonAdd" OnClick="@(() => gate.RunAsync(InviteAsync))" Disabled="@gate.Busy">Person einladen</MudButton>
         </Actions>
     </PageHeader>
 
@@ -50,13 +50,15 @@
 </InteractiveShell>
 
 @code {
+    private readonly ActionGate gate = new();
+
     private IReadOnlyList<UserOverview> users = [];
 
     protected override async Task OnInitializedAsync() => users = await Admin.ListAsync();
 
     private async Task InviteAsync()
     {
-        var dialog = await Dialogs.ShowAsync<InviteDialog>("Person einladen", new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true });
+        var dialog = await Dialogs.ShowAsync<InviteDialog>("Person einladen", new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true, BackdropClick = false });
         if (await dialog.Result is { Canceled: false })
         {
             users = await Admin.ListAsync();

@@ -40,12 +40,12 @@
                                 <td class="number">@owner.SharePercent.ToString("0.##") %</td>
                                 <td>@(owner.ValidFrom is { } from ? $"ab {Format.Date(from)}" : "seit jeher")@(owner.ValidTo is { } to ? $" bis {Format.Date(to)}" : "")</td>
                                 <td>
-                                    <MudButton Variant="Variant.Text" OnClick="() => EditAsync(owner)" aria-label="@($"Eintrag von {owner.Name} bearbeiten")">Bearbeiten</MudButton>
+                                    <MudButton Variant="Variant.Text" OnClick="@(() => gate.RunAsync(() => EditAsync(owner)))" aria-label="@($"Eintrag von {owner.Name} bearbeiten")" Disabled="@gate.Busy">Bearbeiten</MudButton>
                                     @if (owner.ValidTo is null)
                                     {
-                                        <MudButton Variant="Variant.Text" OnClick="() => EndAsync(owner)" aria-label="@($"Eigentum von {owner.Name} beenden")">Beenden</MudButton>
+                                        <MudButton Variant="Variant.Text" OnClick="@(() => gate.RunAsync(() => EndAsync(owner)))" aria-label="@($"Eigentum von {owner.Name} beenden")" Disabled="@gate.Busy">Beenden</MudButton>
                                     }
-                                    <MudButton Variant="Variant.Text" Color="Color.Error" OnClick="() => RemoveAsync(owner)" aria-label="@($"Eintrag von {owner.Name} entfernen")">Entfernen</MudButton>
+                                    <MudButton Variant="Variant.Text" Color="Color.Error" OnClick="@(() => gate.RunAsync(() => RemoveAsync(owner)))" aria-label="@($"Eintrag von {owner.Name} entfernen")" Disabled="@gate.Busy">Entfernen</MudButton>
                                 </td>
                             </tr>
                         }
@@ -57,11 +57,13 @@
 
     @if (people is not null)
     {
-        <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="AddAsync">Eigentümer hinzufügen</MudButton>
+        <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="@(() => gate.RunAsync(AddAsync))" Disabled="@gate.Busy">Eigentümer hinzufügen</MudButton>
     }
 </section>
 
 @code {
+    private readonly ActionGate gate = new();
+
     private PropertyOwnership? ownership;
     private IReadOnlyList<(Guid Id, string Name)>? people;
     private IReadOnlyList<string>? errors;

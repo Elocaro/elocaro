@@ -22,11 +22,11 @@ else if (view is null)
     <PageHeader Title="@($"Übergabeprotokoll {TypeName}")" Back="@($"/verwaltung/vertraege/{Id}")" BackText="Zum Vertrag" />
     <ErrorList Errors="errors" />
     <p>Es gibt noch kein Protokoll. Die Räume, Schlüsselarten und Zähler werden aus den Stammdaten vorbelegt@(Type == HandoverType.MoveOut ? "; beim Auszug dient das Einzugsprotokoll als Ausgangspunkt" : "").</p>
-    <EditForm Model="this" OnSubmit="CreateAsync" novalidate>
+    <EditForm Model="this" OnSubmit="@(() => gate.RunAsync(CreateAsync))" novalidate>
         <div class="form-grid">
             <AppDateField @bind-Value="date" Label="Datum der Übergabe" Required="true" />
         </div>
-        <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary">Protokoll anlegen</MudButton>
+        <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" Disabled="@gate.Busy">Protokoll anlegen</MudButton>
     </EditForm>
 }
 else
@@ -70,7 +70,7 @@ else
     }
 
     <NavigationLock OnBeforeInternalNavigation="ConfirmLeaveAsync" ConfirmExternalNavigation="@dirty" />
-    <EditForm EditContext="editContext" OnSubmit="SaveAsync" novalidate>
+    <EditForm EditContext="editContext" OnSubmit="@(() => gate.RunAsync(SaveAsync))" novalidate>
         <fieldset disabled="@(view.Status == HandoverStatus.Completed)">
             <MudTabs Elevation="0" Rounded="false" TabPanelsClass="mt-4" Class="detail-tabs" KeepPanelsAlive="true">
             <MudTabPanel Text="Zustand">
@@ -140,14 +140,14 @@ else
                             <MudTd DataLabel="Art">@key.Kind</MudTd>
                             <MudTd DataLabel="Anzahl" Style="text-align:right">@key.Count</MudTd>
                             <MudTd Style="text-align:right; white-space:nowrap">
-                                <MudButton Variant="Variant.Text" OnClick="() => EditKeyAsync(key)" aria-label="@($"{key.Kind} bearbeiten")">Bearbeiten</MudButton>
+                                <MudButton Variant="Variant.Text" OnClick="@(() => gate.RunAsync(() => EditKeyAsync(key)))" aria-label="@($"{key.Kind} bearbeiten")" Disabled="@gate.Busy">Bearbeiten</MudButton>
                                 <MudButton Variant="Variant.Text" Color="Color.Error" OnClick="() => { view.Content.Keys.Remove(key); dirty = true; }" aria-label="@($"{key.Kind} entfernen")">Entfernen</MudButton>
                             </MudTd>
                         </RowTemplate>
                     </MudTable>
                 }
 
-                <MudButton Variant="Variant.Outlined" OnClick="AddKeyAsync">Schlüsselart hinzufügen</MudButton>
+                <MudButton Variant="Variant.Outlined" OnClick="@(() => gate.RunAsync(AddKeyAsync))" Disabled="@gate.Busy">Schlüsselart hinzufügen</MudButton>
             </section>
 
             @if (view.Content.Meters.Count > 0)
@@ -196,9 +196,9 @@ else
         @if (view.Status == HandoverStatus.Draft)
         {
             <div class="form-row">
-                <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary">Speichern</MudButton>
-                <MudButton Variant="Variant.Outlined" OnClick="PreviewAsync">Vorschau (PDF)</MudButton>
-                <MudButton Variant="Variant.Text" Color="Color.Error" OnClick="DeleteAsync">Protokoll löschen</MudButton>
+                <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" Disabled="@gate.Busy">Speichern</MudButton>
+                <MudButton Variant="Variant.Outlined" OnClick="@(() => gate.RunAsync(PreviewAsync))" Disabled="@gate.Busy">Vorschau (PDF)</MudButton>
+                <MudButton Variant="Variant.Text" Color="Color.Error" OnClick="@(() => gate.RunAsync(DeleteAsync))" Disabled="@gate.Busy">Protokoll löschen</MudButton>
             </div>
             <p class="help">Nächster Schritt: Protokoll speichern, dann unten vom Mieter unterschreiben lassen oder einen unterschriebenen Ausdruck ablegen.</p>
         }
@@ -217,6 +217,8 @@ else
 </InteractiveShell>
 
 @code {
+    private readonly ActionGate gate = new();
+
     private async Task AddKeyAsync()
     {
         var dialog = await Dialogs.ShowAsync<HandoverKeyDialog>("Schlüsselart", new DialogParameters(), ListDialogOptions);
@@ -237,7 +239,7 @@ else
         }
     }
 
-    private static readonly DialogOptions ListDialogOptions = new() { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true };
+    private static readonly DialogOptions ListDialogOptions = new() { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true, BackdropClick = false };
 
     private HandoverView? view;
     private EditContext? editContext;

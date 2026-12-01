@@ -21,7 +21,7 @@ else
 {
     <PageHeader Title="Zähler" Back="@($"/verwaltung/objekte/{PropertyId}")" BackText="@property.Data.Name">
         <Actions>
-            <MudButton Variant="@(meter.Count == 0 ? Variant.Filled : Variant.Outlined)" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="CreateAsync">Zähler hinzufügen</MudButton>
+            <MudButton Variant="@(meter.Count == 0 ? Variant.Filled : Variant.Outlined)" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="@(() => gate.RunAsync(CreateAsync))" Disabled="@gate.Busy">Zähler hinzufügen</MudButton>
             @if (meter.Count > 0)
             {
                 <MudButton Variant="Variant.Filled" Color="Color.Primary" Href="@($"/verwaltung/objekte/{PropertyId}/ablesung")">Ablese-Runde starten</MudButton>
@@ -58,8 +58,8 @@ else
                                     {
                                         <StatusChip Level="StatusLevel.Warning">@w</StatusChip>
                                     }
-                                    <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" OnClick="() => AcceptAsync(r)">@(r.Warnings.Count > 0 ? "Trotzdem übernehmen" : "Übernehmen")</MudButton>
-                                    <MudButton Variant="Variant.Outlined" Size="Size.Small" OnClick="() => RejectAsync(r)">Ablehnen</MudButton>
+                                    <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" OnClick="@(() => gate.RunAsync(() => AcceptAsync(r)))" Disabled="@gate.Busy">@(r.Warnings.Count > 0 ? "Trotzdem übernehmen" : "Übernehmen")</MudButton>
+                                    <MudButton Variant="Variant.Outlined" Size="Size.Small" OnClick="@(() => gate.RunAsync(() => RejectAsync(r)))" Disabled="@gate.Busy">Ablehnen</MudButton>
                                 </td>
                             </tr>
                         }
@@ -97,7 +97,7 @@ else
                             <td class="row-actions">
                                 @if (!z.IsDerived && z.RemovedOn is null)
                                 {
-                                    <MudButton Variant="Variant.Text" Color="Color.Primary" OnClick="() => RecordReadingAsync(z)" aria-label="@($"Stand eintragen: {z.Name}")">Stand eintragen</MudButton>
+                                    <MudButton Variant="Variant.Text" Color="Color.Primary" OnClick="@(() => gate.RunAsync(() => RecordReadingAsync(z)))" aria-label="@($"Stand eintragen: {z.Name}")" Disabled="@gate.Busy">Stand eintragen</MudButton>
                                 }
                             </td>
                         </tr>
@@ -111,6 +111,8 @@ else
 </InteractiveShell>
 
 @code {
+    private readonly ActionGate gate = new();
+
     private PropertyDetails? property;
     private IReadOnlyList<MeterRow> meter = [];
     private IReadOnlyList<ReadingReportRow> reports = [];
@@ -148,7 +150,7 @@ else
         var dialog = await Dialogs.ShowAsync<ReadingEntryDialog>(
             $"Stand erfassen: {row.Name}",
             new DialogParameters { ["MeterId"] = row.Id, ["UnitText"] = Labels.From(row.MeasurementUnit) },
-            new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true });
+            new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true, BackdropClick = false });
         if (!(await dialog.Result)!.Canceled)
         {
             await ReloadAsync();

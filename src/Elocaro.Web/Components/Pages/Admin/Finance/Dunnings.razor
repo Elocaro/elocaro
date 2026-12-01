@@ -136,7 +136,7 @@
                                     <td><a href="/verwaltung/vertraege/@h.LeaseId/konto">@h.Tenant</a><span class="small">&#32;@h.RentalUnit</span></td>
                                     <td>@h.Reason</td>
                                     <td>@(h.Until is { } until ? Format.Date(until) : "bis auf Weiteres")</td>
-                                    <td><MudButton Variant="Variant.Outlined" OnClick="() => EndHoldAsync(h)" aria-label="@($"Mahnsperre für {h.Tenant} aufheben")">Aufheben</MudButton></td>
+                                    <td><MudButton Variant="Variant.Outlined" OnClick="@(() => gate.RunAsync(() => EndHoldAsync(h)))" aria-label="@($"Mahnsperre für {h.Tenant} aufheben")" Disabled="@gate.Busy">Aufheben</MudButton></td>
                                 </tr>
                             }
                         </tbody>
@@ -148,6 +148,8 @@
 </InteractiveShell>
 
 @code {
+    private readonly ActionGate gate = new();
+
     private DunningOverview? overview;
     private IReadOnlyList<string>? errors;
 

@@ -23,7 +23,7 @@
             <p class="small">Alle ausgefüllten Bedingungen müssen zutreffen. Bei Namen und Verwendungszweck genügt ein Wort; mehrere Alternativen mit „;“ trennen (z. B. „Stadtwerke; SWK“). Groß- und Kleinschreibung spielt keine Rolle.</p>
         </details>
 
-        <EditForm Model="data" OnValidSubmit="SaveAsync" novalidate>
+        <EditForm Model="data" OnValidSubmit="@(() => gate.RunAsync(SaveAsync))" novalidate>
             <DataAnnotationsValidator />
             <h2>Bedingungen</h2>
             <div class="form-grid">
@@ -44,14 +44,14 @@
                 <AppSelect T="bool?" @bind-Value="data.Allocable" Label="Umlagefähig (Ausgabe)" Items="allocableChoices" Text="@(v => v switch { true => "ja", false => "nein", _ => "nach Kostenart" })" EmptyText="nach Kostenart" />
                 <OptionSelect @bind-Value="data.LeaseId" Label="Mietverhältnis (Miete)" Options="options.Leases.Select(o => (o.Id, o.Text)).ToList()" />
             </div>
-            <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary">Speichern</MudButton>
+            <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" Disabled="@gate.Busy">Speichern</MudButton>
         </EditForm>
 
         @if (Id is { } existing)
         {
             <section>
                 <h2>Löschen</h2>
-                <MudButton Variant="Variant.Outlined" Color="Color.Error" OnClick="DeleteAsync">Regel löschen</MudButton>
+                <MudButton Variant="Variant.Outlined" Color="Color.Error" OnClick="@(() => gate.RunAsync(DeleteAsync))" Disabled="@gate.Busy">Regel löschen</MudButton>
             </section>
             <ChangeHistory EntityType="MatchRule" EntityId="existing" />
         }
@@ -59,6 +59,8 @@
 </InteractiveShell>
 
 @code {
+    private readonly ActionGate gate = new();
+
     private static readonly IReadOnlyList<bool?> allocableChoices = [true, false];
 
     private AssignmentOptions options = new([], [], [], [], []);

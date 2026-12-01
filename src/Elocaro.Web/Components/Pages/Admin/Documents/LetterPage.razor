@@ -71,8 +71,8 @@
                 </fieldset>
 
                 <div class="form-row">
-                    <MudButton Variant="Variant.Outlined" Disabled="@(Blocked || selected.Count == 0 || templateId == Guid.Empty)" OnClick="PreviewAsync">Vorschau für den ersten Empfänger</MudButton>
-                    <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(Blocked || selected.Count == 0 || templateId == Guid.Empty)" OnClick="CreateAsync">
+                    <MudButton Variant="Variant.Outlined" Disabled="@(Blocked || selected.Count == 0 || templateId == Guid.Empty)" OnClick="@(() => gate.RunAsync(PreviewAsync))">Vorschau für den ersten Empfänger</MudButton>
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(Blocked || selected.Count == 0 || templateId == Guid.Empty)" OnClick="@(() => gate.RunAsync(CreateAsync))">
                         @selected.Count @(selected.Count == 1 ? "Schreiben" : "Schreiben") erzeugen
                     </MudButton>
                 </div>
@@ -122,6 +122,8 @@
 </InteractiveShell>
 
 @code {
+    private readonly ActionGate gate = new();
+
     private IReadOnlyList<TemplateRow> templates = [];
     private IReadOnlyList<PropertyOverview> properties = [];
     private IReadOnlyList<LetterRecipient> recipients = [];

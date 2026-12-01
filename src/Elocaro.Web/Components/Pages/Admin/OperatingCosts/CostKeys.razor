@@ -56,14 +56,14 @@ else
                             <td>@KeyText(current) <span class="small">ab @Format.Date(current.Validity.From)@(row.History.Count > 1 ? $" · {row.History.Count} Stände" : "")</span></td>
                             <td data-label="Vorwegabzug">@PreDeduction(current)</td>
                             <td class="row-actions">
-                                <MudButton Variant="Variant.Text" Color="Color.Primary" OnClick="() => SetAsync(row.CostType)" aria-label="@($"Schlüssel ändern: {row.Name}")">Ändern</MudButton>
-                                <MudButton Variant="Variant.Text" OnClick="() => EndAsync(row.CostType)" aria-label="@($"Schlüssel beenden: {row.Name}")">Beenden</MudButton>
+                                <MudButton Variant="Variant.Text" Color="Color.Primary" OnClick="@(() => gate.RunAsync(() => SetAsync(row.CostType)))" aria-label="@($"Schlüssel ändern: {row.Name}")" Disabled="@gate.Busy">Ändern</MudButton>
+                                <MudButton Variant="Variant.Text" OnClick="@(() => gate.RunAsync(() => EndAsync(row.CostType)))" aria-label="@($"Schlüssel beenden: {row.Name}")" Disabled="@gate.Busy">Beenden</MudButton>
                             </td>
                         }
                         else
                         {
                             <td colspan="2" class="small">@(row.History.Count > 0 ? $"beendet / noch nicht gültig · {row.History.Count} Stände" : "kein Schlüssel (Standard: Wohnfläche)")</td>
-                            <td class="row-actions"><MudButton Variant="Variant.Text" Color="Color.Primary" OnClick="() => SetAsync(row.CostType)" aria-label="@($"Schlüssel festlegen: {row.Name}")">Festlegen</MudButton></td>
+                            <td class="row-actions"><MudButton Variant="Variant.Text" Color="Color.Primary" OnClick="@(() => gate.RunAsync(() => SetAsync(row.CostType)))" aria-label="@($"Schlüssel festlegen: {row.Name}")" Disabled="@gate.Busy">Festlegen</MudButton></td>
                         }
                     </tr>
                 }
@@ -94,7 +94,7 @@ else
                 <AppRadioGroup T="SharedFlatBilling" Value="flatModes[flat.UnitId]" ValueChanged="@(m => flatModes[flat.UnitId] = m)" Items="Enum.GetValues<SharedFlatBilling>()" Text="Labels.From" />
             </fieldset>
         }
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SetFlatsAsync">Abrechnungsmodus speichern</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="@(() => gate.RunAsync(SetFlatsAsync))" Disabled="@gate.Busy">Abrechnungsmodus speichern</MudButton>
     </section>
     </MudTabPanel>
 }
@@ -117,14 +117,14 @@ else
                             <tr>
                                 <td>@subtype.Name</td>
                                 <td>@subtype.CostTypeName</td>
-                                <td><MudButton Variant="Variant.Text" Color="Color.Error" OnClick="() => RemoveSubtypeAsync(subtype)" aria-label="@($"{subtype.Name} entfernen")">Entfernen</MudButton></td>
+                                <td><MudButton Variant="Variant.Text" Color="Color.Error" OnClick="@(() => gate.RunAsync(() => RemoveSubtypeAsync(subtype)))" aria-label="@($"{subtype.Name} entfernen")" Disabled="@gate.Busy">Entfernen</MudButton></td>
                             </tr>
                         }
                     </tbody>
                 </table>
             </div>
     }
-    <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="AddSubtypeAsync">Unterart anlegen</MudButton>
+    <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="@(() => gate.RunAsync(AddSubtypeAsync))" Disabled="@gate.Busy">Unterart anlegen</MudButton>
 </section>
 </MudTabPanel>
 </MudTabs>
@@ -132,6 +132,8 @@ else
 </InteractiveShell>
 
 @code {
+    private readonly ActionGate gate = new();
+
     private CostAllocationOverview? overview;
     private IReadOnlyList<CostSubtypeView> subtypes = [];
     private IReadOnlyList<string>? errors;

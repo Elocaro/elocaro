@@ -35,7 +35,7 @@
                 <MudTd DataLabel="Person"><a href="/verwaltung/personen/@context.PersonId">@context.DisplayName</a></MudTd>
                 <MudTd DataLabel="Grund">@context.Reason</MudTd>
                 <MudTd>
-                    <MudButton Variant="Variant.Text" Color="Color.Error" OnClick="() => AnonymizeAsync(context)" aria-label="@($"{context.DisplayName} anonymisieren")">Anonymisieren</MudButton>
+                    <MudButton Variant="Variant.Text" Color="Color.Error" OnClick="@(() => gate.RunAsync(() => AnonymizeAsync(context)))" aria-label="@($"{context.DisplayName} anonymisieren")" Disabled="@gate.Busy">Anonymisieren</MudButton>
                 </MudTd>
             </RowTemplate>
         </MudTable>
@@ -43,6 +43,8 @@
 </InteractiveShell>
 
 @code {
+    private readonly ActionGate gate = new();
+
     private IReadOnlyList<AnonymizationSuggestion>? suggestions;
     private IReadOnlyList<string>? errors;
 

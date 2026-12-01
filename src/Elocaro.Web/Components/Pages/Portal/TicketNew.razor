@@ -38,7 +38,7 @@
     }
     else if (targets is not null)
     {
-        <EditForm Model="input" OnValidSubmit="SubmitAsync" novalidate>
+        <EditForm Model="input" OnValidSubmit="@(() => gate.RunAsync(SubmitAsync))" novalidate>
             <DataAnnotationsValidator />
             <div class="form-grid">
                 @if (targets.Count > 1)
@@ -65,6 +65,8 @@
 </InteractiveShell>
 
 @code {
+    private readonly ActionGate gate = new();
+
     [CascadingParameter]
     private Task<AuthenticationState> Authentication { get; set; } = default!;
 

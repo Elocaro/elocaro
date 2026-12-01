@@ -39,6 +39,8 @@
 </InteractiveShell>
 
 @code {
+    private readonly ActionGate gate = new();
+
     private LeaseDetails? lease;
     private MoveOutInput input = new();
     private IReadOnlyList<string>? errors;
@@ -47,7 +49,7 @@
     [Parameter]
     public Guid Id { get; set; }
 
-    private RenderFragment MoveOutForm => @<EditForm Model="input" OnValidSubmit="MoveOutAsync" novalidate>
+    private RenderFragment MoveOutForm => @<EditForm Model="input" OnValidSubmit="@(() => gate.RunAsync(MoveOutAsync))" novalidate>
         <DataAnnotationsValidator />
         <AppDateField @bind-Value="input.End" Label="Letzter Tag des Mietverhältnisses" Required="true" />
         <h2>Neue Anschrift der Mieter</h2>
@@ -57,7 +59,7 @@
             <AppTextField @bind-Value="input.NewPostalCode" Label="PLZ" />
             <AppTextField @bind-Value="input.NewCity" Label="Ort" />
         </div>
-        <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary">Auszug erfassen</MudButton>
+        <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" Disabled="@gate.Busy">Auszug erfassen</MudButton>
     </EditForm>;
 
     protected override async Task OnInitializedAsync()

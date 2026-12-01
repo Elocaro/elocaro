@@ -12,7 +12,7 @@
 <InteractiveShell>
     <PageHeader Title="Hausmeister-Aufgaben" Subtitle="Regelmäßige Aufgaben je Objekt, vom Hausmeister im Service-Bereich abgehakt.">
         <Actions>
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="CreateAsync" Disabled="options is null">Aufgabe anlegen</MudButton>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="@(() => gate.RunAsync(CreateAsync))" Disabled="options is null">Aufgabe anlegen</MudButton>
             <MudMenu Label="Nachweis exportieren" Variant="Variant.Outlined" EndIcon="@Icons.Material.Filled.ArrowDropDown" Dense="true">
                 <MudMenuItem Href="@($"/verwaltung/tickets/routinen.pdf?jahr={DateTime.Today.Year}")">@DateTime.Today.Year als PDF</MudMenuItem>
                 <MudMenuItem Href="@($"/verwaltung/tickets/routinen.csv?jahr={DateTime.Today.Year}")">@DateTime.Today.Year als CSV</MudMenuItem>
@@ -43,7 +43,7 @@
                                 <td>@Labels.From(row.Interval)</td>
                                 <td>@(row.LastDone is { } last ? $"{Format.Date(last)} · {row.LastDoneBy}" : "–")</td>
                                 <td>@row.ChecksThisYear</td>
-                                <td><MudButton Variant="Variant.Text" OnClick="() => DeactivateAsync(row.Id)">Beenden</MudButton></td>
+                                <td><MudButton Variant="Variant.Text" OnClick="@(() => gate.RunAsync(() => DeactivateAsync(row.Id)))" Disabled="@gate.Busy">Beenden</MudButton></td>
                             </tr>
                         }
                     </tbody>
@@ -54,6 +54,8 @@
 </InteractiveShell>
 
 @code {
+    private readonly ActionGate gate = new();
+
     [CascadingParameter]
     private Task<AuthenticationState> Authentication { get; set; } = default!;
 

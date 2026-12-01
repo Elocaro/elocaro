@@ -22,9 +22,9 @@ else
 <PageHeader Title="@room.Data.Name" Subtitle="@($"{room.UnitName} · {room.PropertyName}")"
             Back="@($"/verwaltung/einheiten/{room.UnitId}")" BackText="@room.UnitName">
     <Actions>
-        <MudButton Variant="Variant.Outlined" OnClick="EditAsync" StartIcon="@Icons.Material.Outlined.Edit">Bearbeiten</MudButton>
+        <MudButton Variant="Variant.Outlined" OnClick="@(() => gate.RunAsync(EditAsync))" StartIcon="@Icons.Material.Outlined.Edit" Disabled="@gate.Busy">Bearbeiten</MudButton>
         <MudMenu Icon="@Icons.Material.Filled.MoreVert" AriaLabel="Weitere Aktionen" Dense="true">
-            <MudMenuItem OnClick="DeleteAsync">Zimmer löschen</MudMenuItem>
+            <MudMenuItem OnClick="@(() => gate.RunAsync(DeleteAsync))" Disabled="@gate.Busy">Zimmer löschen</MudMenuItem>
         </MudMenu>
     </Actions>
 </PageHeader>
@@ -55,6 +55,8 @@ else
 </InteractiveShell>
 
 @code {
+    private readonly ActionGate gate = new();
+
     private RoomDetails? room;
     private RoomInput data = new();
     private IReadOnlyList<string>? errors;

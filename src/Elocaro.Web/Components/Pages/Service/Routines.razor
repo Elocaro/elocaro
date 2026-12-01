@@ -33,7 +33,7 @@
                             @(row.LastDone is { } last ? $"Zuletzt erledigt am {Format.Date(last)} von {row.LastDoneBy}" : "Noch nie erledigt")
                             @(row.Due ? " · fällig" : row.NextDue is { } next ? $" · nächstes Mal ab {Format.Date(next)}" : "")
                         </p>
-                        <MudButton Variant="@(row.Due ? Variant.Filled : Variant.Outlined)" Color="Color.Primary" OnClick="() => CheckAsync(row.Id, null)">Erledigt (heute)</MudButton>
+                        <MudButton Variant="@(row.Due ? Variant.Filled : Variant.Outlined)" Color="Color.Primary" OnClick="@(() => gate.RunAsync(() => CheckAsync(row.Id, null)))" Disabled="@gate.Busy">Erledigt (heute)</MudButton>
                         <AppFileUpload Text="Erledigt mit Foto" Accept="image/*" Capture="environment" OnSelected="file => CheckAsync(row.Id, file)" />
                     </li>
                 }
@@ -43,6 +43,8 @@
 </InteractiveShell>
 
 @code {
+    private readonly ActionGate gate = new();
+
     [CascadingParameter]
     private Task<AuthenticationState> Authentication { get; set; } = default!;
 

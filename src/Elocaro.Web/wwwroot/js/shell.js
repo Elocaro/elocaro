@@ -194,6 +194,7 @@
             content.scrollTop = 0;
         }
         revealActiveTab();
+        releaseForms();
     };
 
     // Slow page changes (enhanced navigation): CSS shows a progress bar at the top after a short delay.
@@ -214,6 +215,46 @@
             }
         });
     }
+
+    // Static forms (method="post", no circuit): a second submit - double click, Enter plus click - would run the action twice
+    // (book a payment, send a mail, delete). The first submit locks the form and disables the button that triggered it, after the
+    // browser has taken the button's name/value for the request. The form is released again when the page was replaced by an enhanced
+    // navigation (afterNavigation), when it comes back from the back/forward cache, and after a few seconds (a response that is a file download leaves the page as it is).
+    const lockedForms = new Set();
+    const releaseForm = (form) => {
+        form.removeAttribute('data-submitting');
+        form.querySelectorAll('[data-locked-by-submit]').forEach((button) => {
+            button.disabled = false;
+            button.removeAttribute('data-locked-by-submit');
+        });
+        lockedForms.delete(form);
+    };
+    const releaseForms = () => Array.from(lockedForms).forEach(releaseForm);
+
+    document.addEventListener('submit', (event) => {
+        const form = event.target;
+        if (!(form instanceof HTMLFormElement) || form.method.toLowerCase() !== 'post' || form.hasAttribute('data-allow-resubmit')) {
+            return;
+        }
+
+        if (form.hasAttribute('data-submitting')) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            return;
+        }
+
+        form.setAttribute('data-submitting', '');
+        lockedForms.add(form);
+        const submitter = event.submitter;
+        setTimeout(() => {
+            if (submitter instanceof HTMLElement && 'disabled' in submitter && !submitter.disabled) {
+                submitter.disabled = true;
+                submitter.setAttribute('data-locked-by-submit', '');
+            }
+        }, 0);
+        setTimeout(() => releaseForm(form), 6000);
+    }, true);
+    window.addEventListener('pageshow', releaseForms);
 
     document.addEventListener('DOMContentLoaded', revealActiveTab);
 

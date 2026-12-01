@@ -50,8 +50,8 @@
                                 <td class="number">@(row.Granted ? Format.Money(row.CreditsTotal) : "–")</td>
                                 <td class="number">@(row.Status == RentReductionStatus.Disputed ? Format.Money(row.DisputedTotal) : "–")</td>
                                 <td>
-                                    <MudButton Variant="Variant.Text" Size="Size.Small" OnClick="() => EditAsync(row)" aria-label="@($"Minderung {row.Description} bearbeiten")">Bearbeiten</MudButton>
-                                    <MudButton Variant="Variant.Text" Size="Size.Small" OnClick="() => DeleteAsync(row)" aria-label="@($"Minderung {row.Description} löschen")">Löschen</MudButton>
+                                    <MudButton Variant="Variant.Text" Size="Size.Small" OnClick="@(() => gate.RunAsync(() => EditAsync(row)))" aria-label="@($"Minderung {row.Description} bearbeiten")" Disabled="@gate.Busy">Bearbeiten</MudButton>
+                                    <MudButton Variant="Variant.Text" Size="Size.Small" OnClick="@(() => gate.RunAsync(() => DeleteAsync(row)))" aria-label="@($"Minderung {row.Description} löschen")" Disabled="@gate.Busy">Löschen</MudButton>
                                 </td>
                             </tr>
                         }
@@ -60,7 +60,7 @@
             </div>
         }
 
-        <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="AddAsync">Minderung erfassen</MudButton>
+        <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="@(() => gate.RunAsync(AddAsync))" Disabled="@gate.Busy">Minderung erfassen</MudButton>
 
         <details class="explain">
             <summary>So wirkt eine Minderung</summary>
@@ -80,6 +80,8 @@
 </section>
 
 @code {
+    private readonly ActionGate gate = new();
+
     private IReadOnlyList<RentReductionRow>? rows;
     private IReadOnlyList<string>? errors;
     private IReadOnlyList<TicketRow> tickets = [];

@@ -28,11 +28,11 @@ else
 
 <PageHeader Title="@unit.Data.Name" Subtitle="@Subtitle" Back="@($"/verwaltung/objekte/{unit.PropertyId}")" BackText="@unit.PropertyName">
     <Actions>
-        <MudButton Variant="Variant.Outlined" OnClick="EditAsync" StartIcon="@Icons.Material.Outlined.Edit">Bearbeiten</MudButton>
+        <MudButton Variant="Variant.Outlined" OnClick="@(() => gate.RunAsync(EditAsync))" StartIcon="@Icons.Material.Outlined.Edit" Disabled="@gate.Busy">Bearbeiten</MudButton>
         @if (!unit.IsSharedFlat)
         {
             <MudMenu Icon="@Icons.Material.Filled.MoreVert" AriaLabel="Weitere Aktionen" Dense="true">
-                <MudMenuItem OnClick="DeleteAsync">Einheit löschen</MudMenuItem>
+                <MudMenuItem OnClick="@(() => gate.RunAsync(DeleteAsync))" Disabled="@gate.Busy">Einheit löschen</MudMenuItem>
             </MudMenu>
         }
     </Actions>
@@ -106,7 +106,7 @@ else
     {
         <p class="small">Wird die Wohnung als WG zimmerweise vermietet, hier die Zimmer anlegen. Danach sind nur noch die Zimmer einzeln vermietbar.</p>
     }
-    <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="AddRoomAsync">Zimmer hinzufügen</MudButton>
+    <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="@(() => gate.RunAsync(AddRoomAsync))" Disabled="@gate.Busy">Zimmer hinzufügen</MudButton>
 </section>
 @if (unit.IsSharedFlat)
 {
@@ -130,7 +130,7 @@ else
                 <li>@share.Name: @Format.Area(share.Share)</li>
             }
         </ul>
-        <MudButton Variant="Variant.Outlined" OnClick="ApplyCommonAreaAsync">Anteile ab heute übernehmen</MudButton>
+        <MudButton Variant="Variant.Outlined" OnClick="@(() => gate.RunAsync(ApplyCommonAreaAsync))" Disabled="@gate.Busy">Anteile ab heute übernehmen</MudButton>
     }
 </section>
 }
@@ -158,6 +158,8 @@ else
 </InteractiveShell>
 
 @code {
+    private readonly ActionGate gate = new();
+
     private UnitDetails? unit;
     private PropertyFigures? figures;
     private int meterCount;
@@ -210,7 +212,7 @@ else
 
     private async Task AddRoomAsync()
     {
-        var dialog = await Dialogs.ShowAsync<RoomDialog>("Zimmer hinzufügen", new DialogParameters { ["UnitId"] = Id }, new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true });
+        var dialog = await Dialogs.ShowAsync<RoomDialog>("Zimmer hinzufügen", new DialogParameters { ["UnitId"] = Id }, new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true, BackdropClick = false });
         if (await dialog.Result is { Canceled: false })
         {
             await LoadAsync();

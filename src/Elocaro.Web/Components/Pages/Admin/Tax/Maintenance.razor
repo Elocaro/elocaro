@@ -62,11 +62,11 @@ else
                             <td>
                                 @if (item.PaidOn is not null)
                                 {
-                                    <MudButton Variant="Variant.Outlined" OnClick="() => DistributeAsync(item)">Verteilen</MudButton>
+                                    <MudButton Variant="Variant.Outlined" OnClick="@(() => gate.RunAsync(() => DistributeAsync(item)))" Disabled="@gate.Busy">Verteilen</MudButton>
                                 }
                                 @if (item.Years is not null)
                                 {
-                                    <MudButton Variant="Variant.Outlined" OnClick="() => RevokeAsync(item)">Sofort abziehen</MudButton>
+                                    <MudButton Variant="Variant.Outlined" OnClick="@(() => gate.RunAsync(() => RevokeAsync(item)))" Disabled="@gate.Busy">Sofort abziehen</MudButton>
                                 }
                             </td>
                         </tr>
@@ -105,6 +105,8 @@ else
 </InteractiveShell>
 
 @code {
+    private readonly ActionGate gate = new();
+
     private static readonly int[] yearChoices = [2, 3, 4, 5];
 
     private MaintenanceOverview? overview;

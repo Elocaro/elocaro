@@ -3,7 +3,7 @@
 @inject Notifier Notify
 
 @* Dialog "edit cost item" of a receipt: corrects the item in place. *@
-<EditForm Model="data" OnValidSubmit="SaveAsync" novalidate class="dialog-form">
+<EditForm Model="data" OnValidSubmit="@(() => gate.RunAsync(SaveAsync))" novalidate class="dialog-form">
     <DataAnnotationsValidator />
     <MudDialog>
         <DialogContent>
@@ -12,12 +12,14 @@
         </DialogContent>
         <DialogActions>
             <MudButton OnClick="Cancel">Abbrechen</MudButton>
-            <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary">Speichern</MudButton>
+            <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" Disabled="@gate.Busy">Speichern</MudButton>
         </DialogActions>
     </MudDialog>
 </EditForm>
 
 @code {
+    private readonly ActionGate gate = new();
+
     private CostItemInput data = new();
     private IReadOnlyList<string>? errors;
 

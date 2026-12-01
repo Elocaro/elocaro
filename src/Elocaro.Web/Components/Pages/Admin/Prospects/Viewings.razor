@@ -24,7 +24,7 @@
 
     @if (units is not null)
     {
-        <EditForm Model="input" OnValidSubmit="AddAsync" novalidate>
+        <EditForm Model="input" OnValidSubmit="@(() => gate.RunAsync(AddAsync))" novalidate>
             <DataAnnotationsValidator />
             <div class="form-grid">
                 <AppSelect T="Guid?" @bind-Value="input.RentalUnitId" Label="Mietobjekt" Required="true" Items="units.Select(u => (Guid?)u.Id).ToList()" Text="UnitText" EmptyText="– bitte wählen –" />
@@ -32,10 +32,10 @@
                 <AppTimeField @bind-Value="input.Time" Label="Uhrzeit" Required="true" />
                 <AppNumberField @bind-Value="minutes" Label="Dauer in Minuten" />
             </div>
-            <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary">Termin anlegen</MudButton>
+            <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" Disabled="@gate.Busy">Termin anlegen</MudButton>
             @if (input.RentalUnitId is not null)
             {
-                <MudButton Variant="Variant.Outlined" OnClick="CreateLinkAsync">Link für die Einheit erzeugen</MudButton>
+                <MudButton Variant="Variant.Outlined" OnClick="@(() => gate.RunAsync(CreateLinkAsync))" Disabled="@gate.Busy">Link für die Einheit erzeugen</MudButton>
             }
         </EditForm>
 
@@ -72,7 +72,7 @@
                 <MudTd>
                     @if (context.ProspectId is null)
                     {
-                        <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="() => DeleteAsync(context)">Löschen</MudButton>
+                        <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="@(() => gate.RunAsync(() => DeleteAsync(context)))" Disabled="@gate.Busy">Löschen</MudButton>
                     }
                 </MudTd>
             </RowTemplate>
@@ -81,6 +81,8 @@
 </InteractiveShell>
 
 @code {
+    private readonly ActionGate gate = new();
+
     private IReadOnlyList<RentalUnitOption>? units;
     private IReadOnlyList<ViewingRow>? rows;
     private IReadOnlyList<string>? errors;

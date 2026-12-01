@@ -20,7 +20,7 @@ else
 
 <PageHeader Title="Abschreibung (AfA)" Back="@($"/verwaltung/objekte/{PropertyId}")" BackText="@overview.PropertyName">
     <Actions>
-        <MudButton Variant="@(overview.Acquisition is null ? Variant.Filled : Variant.Outlined)" Color="Color.Primary" OnClick="EditAcquisitionAsync">@(overview.Acquisition is null ? "Anschaffung erfassen" : "Anschaffung bearbeiten")</MudButton>
+        <MudButton Variant="@(overview.Acquisition is null ? Variant.Filled : Variant.Outlined)" Color="Color.Primary" OnClick="@(() => gate.RunAsync(EditAcquisitionAsync))" Disabled="@gate.Busy">@(overview.Acquisition is null ? "Anschaffung erfassen" : "Anschaffung bearbeiten")</MudButton>
     </Actions>
 </PageHeader>
 
@@ -128,7 +128,7 @@ else
                                 <td>@cost.Description</td>
                                 <td>@(cost.IsMaintenance ? "Instandsetzung/Modernisierung" : "Herstellungskosten")</td>
                                 <td class="number">@Format.Money(cost.Amount)</td>
-                                <td><MudButton Variant="Variant.Text" OnClick="() => EditCostAsync(cost)" aria-label="@($"{cost.Description} bearbeiten")">Bearbeiten</MudButton> <MudButton Variant="Variant.Text" Color="Color.Error" OnClick="() => RemoveCostAsync(cost)" aria-label="@($"{cost.Description} entfernen")">Entfernen</MudButton></td>
+                                <td><MudButton Variant="Variant.Text" OnClick="@(() => gate.RunAsync(() => EditCostAsync(cost)))" aria-label="@($"{cost.Description} bearbeiten")" Disabled="@gate.Busy">Bearbeiten</MudButton> <MudButton Variant="Variant.Text" Color="Color.Error" OnClick="@(() => gate.RunAsync(() => RemoveCostAsync(cost)))" aria-label="@($"{cost.Description} entfernen")" Disabled="@gate.Busy">Entfernen</MudButton></td>
                             </tr>
                         }
                     </tbody>
@@ -136,7 +136,7 @@ else
             </div>
     }
 
-    <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="AddCostAsync">Kosten hinzufügen</MudButton>
+    <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="@(() => gate.RunAsync(AddCostAsync))" Disabled="@gate.Busy">Kosten hinzufügen</MudButton>
 </section>
 
 <section>
@@ -155,7 +155,7 @@ else
                                 <td>@Format.Date(asset.AcquisitionDate)</td>
                                 <td class="number">@Format.Money(asset.Cost)</td>
                                 <td class="number">@asset.UsefulLifeYears Jahre</td>
-                                <td><MudButton Variant="Variant.Text" OnClick="() => EditAssetAsync(asset)" aria-label="@($"{asset.Name} bearbeiten")">Bearbeiten</MudButton> <MudButton Variant="Variant.Text" Color="Color.Error" OnClick="() => RemoveAssetAsync(asset)" aria-label="@($"{asset.Name} entfernen")">Entfernen</MudButton></td>
+                                <td><MudButton Variant="Variant.Text" OnClick="@(() => gate.RunAsync(() => EditAssetAsync(asset)))" aria-label="@($"{asset.Name} bearbeiten")" Disabled="@gate.Busy">Bearbeiten</MudButton> <MudButton Variant="Variant.Text" Color="Color.Error" OnClick="@(() => gate.RunAsync(() => RemoveAssetAsync(asset)))" aria-label="@($"{asset.Name} entfernen")" Disabled="@gate.Busy">Entfernen</MudButton></td>
                             </tr>
                         }
                     </tbody>
@@ -163,12 +163,14 @@ else
             </div>
     }
 
-    <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="AddAssetAsync">Wirtschaftsgut hinzufügen</MudButton>
+    <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="@(() => gate.RunAsync(AddAssetAsync))" Disabled="@gate.Busy">Wirtschaftsgut hinzufügen</MudButton>
 </section>
 }
 </InteractiveShell>
 
 @code {
+    private readonly ActionGate gate = new();
+
     private DepreciationOverview? overview;
     private IReadOnlyList<string>? errors;
 

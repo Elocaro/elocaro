@@ -27,7 +27,7 @@ else
 <PageHeader Title="@($"{receipt.Supplier} {Format.Money(receipt.Data.Gross)}")" Subtitle="@ReceiptSubtitle()" Back="/verwaltung/belege" BackText="Alle Belege">
     <Actions>
         <MudMenu Icon="@Icons.Material.Filled.MoreVert" AriaLabel="Weitere Aktionen" Dense="true">
-            <MudMenuItem OnClick="DeleteAsync">Beleg löschen</MudMenuItem>
+            <MudMenuItem OnClick="@(() => gate.RunAsync(DeleteAsync))" Disabled="@gate.Busy">Beleg löschen</MudMenuItem>
         </MudMenu>
     </Actions>
 </PageHeader>
@@ -38,7 +38,7 @@ else
 {
     <Notice Level="NoticeLevel.Warning" id="open-split">
         <strong>Noch @Format.Money(receipt.Open) nicht aufgeteilt.</strong> Ohne Kostenart und Objekt fehlt dieser Betrag in Nebenkostenabrechnung und Anlage V.
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="AddItemAsync" Class="notice-action">Jetzt aufteilen</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="@(() => gate.RunAsync(AddItemAsync))" Class="notice-action" Disabled="@gate.Busy">Jetzt aufteilen</MudButton>
     </Notice>
 }
 
@@ -56,13 +56,13 @@ else
             {
                 <Notice Level="NoticeLevel.Info" id="extraction-notice">@Extraction.Info.Notice</Notice>
             }
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="ExtractAsync">Vorschlag aus Beleg auslesen</MudButton>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="@(() => gate.RunAsync(ExtractAsync))" Disabled="@gate.Busy">Vorschlag aus Beleg auslesen</MudButton>
             <ExtractionPanel Info="Extraction.Info" Outcome="outcome" />
         }
-        <EditForm Model="data" OnValidSubmit="SaveAsync" novalidate>
+        <EditForm Model="data" OnValidSubmit="@(() => gate.RunAsync(SaveAsync))" novalidate>
             <DataAnnotationsValidator />
             <ReceiptEditor Data="data" Options="selection" Uncertain="uncertain" CostTypes="receipt.Items.Select(i => i.CostType)" />
-            <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary">Speichern</MudButton>
+            <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" Disabled="@gate.Busy">Speichern</MudButton>
         </EditForm>
     </section>
 }
@@ -89,8 +89,8 @@ else
                                 <td class="number">@Format.Money(p.Amount)</td>
                                 <td>@(p.Section35a == Section35a.None ? "–" : $"{Labels.From(p.Section35a)}: {Format.Money(p.LaborCosts)}")</td>
                                 <td>
-                                    <MudButton Variant="Variant.Text" OnClick="() => EditCostItemAsync(p)" aria-label="@($"Position {p.CostTypeText} bearbeiten")">Bearbeiten</MudButton>
-                                    <MudButton Variant="Variant.Text" Color="Color.Error" OnClick="() => RemoveCostItemAsync(p)" aria-label="@($"Position {p.CostTypeText} entfernen")">Entfernen</MudButton>
+                                    <MudButton Variant="Variant.Text" OnClick="@(() => gate.RunAsync(() => EditCostItemAsync(p)))" aria-label="@($"Position {p.CostTypeText} bearbeiten")" Disabled="@gate.Busy">Bearbeiten</MudButton>
+                                    <MudButton Variant="Variant.Text" Color="Color.Error" OnClick="@(() => gate.RunAsync(() => RemoveCostItemAsync(p)))" aria-label="@($"Position {p.CostTypeText} entfernen")" Disabled="@gate.Busy">Entfernen</MudButton>
                                 </td>
                             </tr>
                         }
@@ -101,7 +101,7 @@ else
     }
     @if (receipt.Open != 0 && selection is not null)
     {
-        <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="AddItemAsync">Position hinzufügen</MudButton>
+        <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="@(() => gate.RunAsync(AddItemAsync))" Disabled="@gate.Busy">Position hinzufügen</MudButton>
     }
 </section>
 @if (receipt.Transactions.Count > 0)
@@ -177,7 +177,7 @@ else
                     <li>
                         Seite @d.Page: <a href="/dateien/@d.FileId" target="_blank" rel="noopener">@d.Name</a>
                         (<a href="/dateien/@d.FileId?download=true">herunterladen</a>)
-                        <MudButton Variant="Variant.Text" Color="Color.Error" OnClick="() => RemoveFileAsync(d)" aria-label="@($"Seite {d.Page} entfernen")">Entfernen</MudButton>
+                        <MudButton Variant="Variant.Text" Color="Color.Error" OnClick="@(() => gate.RunAsync(() => RemoveFileAsync(d)))" aria-label="@($"Seite {d.Page} entfernen")" Disabled="@gate.Busy">Entfernen</MudButton>
                     </li>
                 }
             </ul>
@@ -201,6 +201,8 @@ else
 </InteractiveShell>
 
 @code {
+    private readonly ActionGate gate = new();
+
     [CascadingParameter]
     private Task<AuthenticationState> Authentication { get; set; } = default!;
 
@@ -282,7 +284,7 @@ else
         var dialog = await Dialogs.ShowAsync<CostItemDialog>(
             "Position bearbeiten",
             new DialogParameters { ["ReceiptId"] = Id, ["Item"] = item, ["Options"] = selection },
-            new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true, CloseOnEscapeKey = true });
+            new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true, CloseOnEscapeKey = true, BackdropClick = false });
         if (!(await dialog.Result)!.Canceled)
         {
             await LoadAsync();

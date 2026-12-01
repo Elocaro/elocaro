@@ -26,7 +26,7 @@ else
     <Actions>
         @if (person.AnonymizedAt is null)
         {
-            <MudButton Variant="Variant.Outlined" OnClick="EditAsync" StartIcon="@Icons.Material.Outlined.Edit">Bearbeiten</MudButton>
+            <MudButton Variant="Variant.Outlined" OnClick="@(() => gate.RunAsync(EditAsync))" StartIcon="@Icons.Material.Outlined.Edit" Disabled="@gate.Busy">Bearbeiten</MudButton>
         }
         <a class="button" href="/verwaltung/personen/@Id/auskunft" download>DSGVO-Auskunft</a>
     </Actions>
@@ -109,7 +109,7 @@ else
         {
             <p>@person.Address.SingleLine <span class="small">(@Format.Period(person.Address.Validity))</span></p>
         }
-        <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="NewAddressAsync">Neue Anschrift (Umzug, Einzug, Auszug)</MudButton>
+        <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="@(() => gate.RunAsync(NewAddressAsync))" Disabled="@gate.Busy">Neue Anschrift (Umzug, Einzug, Auszug)</MudButton>
         @if (person.Addresses.Count > 1)
         {
             <h3>Frühere und künftige Anschriften</h3>
@@ -137,14 +137,14 @@ else
                                 <td><code>@bank.Iban</code></td>
                                 <td>@bank.AccountHolder</td>
                                 <td>@bank.Bic</td>
-                                <td><MudButton Variant="Variant.Text" OnClick="() => EditBankDetailsAsync(bank)" aria-label="@($"IBAN {bank.Iban} bearbeiten")">Bearbeiten</MudButton> <MudButton Variant="Variant.Text" Color="Color.Error" OnClick="() => RemoveBankDetailsAsync(bank)" aria-label="@($"IBAN {bank.Iban} entfernen")">Entfernen</MudButton></td>
+                                <td><MudButton Variant="Variant.Text" OnClick="@(() => gate.RunAsync(() => EditBankDetailsAsync(bank)))" aria-label="@($"IBAN {bank.Iban} bearbeiten")" Disabled="@gate.Busy">Bearbeiten</MudButton> <MudButton Variant="Variant.Text" Color="Color.Error" OnClick="@(() => gate.RunAsync(() => RemoveBankDetailsAsync(bank)))" aria-label="@($"IBAN {bank.Iban} entfernen")" Disabled="@gate.Busy">Entfernen</MudButton></td>
                             </tr>
                         }
                     </tbody>
                 </table>
             </div>
         }
-        <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="AddBankDetailsAsync" Class="mt-3">IBAN hinzufügen</MudButton>
+        <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="@(() => gate.RunAsync(AddBankDetailsAsync))" Class="mt-3" Disabled="@gate.Busy">IBAN hinzufügen</MudButton>
     </section>
 
         </MudTabPanel>
@@ -188,14 +188,14 @@ else
                 </p>
                 @if (!access.Locked)
                 {
-                    <MudButton Variant="Variant.Outlined" OnClick="ResendInvitationAsync">Einladung erneut senden</MudButton>
+                    <MudButton Variant="Variant.Outlined" OnClick="@(() => gate.RunAsync(ResendInvitationAsync))" Disabled="@gate.Busy">Einladung erneut senden</MudButton>
                 }
             }
         }
         else
         {
             <p class="small">Mit einem Zugang sieht die Person ihre Verträge, Dokumente und Tickets im Portal (Mieter) bzw. im Servicebereich.</p>
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(person.Data.Email is null)" OnClick="SetUpAccessAsync">Zugang einrichten und einladen</MudButton>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(person.Data.Email is null)" OnClick="@(() => gate.RunAsync(SetUpAccessAsync))">Zugang einrichten und einladen</MudButton>
             @if (person.Data.Email is null)
             {
                 <p class="small">Dafür zuerst eine E-Mail-Adresse hinterlegen.</p>
@@ -213,7 +213,7 @@ else
         <h2>Löschen &amp; Datenschutz</h2>
         @if (person.References.Count == 0)
         {
-            <MudButton Variant="Variant.Outlined" Color="Color.Error" OnClick="DeleteAsync">Person löschen</MudButton>
+            <MudButton Variant="Variant.Outlined" Color="Color.Error" OnClick="@(() => gate.RunAsync(DeleteAsync))" Disabled="@gate.Busy">Person löschen</MudButton>
         }
         else if (person.References.Any(b => b.Active))
         {
@@ -228,7 +228,7 @@ else
             else
             {
                 <p class="small">Die Aufbewahrungsfrist ist abgelaufen. Die Person erscheint unter <a href="/verwaltung/datenschutz">Datenschutz</a> zur Anonymisierung.</p>
-                <MudButton Variant="Variant.Outlined" Color="Color.Error" OnClick="AnonymizeAsync">Jetzt anonymisieren</MudButton>
+                <MudButton Variant="Variant.Outlined" Color="Color.Error" OnClick="@(() => gate.RunAsync(AnonymizeAsync))" Disabled="@gate.Busy">Jetzt anonymisieren</MudButton>
             }
         }
     </section>
@@ -241,6 +241,8 @@ else
 </InteractiveShell>
 
 @code {
+    private readonly ActionGate gate = new();
+
     private PersonDetails? person;
     private DateOnly? earliestAnonymization;
     private PersonInput data = new();
@@ -279,7 +281,7 @@ else
 
     private async Task EditBankDetailsAsync(BankDetailsView bank)
     {
-        var dialog = await Dialogs.ShowAsync<BankDetailsDialog>("Bankverbindung bearbeiten", new DialogParameters { ["PersonId"] = Id, ["Existing"] = bank }, new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true });
+        var dialog = await Dialogs.ShowAsync<BankDetailsDialog>("Bankverbindung bearbeiten", new DialogParameters { ["PersonId"] = Id, ["Existing"] = bank }, new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true, BackdropClick = false });
         if (await dialog.Result is { Canceled: false })
         {
             await LoadAsync();
@@ -292,7 +294,7 @@ else
         where TDialog : Microsoft.AspNetCore.Components.IComponent
     {
         var parameters = new DialogParameters { ["PersonId"] = Id };
-        var dialog = await Dialogs.ShowAsync<TDialog>(title, parameters, new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true });
+        var dialog = await Dialogs.ShowAsync<TDialog>(title, parameters, new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true, BackdropClick = false });
         if (await dialog.Result is { Canceled: false })
         {
             await LoadAsync();

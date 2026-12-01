@@ -38,7 +38,7 @@ else
         <section>
             <h2>Als erledigt eintragen</h2>
             <p class="small">@(detail.Task.IntervalMonths == 0 ? "Die einmalige Wartung ist danach abgeschlossen." : "Die nächste Fälligkeit rückt um den Abstand weiter.")</p>
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="CompleteAsync">Als erledigt eintragen</MudButton>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="@(() => gate.RunAsync(CompleteAsync))" Disabled="@gate.Busy">Als erledigt eintragen</MudButton>
         </section>
     }
 
@@ -70,17 +70,19 @@ else
 
     <section>
         <h2>Angaben</h2>
-        <EditForm Model="Data" OnValidSubmit="UpdateAsync" novalidate>
+        <EditForm Model="Data" OnValidSubmit="@(() => gate.RunAsync(UpdateAsync))" novalidate>
             <DataAnnotationsValidator />
             <TaskEditor Data="Data!" Properties="properties" ShowActive="true" />
-            <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary">Speichern</MudButton>
-            <MudButton Variant="Variant.Text" Color="Color.Error" OnClick="DeleteAsync">Löschen</MudButton>
+            <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" Disabled="@gate.Busy">Speichern</MudButton>
+            <MudButton Variant="Variant.Text" Color="Color.Error" OnClick="@(() => gate.RunAsync(DeleteAsync))" Disabled="@gate.Busy">Löschen</MudButton>
         </EditForm>
     </section>
 }
 </InteractiveShell>
 
 @code {
+    private readonly ActionGate gate = new();
+
     private TaskDetail? detail;
     private IReadOnlyList<PropertyOverview> properties = [];
     private IReadOnlyList<(Guid Id, string Name)> documents = [];

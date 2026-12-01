@@ -3,7 +3,7 @@
 @inject Notifier Notify
 
 @* Dialog "new address" (move, move-in, move-out): the previous address ends the day before and stays in the history. *@
-<EditForm Model="address" OnValidSubmit="SaveAsync" novalidate class="dialog-form">
+<EditForm Model="address" OnValidSubmit="@(() => gate.RunAsync(SaveAsync))" novalidate class="dialog-form">
     <DataAnnotationsValidator />
     <MudDialog>
         <DialogContent>
@@ -13,12 +13,14 @@
         </DialogContent>
         <DialogActions>
             <MudButton OnClick="Cancel">Abbrechen</MudButton>
-            <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary">Anschrift speichern</MudButton>
+            <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" Disabled="@gate.Busy">Anschrift speichern</MudButton>
         </DialogActions>
     </MudDialog>
 </EditForm>
 
 @code {
+    private readonly ActionGate gate = new();
+
     private readonly AddressInput address = new();
     private IReadOnlyList<string>? errors;
 

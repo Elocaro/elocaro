@@ -28,7 +28,7 @@
             <div class="form-row">
                 <AppSelect T="Guid?" @bind-Value="assigneeId" Label="Zuständig" EmptyText="Niemand" Items="assignees.Select(o => (Guid?)o.Id).ToList()" Text="@(id => assignees.FirstOrDefault(o => o.Id == id)?.Name ?? "")" />
                 <AppDateField @bind-Value="appointment" Label="Termin" />
-                <MudButton Variant="Variant.Outlined" OnClick="AssignAsync">Speichern</MudButton>
+                <MudButton Variant="Variant.Outlined" OnClick="@(() => gate.RunAsync(AssignAsync))" Disabled="@gate.Busy">Speichern</MudButton>
             </div>
             @if (assignees.Count == 0)
             {
@@ -51,7 +51,7 @@
             <div class="form-row">
                 <AppTextField @bind-Value="linkRecipient" Label="Für wen?" Hint="Firma oder Name" />
                 <AppNumberField T="int" @bind-Value="linkDays" Label="Gültig (Tage)" Min="1" Max="60" />
-                <MudButton Variant="Variant.Outlined" OnClick="CreateLinkAsync">Link erzeugen</MudButton>
+                <MudButton Variant="Variant.Outlined" OnClick="@(() => gate.RunAsync(CreateLinkAsync))" Disabled="@gate.Busy">Link erzeugen</MudButton>
             </div>
             @if (links.Count > 0)
             {
@@ -63,7 +63,7 @@
                             <span class="small">@(link.RevokedAt is not null ? "widerrufen" : link.Active ? $"gültig bis {Format.Timestamp(link.ExpiresAt)}" : "abgelaufen")</span>
                             @if (link.Active)
                             {
-                                <MudButton Variant="Variant.Text" OnClick="() => RevokeAsync(link.Id)">Widerrufen</MudButton>
+                                <MudButton Variant="Variant.Text" OnClick="@(() => gate.RunAsync(() => RevokeAsync(link.Id)))" Disabled="@gate.Busy">Widerrufen</MudButton>
                             }
                         </li>
                     }
@@ -75,7 +75,7 @@
             <h2>Rechnung</h2>
             <div class="form-row">
                 <AppSelect T="Guid?" @bind-Value="receiptId" Label="Beleg zur Arbeit" EmptyText="Keiner" Items="receipts.Select(r => (Guid?)r.Id).ToList()" Text="@(id => receipts.FirstOrDefault(r => r.Id == id) is { } r ? $"{r.Supplier} · {Format.Date(r.InvoiceDate)} · {Format.Money(r.Gross)}" : "")" />
-                <MudButton Variant="Variant.Outlined" OnClick="LinkAsync">Verknüpfen</MudButton>
+                <MudButton Variant="Variant.Outlined" OnClick="@(() => gate.RunAsync(LinkAsync))" Disabled="@gate.Busy">Verknüpfen</MudButton>
                 <MudButton Variant="Variant.Text" Href="@("/verwaltung/belege/neu")">Rechnung hochladen</MudButton>
             </div>
             <p class="small">Mit der Verknüpfung lassen sich die Kosten je Einheit auswerten.</p>
@@ -84,6 +84,8 @@
 </InteractiveShell>
 
 @code {
+    private readonly ActionGate gate = new();
+
     [CascadingParameter]
     private Task<AuthenticationState> Authentication { get; set; } = default!;
 

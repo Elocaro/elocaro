@@ -11,7 +11,7 @@
         <Actions>
             @if (loans is not { Count: 0 })
             {
-                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="CreateAsync">Darlehen anlegen</MudButton>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="@(() => gate.RunAsync(CreateAsync))" Disabled="@gate.Busy">Darlehen anlegen</MudButton>
             }
         </Actions>
     </PageHeader>
@@ -19,7 +19,7 @@
     @if (loans is { Count: 0 })
     {
         <EmptyState Text="Noch keine Darlehen erfasst.">
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="CreateAsync">Darlehen anlegen</MudButton>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="@(() => gate.RunAsync(CreateAsync))" Disabled="@gate.Busy">Darlehen anlegen</MudButton>
         </EmptyState>
     }
     else if (loans is not null)
@@ -41,6 +41,8 @@
 </InteractiveShell>
 
 @code {
+    private readonly ActionGate gate = new();
+
     private IReadOnlyList<LoanListItem>? loans;
     private IReadOnlyList<PropertyOverview> properties = [];
 

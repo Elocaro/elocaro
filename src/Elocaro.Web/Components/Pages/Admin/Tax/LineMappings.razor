@@ -36,10 +36,12 @@
             </tbody>
         </table>
     </div>
-    <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveAsync">Speichern</MudButton>
+    <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="@(() => gate.RunAsync(SaveAsync))" Disabled="@gate.Busy">Speichern</MudButton>
 </InteractiveShell>
 
 @code {
+    private readonly ActionGate gate = new();
+
     private IReadOnlyList<LineMappingRow> rows = [];
     private Dictionary<AnlageVCategory, int?> lines = [];
     private IReadOnlyList<string>? errors;

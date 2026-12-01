@@ -5,7 +5,7 @@
 @inject Notifier Notify
 
 @* Dialog "edit rent entry": corrects amount, name and period of an entry of the rent history. *@
-<EditForm Model="data" OnValidSubmit="SaveAsync" novalidate class="dialog-form">
+<EditForm Model="data" OnValidSubmit="@(() => gate.RunAsync(SaveAsync))" novalidate class="dialog-form">
     <DataAnnotationsValidator />
     <MudDialog>
         <DialogContent>
@@ -24,12 +24,14 @@
         </DialogContent>
         <DialogActions>
             <MudButton OnClick="Cancel">Abbrechen</MudButton>
-            <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary">Speichern</MudButton>
+            <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" Disabled="@gate.Busy">Speichern</MudButton>
         </DialogActions>
     </MudDialog>
 </EditForm>
 
 @code {
+    private readonly ActionGate gate = new();
+
     private ComponentCorrection data = new();
     private IReadOnlyList<string>? errors;
 

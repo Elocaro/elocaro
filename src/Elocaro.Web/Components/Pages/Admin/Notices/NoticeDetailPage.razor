@@ -30,7 +30,7 @@
             <a class="button" href="/verwaltung/aushaenge/@Id/aushang.pdf" target="_blank" rel="noopener">Als PDF für das Treppenhaus</a>
             @if (view.Row.IsCurrent)
             {
-                <MudButton Variant="Variant.Outlined" OnClick="WithdrawAsync">Zurückziehen</MudButton>
+                <MudButton Variant="Variant.Outlined" OnClick="@(() => gate.RunAsync(WithdrawAsync))" Disabled="@gate.Busy">Zurückziehen</MudButton>
             }
         </div>
 
@@ -54,6 +54,8 @@
 </InteractiveShell>
 
 @code {
+    private readonly ActionGate gate = new();
+
     [CascadingParameter]
     private Task<AuthenticationState> Authentication { get; set; } = default!;
 

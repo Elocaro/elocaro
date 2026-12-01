@@ -20,7 +20,7 @@ else
 {
 <PageHeader Title="Versorgungsverträge" Back="@($"/verwaltung/objekte/{PropertyId}")" BackText="@overview.PropertyName">
     <Actions>
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="CreateAsync" id="supply-create">Versorgungsvertrag anlegen</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="@(() => gate.RunAsync(CreateAsync))" id="supply-create" Disabled="@gate.Busy">Versorgungsvertrag anlegen</MudButton>
     </Actions>
 </PageHeader>
 
@@ -61,10 +61,10 @@ else
                             <td class="number">@Format.Money(tariff.BaseFeePerMonth)</td>
                             <td class="small">@tariff.Note</td>
                             <td>
-                                <MudButton Variant="Variant.Text" OnClick="() => EditTariffAsync(contract, tariff)" aria-label="@($"Tarif ab {Format.Date(tariff.Validity.From)} bearbeiten")">Bearbeiten</MudButton>
+                                <MudButton Variant="Variant.Text" OnClick="@(() => gate.RunAsync(() => EditTariffAsync(contract, tariff)))" aria-label="@($"Tarif ab {Format.Date(tariff.Validity.From)} bearbeiten")" Disabled="@gate.Busy">Bearbeiten</MudButton>
                                 @if (contract.Tariffs.Count > 1)
                                 {
-                                    <MudButton Variant="Variant.Text" Color="Color.Error" OnClick="() => RemoveTariffAsync(contract, tariff)" aria-label="@($"Tarif ab {Format.Date(tariff.Validity.From)} entfernen")">Entfernen</MudButton>
+                                    <MudButton Variant="Variant.Text" Color="Color.Error" OnClick="@(() => gate.RunAsync(() => RemoveTariffAsync(contract, tariff)))" aria-label="@($"Tarif ab {Format.Date(tariff.Validity.From)} entfernen")" Disabled="@gate.Busy">Entfernen</MudButton>
                                 }
                             </td>
                         </tr>
@@ -73,10 +73,10 @@ else
             </table>
         </div>
         <div class="actions">
-            <MudButton Variant="Variant.Outlined" OnClick="() => AddTariffAsync(contract)">Neuer Tarif</MudButton>
+            <MudButton Variant="Variant.Outlined" OnClick="@(() => gate.RunAsync(() => AddTariffAsync(contract)))" Disabled="@gate.Busy">Neuer Tarif</MudButton>
             <MudMenu Icon="@Icons.Material.Filled.MoreVert" AriaLabel="Weitere Aktionen" Dense="true">
-                <MudMenuItem OnClick="() => EditAsync(contract)">Vertrag bearbeiten</MudMenuItem>
-                <MudMenuItem OnClick="() => RemoveAsync(contract)">Vertrag entfernen</MudMenuItem>
+                <MudMenuItem OnClick="@(() => gate.RunAsync(() => EditAsync(contract)))" Disabled="@gate.Busy">Vertrag bearbeiten</MudMenuItem>
+                <MudMenuItem OnClick="@(() => gate.RunAsync(() => RemoveAsync(contract)))" Disabled="@gate.Busy">Vertrag entfernen</MudMenuItem>
             </MudMenu>
         </div>
     </section>
@@ -86,6 +86,8 @@ else
 </InteractiveShell>
 
 @code {
+    private readonly ActionGate gate = new();
+
     private static readonly System.Globalization.CultureInfo German = System.Globalization.CultureInfo.GetCultureInfo("de-DE");
 
     private SupplyOverview? overview;
@@ -110,7 +112,7 @@ else
         var dialog = await Dialogs.ShowAsync<SupplyContractDialog>(
             "Versorgungsvertrag anlegen",
             new DialogParameters { ["PropertyId"] = PropertyId, ["AllMeters"] = overview!.Meters, ["DefaultFrom"] = YearStart },
-            new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true, CloseOnEscapeKey = true });
+            new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true, CloseOnEscapeKey = true, BackdropClick = false });
         if (!(await dialog.Result)!.Canceled)
         {
             await LoadAsync();
@@ -122,7 +124,7 @@ else
         var dialog = await Dialogs.ShowAsync<SupplyContractDialog>(
             "Versorgungsvertrag bearbeiten",
             new DialogParameters { ["PropertyId"] = PropertyId, ["AllMeters"] = overview!.Meters, ["Contract"] = contract },
-            new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true, CloseOnEscapeKey = true });
+            new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true, CloseOnEscapeKey = true, BackdropClick = false });
         if (!(await dialog.Result)!.Canceled)
         {
             await LoadAsync();
@@ -134,7 +136,7 @@ else
         var dialog = await Dialogs.ShowAsync<SupplyTariffDialog>(
             "Tarif bearbeiten",
             new DialogParameters { ["ContractId"] = contract.Id, ["PriceUnit"] = contract.PriceUnit, ["Tariff"] = tariff },
-            new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true });
+            new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true, BackdropClick = false });
         if (!(await dialog.Result)!.Canceled)
         {
             await LoadAsync();
@@ -146,7 +148,7 @@ else
         var dialog = await Dialogs.ShowAsync<SupplyTariffDialog>(
             $"Neuer Tarif: {contract.Name}",
             new DialogParameters { ["ContractId"] = contract.Id, ["PriceUnit"] = contract.PriceUnit, ["DefaultFrom"] = YearStart },
-            new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true });
+            new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true, BackdropClick = false });
         if (!(await dialog.Result)!.Canceled)
         {
             await LoadAsync();

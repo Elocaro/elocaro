@@ -3,7 +3,7 @@
 @inject Notifier Notify
 
 @* Dialog "add unit": the same fields as editing, plus living area. "Save and add another" keeps the dialog open for the next unit. *@
-<EditForm Model="data" OnValidSubmit="SaveAsync" novalidate class="dialog-form">
+<EditForm Model="data" OnValidSubmit="@(() => gate.RunAsync(SaveAsync))" novalidate class="dialog-form">
     <DataAnnotationsValidator />
     <MudDialog>
         <DialogContent>
@@ -16,13 +16,15 @@
         </DialogContent>
         <DialogActions>
             <MudButton OnClick="Cancel">@(created > 0 ? "Schließen" : "Abbrechen")</MudButton>
-            <MudButton ButtonType="ButtonType.Submit" OnClick="@(() => addAnother = true)">Speichern und weitere anlegen</MudButton>
-            <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" OnClick="@(() => addAnother = false)">Einheit hinzufügen</MudButton>
+            <MudButton ButtonType="ButtonType.Submit" OnClick="@(() => addAnother = true)" Disabled="@gate.Busy">Speichern und weitere anlegen</MudButton>
+            <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" OnClick="@(() => addAnother = false)" Disabled="@gate.Busy">Einheit hinzufügen</MudButton>
         </DialogActions>
     </MudDialog>
 </EditForm>
 
 @code {
+    private readonly ActionGate gate = new();
+
     private UnitInput data = new();
     private AreaInput area = NewArea();
     private int created;

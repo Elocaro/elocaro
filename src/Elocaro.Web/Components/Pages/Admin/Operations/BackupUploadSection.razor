@@ -17,8 +17,8 @@
             <div class="upload-open">
                 <AppTextField Value="@password" ValueChanged="v => { password = v ?? string.Empty; check = null; }" Label="Passwort der Sicherung" Type="password" Immediate="true" Autocomplete="off" />
                 <div class="form-actions">
-                    <button type="button" class="button button-primary" id="upload-inspect" @onclick="InspectUploadAsync" disabled="@(busy || Progress.Running || password.Length == 0)">Datei öffnen</button>
-                    <button type="button" class="button button-text" id="upload-discard" @onclick="DiscardUploadAsync" disabled="@(busy || Progress.Running)">Verwerfen</button>
+                    <button type="button" class="button button-primary" id="upload-inspect" @onclick="@(() => gate.RunAsync(InspectUploadAsync))" disabled="@(busy || Progress.Running || password.Length == 0)">Datei öffnen</button>
+                    <button type="button" class="button button-text" id="upload-discard" @onclick="@(() => gate.RunAsync(DiscardUploadAsync))" disabled="@(busy || Progress.Running)">Verwerfen</button>
                 </div>
             </div>
             @if (check is { Succeeded: false } failed)
@@ -33,7 +33,7 @@
                     Was seitdem erfasst wurde, geht verloren. Die App ist währenddessen nicht nutzbar und startet danach von selbst neu.</p>
                     <AppTextField Value="@confirmation" ValueChanged="v => confirmation = v ?? string.Empty" Label="Zur Bestätigung „WIEDERHERSTELLEN“ eingeben" Immediate="true" />
                     <div class="form-actions">
-                        <button type="button" class="button button-primary" id="upload-restore" @onclick="RestoreUploadAsync"
+                        <button type="button" class="button button-primary" id="upload-restore" @onclick="@(() => gate.RunAsync(RestoreUploadAsync))"
                                 disabled="@(busy || Progress.Running || !BackupTexts.IsConfirmed(confirmation))">Ja, jetzt wiederherstellen</button>
                     </div>
                 </div>
@@ -60,6 +60,8 @@
 </section>
 
 @code {
+    private readonly ActionGate gate = new();
+
     private bool busy;
     private string? chosenFile;
     private string password = string.Empty;
@@ -90,6 +92,11 @@
 
     private async Task InspectUploadAsync()
     {
+        if (busy)
+        {
+            return;
+        }
+
         busy = true;
         try
         {
@@ -112,7 +119,7 @@
 
     private async Task RestoreUploadAsync()
     {
-        if (!BackupTexts.IsConfirmed(confirmation))
+        if (busy || !BackupTexts.IsConfirmed(confirmation))
         {
             return;
         }

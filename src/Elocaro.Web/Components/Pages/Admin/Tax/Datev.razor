@@ -29,10 +29,10 @@
                         <AppCheckBox @bind-Value="includeExported" Label="Bereits exportierte Buchungen erneut aufnehmen" />
                     </div>
                     <div class="form-row">
-                        <MudButton Variant="Variant.Outlined" OnClick="PreviewAsync">Vorschau</MudButton>
+                        <MudButton Variant="Variant.Outlined" OnClick="@(() => gate.RunAsync(PreviewAsync))" Disabled="@gate.Busy">Vorschau</MudButton>
                         @if (preview is { Bookings.Count: > 0 })
                         {
-                            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="ExportAsync" Disabled="!preview.SettingsComplete">Export erstellen</MudButton>
+                            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="@(() => gate.RunAsync(ExportAsync))" Disabled="!preview.SettingsComplete">Export erstellen</MudButton>
                             <a class="button" href="/verwaltung/finanzen/datev/buchungen.csv?von=@from?.ToString("yyyy-MM-dd")&bis=@to?.ToString("yyyy-MM-dd")">Alle Buchungen als CSV</a>
                         }
                     </div>
@@ -120,7 +120,7 @@
             <MudTabPanel Text="Einrichtung">
                 <section>
                     <h2>Stammdaten</h2>
-                    <EditForm Model="settings" OnValidSubmit="SaveSettingsAsync" novalidate>
+                    <EditForm Model="settings" OnValidSubmit="@(() => gate.RunAsync(SaveSettingsAsync))" novalidate>
                         <DataAnnotationsValidator />
                         <div class="form-grid">
                             <AppNumberField T="int" @bind-Value="settings.ConsultantNumber" Label="Beraternummer" Required="true" />
@@ -131,7 +131,7 @@
                             <AppSelect T="int" @bind-Value="settings.FiscalYearStartMonth" Label="Wirtschaftsjahr beginnt im" Items="Months" Text="@(m => System.Globalization.CultureInfo.GetCultureInfo("de-DE").DateTimeFormat.GetMonthName(m))" Hint="Januar = Kalenderjahr" />
                             <AppTextField @bind-Value="settings.DictationCode" Label="Diktatkürzel" Hint="optional, höchstens 2 Zeichen" />
                         </div>
-                        <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Outlined">Speichern</MudButton>
+                        <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Outlined" Disabled="@gate.Busy">Speichern</MudButton>
                     </EditForm>
                 </section>
 
@@ -153,8 +153,8 @@
                         </table>
                     </div>
                     <div class="form-row">
-                        <MudButton Variant="Variant.Outlined" OnClick="SaveAccountsAsync">Konten speichern</MudButton>
-                        <MudButton Variant="Variant.Text" OnClick="ResetAccountsAsync">Auf Vorschläge zurücksetzen</MudButton>
+                        <MudButton Variant="Variant.Outlined" OnClick="@(() => gate.RunAsync(SaveAccountsAsync))" Disabled="@gate.Busy">Konten speichern</MudButton>
+                        <MudButton Variant="Variant.Text" OnClick="@(() => gate.RunAsync(ResetAccountsAsync))" Disabled="@gate.Busy">Auf Vorschläge zurücksetzen</MudButton>
                     </div>
                 </section>
             </MudTabPanel>
@@ -163,6 +163,8 @@
 </InteractiveShell>
 
 @code {
+    private readonly ActionGate gate = new();
+
     [CascadingParameter]
     private Task<AuthenticationState> Authentication { get; set; } = default!;
 

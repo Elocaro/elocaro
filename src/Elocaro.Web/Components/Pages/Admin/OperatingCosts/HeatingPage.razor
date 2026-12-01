@@ -43,7 +43,7 @@ else
     </ol>
 </details>
 
-<EditForm Model="Data" OnValidSubmit="SaveAsync" novalidate>
+<EditForm Model="Data" OnValidSubmit="@(() => gate.RunAsync(SaveAsync))" novalidate>
     <DataAnnotationsValidator />
 
     <MudTabs Elevation="0" Rounded="false" TabPanelsClass="mt-4" Class="detail-tabs" KeepPanelsAlive="true">
@@ -148,14 +148,14 @@ else
                         <MudTd DataLabel="CO₂-Preis" Style="text-align:right">@Format.Number(row.CarbonPricePerTon)</MudTd>
                         <MudTd DataLabel="Notiz">@row.Note</MudTd>
                         <MudTd Style="text-align:right; white-space:nowrap">
-                            <MudButton Variant="Variant.Text" OnClick="() => EditYearAsync(row)" aria-label="@($"Jahr {row.Year} bearbeiten")">Bearbeiten</MudButton>
+                            <MudButton Variant="Variant.Text" OnClick="@(() => gate.RunAsync(() => EditYearAsync(row)))" aria-label="@($"Jahr {row.Year} bearbeiten")" Disabled="@gate.Busy">Bearbeiten</MudButton>
                             <MudButton Variant="Variant.Text" Color="Color.Error" OnClick="() => Data.EnergyYears.Remove(row)" aria-label="@($"Jahr {row.Year} entfernen")">Entfernen</MudButton>
                         </MudTd>
                     </RowTemplate>
                 </MudTable>
             }
             <p class="small">Änderungen an der Liste gelten mit „Einstellungen speichern“.</p>
-            <MudButton Variant="Variant.Outlined" OnClick="AddYearAsync">Jahr hinzufügen</MudButton>
+            <MudButton Variant="Variant.Outlined" OnClick="@(() => gate.RunAsync(AddYearAsync))" Disabled="@gate.Busy">Jahr hinzufügen</MudButton>
         </section>
     }
 
@@ -196,12 +196,14 @@ else
     </MudTabPanel>
     </MudTabs>
 
-    <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary">Einstellungen speichern</MudButton>
+    <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" Disabled="@gate.Busy">Einstellungen speichern</MudButton>
 </EditForm>
 }
 </InteractiveShell>
 
 @code {
+    private readonly ActionGate gate = new();
+
     private HeatingSettingsView? view;
 
     private static string FuelShort(HeatingFuel fuel) => fuel switch { HeatingFuel.Oil => "Heizöl", HeatingFuel.Other => "Sonstiger Energieträger (kWh laut Beleg)", _ => "Gas" };
@@ -254,7 +256,7 @@ else
         }
     }
 
-    private static readonly DialogOptions DialogOptions = new() { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true };
+    private static readonly DialogOptions DialogOptions = new() { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true, BackdropClick = false };
 
     private async Task SaveAsync()
     {

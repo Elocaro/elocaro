@@ -40,7 +40,7 @@
             <AppTextField @bind-Value="input.Material" Label="Material" />
             <AppTextField @bind-Value="input.Note" Label="Bemerkung" />
         </div>
-        <MudButton Variant="Variant.Outlined" OnClick="AddAsync">Eintragen</MudButton>
+        <MudButton Variant="Variant.Outlined" OnClick="@(() => gate.RunAsync(AddAsync))" Disabled="@gate.Busy">Eintragen</MudButton>
     }
 </section>
 
@@ -69,6 +69,8 @@
 </section>
 
 @code {
+    private readonly ActionGate gate = new();
+
     private readonly WorkInput input = new();
     private IReadOnlyList<string>? errors;
 

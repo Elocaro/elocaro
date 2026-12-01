@@ -11,15 +11,17 @@
 
     <ErrorList Errors="errors" />
 
-    <EditForm Model="data" OnValidSubmit="CreateAsync" novalidate>
+    <EditForm Model="data" OnValidSubmit="@(() => gate.RunAsync(CreateAsync))" novalidate>
         <DataAnnotationsValidator />
         <PropertyEditor Data="data" Profiles="profiles" />
-        <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary">Objekt anlegen</MudButton>
+        <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" Disabled="@gate.Busy">Objekt anlegen</MudButton>
         <MudButton Variant="Variant.Text" Href="/verwaltung/objekte">Abbrechen</MudButton>
     </EditForm>
 </InteractiveShell>
 
 @code {
+    private readonly ActionGate gate = new();
+
     private readonly PropertyInput data = new() { HeatingType = HeatingType.CentralHeating };
     private IReadOnlyList<string>? errors;
     private IReadOnlyList<LandlordProfileRow> profiles = [];

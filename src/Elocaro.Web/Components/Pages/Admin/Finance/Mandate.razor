@@ -20,7 +20,7 @@
     }
     else if (loaded)
     {
-        <EditForm Model="data" OnValidSubmit="SaveAsync" novalidate>
+        <EditForm Model="data" OnValidSubmit="@(() => gate.RunAsync(SaveAsync))" novalidate>
             <DataAnnotationsValidator />
             <div class="form-grid">
                 @if (Id is null)
@@ -36,7 +36,7 @@
                 <AppTextField @bind-Value="data.Reference" Label="Mandatsreferenz" ReadOnly="@(Id is not null)" Hint="@(Id is null ? "Leer lassen, dann vergibt Elocaro eine." : "Lässt sich nicht mehr ändern.")" />
                 <AppTextField @bind-Value="data.Note" Label="Anmerkung" Lines="2" />
             </div>
-            <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary">Speichern</MudButton>
+            <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" Disabled="@gate.Busy">Speichern</MudButton>
         </EditForm>
 
         @if (Id is { } existing)
@@ -55,12 +55,12 @@
                 @if (revokedOn is { } revoked)
                 {
                     <p>Das Mandat gilt seit dem @Format.Date(revoked) nicht mehr.</p>
-                    <MudButton Variant="Variant.Outlined" OnClick="ReactivateAsync">Wieder gültig setzen</MudButton>
+                    <MudButton Variant="Variant.Outlined" OnClick="@(() => gate.RunAsync(ReactivateAsync))" Disabled="@gate.Busy">Wieder gültig setzen</MudButton>
                 }
                 else
                 {
                     <p class="small">Widerruft der Mieter oder endet das Mietverhältnis, setzen Sie das Mandat ab dem heutigen Tag außer Kraft. Danach wird nichts mehr eingezogen.</p>
-                    <MudButton Variant="Variant.Outlined" Color="Color.Error" OnClick="RevokeAsync">Mandat widerrufen</MudButton>
+                    <MudButton Variant="Variant.Outlined" Color="Color.Error" OnClick="@(() => gate.RunAsync(RevokeAsync))" Disabled="@gate.Busy">Mandat widerrufen</MudButton>
                 }
             </section>
             <ChangeHistory EntityType="DirectDebitMandate" EntityId="existing" />
@@ -69,6 +69,8 @@
 </InteractiveShell>
 
 @code {
+    private readonly ActionGate gate = new();
+
     private IReadOnlyList<MandateLeaseOption> leases = [];
     private MandateInput data = new() { Sequence = MandateSequence.Recurring };
     private IReadOnlyList<string>? errors;

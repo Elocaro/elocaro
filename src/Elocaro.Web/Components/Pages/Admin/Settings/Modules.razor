@@ -19,7 +19,7 @@
 
     @if (choices is not null)
     {
-        <EditForm Model="choices" OnValidSubmit="SaveAsync" novalidate>
+        <EditForm Model="choices" OnValidSubmit="@(() => gate.RunAsync(SaveAsync))" novalidate>
             <div class="module-list">
                 @foreach (var choice in choices)
                 {
@@ -56,12 +56,14 @@
                     </section>
                 }
             </div>
-            <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary">Speichern</MudButton>
+            <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" Disabled="@gate.Busy">Speichern</MudButton>
         </EditForm>
     }
 </InteractiveShell>
 
 @code {
+    private readonly ActionGate gate = new();
+
     private List<ModuleChoice>? choices;
     private List<OptionChoice>? options;
 

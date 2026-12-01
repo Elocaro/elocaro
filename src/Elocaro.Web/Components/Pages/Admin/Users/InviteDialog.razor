@@ -4,7 +4,7 @@
 @inject Notifier Notify
 
 @* Dialog "invite person": creates the account and sends the invitation mail. *@
-<EditForm Model="invitation" OnValidSubmit="InviteAsync" novalidate class="dialog-form">
+<EditForm Model="invitation" OnValidSubmit="@(() => gate.RunAsync(InviteAsync))" novalidate class="dialog-form">
     <DataAnnotationsValidator />
     <MudDialog>
         <DialogContent>
@@ -17,12 +17,14 @@
         </DialogContent>
         <DialogActions>
             <MudButton OnClick="Cancel">Abbrechen</MudButton>
-            <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary">Einladung senden</MudButton>
+            <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" Disabled="@gate.Busy">Einladung senden</MudButton>
         </DialogActions>
     </MudDialog>
 </EditForm>
 
 @code {
+    private readonly ActionGate gate = new();
+
     private readonly InvitationInput invitation = new();
     private IReadOnlyList<string>? errors;
     private IReadOnlyList<string> roles = [];

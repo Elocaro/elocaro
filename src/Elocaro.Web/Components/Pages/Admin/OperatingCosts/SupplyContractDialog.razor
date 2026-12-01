@@ -4,7 +4,7 @@
 @inject Notifier Notify
 
 @* Dialog "create supply contract": choose what is supplied, the meters and the first tariff. *@
-<EditForm Model="data" OnValidSubmit="SaveAsync" novalidate class="dialog-form">
+<EditForm Model="data" OnValidSubmit="@(() => gate.RunAsync(SaveAsync))" novalidate class="dialog-form">
     <DataAnnotationsValidator />
     <MudDialog>
         <DialogContent>
@@ -81,12 +81,14 @@
         </DialogContent>
         <DialogActions>
             <MudButton OnClick="Cancel">Abbrechen</MudButton>
-            <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary">@(Contract is null ? "Vertrag anlegen" : "Speichern")</MudButton>
+            <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" Disabled="@gate.Busy">@(Contract is null ? "Vertrag anlegen" : "Speichern")</MudButton>
         </DialogActions>
     </MudDialog>
 </EditForm>
 
 @code {
+    private readonly ActionGate gate = new();
+
     private static readonly MeterType[] meterTypes = [MeterType.ColdWater, MeterType.Electricity, MeterType.Gas, MeterType.Heat, MeterType.HotWater];
     private static readonly HeatingCostKind?[] heatingKinds = Enum.GetValues<HeatingCostKind>().Select(k => (HeatingCostKind?)k).ToArray();
     private static readonly IReadOnlyList<Elocaro.Domain.Receipts.CostType> costTypes = Elocaro.Domain.Receipts.CostTypes.All.Where(t => t.Allocable).ToList();

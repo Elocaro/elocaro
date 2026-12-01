@@ -48,12 +48,12 @@
         <div class="form-row">
             @if (ticket.Status != TicketStatus.InProgress)
             {
-                <MudButton Variant="Variant.Outlined" OnClick="() => SetStatusAsync(TicketStatus.InProgress)">Arbeit begonnen</MudButton>
+                <MudButton Variant="Variant.Outlined" OnClick="@(() => gate.RunAsync(() => SetStatusAsync(TicketStatus.InProgress)))" Disabled="@gate.Busy">Arbeit begonnen</MudButton>
             }
 
             @if (ticket.Status != TicketStatus.Done)
             {
-                <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="() => SetStatusAsync(TicketStatus.Done)">Erledigt melden</MudButton>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="@(() => gate.RunAsync(() => SetStatusAsync(TicketStatus.Done)))" Disabled="@gate.Busy">Erledigt melden</MudButton>
             }
         </div>
 
@@ -84,7 +84,7 @@
             <div class="form-row">
                 <AppFileUpload Text="Fotos hinzufügen" Accept="image/*" Multiple="true" OnSelectedMany="files => photos = files" />
             </div>
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="CommentAsync" Disabled="busy">Absenden</MudButton>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="@(() => gate.RunAsync(CommentAsync))" Disabled="busy">Absenden</MudButton>
         </section>
 
         <TicketWorkPanel @key="version" View="ticket.Work" FileBase="@FileBase" Add="AddWorkAsync" OnInvoice="InvoiceAsync" />
@@ -92,6 +92,8 @@
 </InteractiveShell>
 
 @code {
+    private readonly ActionGate gate = new();
+
     private ContractorTicket? ticket;
     private bool loaded;
     private bool busy;

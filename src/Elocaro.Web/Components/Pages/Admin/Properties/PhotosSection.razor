@@ -22,7 +22,7 @@
                                @onchange="e => SetCaptionAsync(photo.Id, e.Value?.ToString())" />
                         <MudIconButton Icon="@Icons.Material.Filled.ArrowUpward" aria-label="Nach vorn" Disabled="@(index == 0)" OnClick="() => MoveAsync(photo.Id, true)" />
                         <MudIconButton Icon="@Icons.Material.Filled.ArrowDownward" aria-label="Nach hinten" Disabled="@(index == rows.Count - 1)" OnClick="() => MoveAsync(photo.Id, false)" />
-                        <MudIconButton Icon="@Icons.Material.Filled.Delete" aria-label="Foto entfernen" Color="Color.Error" OnClick="() => RemoveAsync(photo.Id)" />
+                        <MudIconButton Icon="@Icons.Material.Filled.Delete" aria-label="Foto entfernen" Color="Color.Error" OnClick="@(() => gate.RunAsync(() => RemoveAsync(photo.Id)))" Disabled="@gate.Busy" />
                     </div>
                 </li>
             }
@@ -33,6 +33,8 @@
 </section>
 
 @code {
+    private readonly ActionGate gate = new();
+
     private IReadOnlyList<UnitPhotoRow> rows = [];
     private IReadOnlyList<string>? errors;
 

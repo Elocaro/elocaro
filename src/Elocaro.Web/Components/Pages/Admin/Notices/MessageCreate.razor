@@ -16,7 +16,7 @@
 
     @if (leases is not null)
     {
-        <EditForm Model="input" OnValidSubmit="SubmitAsync" novalidate>
+        <EditForm Model="input" OnValidSubmit="@(() => gate.RunAsync(SubmitAsync))" novalidate>
             <DataAnnotationsValidator />
             <div class="form-grid">
                 <AppSelect T="Guid?" @bind-Value="input.LeaseId" Label="Mietverhältnis" Required="true" Items="leases.Select(l => (Guid?)l.Id).ToList()" Text="@(id => leases.FirstOrDefault(l => l.Id == id) is { } l ? $"{l.Tenant} · {l.RentalUnit}" : "")" />
@@ -33,6 +33,8 @@
 </InteractiveShell>
 
 @code {
+    private readonly ActionGate gate = new();
+
     [CascadingParameter]
     private Task<AuthenticationState> Authentication { get; set; } = default!;
 

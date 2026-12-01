@@ -36,7 +36,7 @@ else
         {
             <span class="small">(Zeitmietvertrag bis @Format.Date(lease.FixedTermUntil))</span>
         }
-        <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="CorrectTermAsync">Mietzeit korrigieren</MudButton>
+        <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="@(() => gate.RunAsync(CorrectTermAsync))" Disabled="@gate.Busy">Mietzeit korrigieren</MudButton>
     </dd>
     @if (lease.TerminationReceivedOn is { } incoming)
     {
@@ -66,7 +66,7 @@ else
                         <td>@Labels.From(b.Kind)@(b.Name is null ? "" : $" ({b.Name})")</td>
                         <td class="small">@Format.Period(b.Validity)</td>
                         <td class="number">@Format.Money(b.Amount)</td>
-                        <td><MudIconButton Icon="@Icons.Material.Outlined.Edit" OnClick="() => EditComponentAsync(b)" aria-label="@($"{Labels.From(b.Kind)} bearbeiten")" title="Bearbeiten" /></td>
+                        <td><MudIconButton Icon="@Icons.Material.Outlined.Edit" OnClick="@(() => gate.RunAsync(() => EditComponentAsync(b)))" aria-label="@($"{Labels.From(b.Kind)} bearbeiten")" title="Bearbeiten" Disabled="@gate.Busy" /></td>
                     </tr>
                 }
             </tbody>
@@ -79,8 +79,8 @@ else
     @if (lease.Status != LeaseStatus.Ended)
     {
         <div class="form-row">
-            <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="ChangeComponentAsync">Betrag ändern oder hinzufügen</MudButton>
-            <MudButton Variant="Variant.Text" OnClick="EndComponentAsync">Bestandteil beenden</MudButton>
+            <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="@(() => gate.RunAsync(ChangeComponentAsync))" Disabled="@gate.Busy">Betrag ändern oder hinzufügen</MudButton>
+            <MudButton Variant="Variant.Text" OnClick="@(() => gate.RunAsync(EndComponentAsync))" Disabled="@gate.Busy">Bestandteil beenden</MudButton>
         </div>
     }
 
@@ -99,9 +99,9 @@ else
                             <td>@Format.Period(b.Validity)</td>
                             <td class="number">@Format.Money(b.Amount)</td>
                             <td>
-                                <MudIconButton Icon="@Icons.Material.Outlined.Edit" OnClick="() => EditComponentAsync(b)" aria-label="@($"{Labels.From(b.Kind)} {Format.Period(b.Validity)} bearbeiten")" title="Bearbeiten" />
+                                <MudIconButton Icon="@Icons.Material.Outlined.Edit" OnClick="@(() => gate.RunAsync(() => EditComponentAsync(b)))" aria-label="@($"{Labels.From(b.Kind)} {Format.Period(b.Validity)} bearbeiten")" title="Bearbeiten" Disabled="@gate.Busy" />
                                 <MudMenu Icon="@Icons.Material.Filled.MoreVert" AriaLabel="@($"Weitere Aktionen für {Labels.From(b.Kind)} {Format.Period(b.Validity)}")" Dense="true">
-                                    <MudMenuItem OnClick="() => RemoveComponentAsync(b)">Löschen</MudMenuItem>
+                                    <MudMenuItem OnClick="@(() => gate.RunAsync(() => RemoveComponentAsync(b)))" Disabled="@gate.Busy">Löschen</MudMenuItem>
                                 </MudMenu>
                             </td>
                         </tr>
@@ -126,12 +126,12 @@ else
                 <p class="small">@party.Email @party.Phone</p>
                 @if (lease.Parties.Count(p => p.Role == PartyRole.Tenant) > 1 || party.Role == PartyRole.Guarantor)
                 {
-                    <MudButton Variant="Variant.Text" Color="Color.Error" OnClick="() => RemovePartyAsync(party)" aria-label="@($"{party.Name} entfernen")">Entfernen</MudButton>
+                    <MudButton Variant="Variant.Text" Color="Color.Error" OnClick="@(() => gate.RunAsync(() => RemovePartyAsync(party)))" aria-label="@($"{party.Name} entfernen")" Disabled="@gate.Busy">Entfernen</MudButton>
                 }
             </li>
         }
     </ul>
-    <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="AddPartyAsync">@(PartyRoles.Count > 1 ? "Mieter oder Bürgen hinzufügen" : "Mieter hinzufügen")</MudButton>
+    <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="@(() => gate.RunAsync(AddPartyAsync))" Disabled="@gate.Busy">@(PartyRoles.Count > 1 ? "Mieter oder Bürgen hinzufügen" : "Mieter hinzufügen")</MudButton>
 </section>
 
 <section>
@@ -142,18 +142,18 @@ else
     </p>
     @if (lease.Status != LeaseStatus.Ended)
     {
-        <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="ChangeOccupantCountAsync">Personenanzahl ändern</MudButton>
+        <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="@(() => gate.RunAsync(ChangeOccupantCountAsync))" Disabled="@gate.Busy">Personenanzahl ändern</MudButton>
     }
     <ul class="small">
         @foreach (var entry in lease.People)
         {
             <li>
                 @Format.Period(entry.Validity): @entry.Count
-                <MudIconButton Icon="@Icons.Material.Outlined.Edit" OnClick="() => EditOccupantAsync(entry)" aria-label="@($"Personenanzahl {Format.Period(entry.Validity)} bearbeiten")" title="Bearbeiten" />
+                <MudIconButton Icon="@Icons.Material.Outlined.Edit" OnClick="@(() => gate.RunAsync(() => EditOccupantAsync(entry)))" aria-label="@($"Personenanzahl {Format.Period(entry.Validity)} bearbeiten")" title="Bearbeiten" Disabled="@gate.Busy" />
                 @if (lease.People.Count > 1)
                 {
                     <MudMenu Icon="@Icons.Material.Filled.MoreVert" Size="Size.Small" AriaLabel="@($"Weitere Aktionen für Personenanzahl {Format.Period(entry.Validity)}")" Dense="true">
-                        <MudMenuItem OnClick="() => RemoveOccupantAsync(entry)">Löschen</MudMenuItem>
+                        <MudMenuItem OnClick="@(() => gate.RunAsync(() => RemoveOccupantAsync(entry)))" Disabled="@gate.Busy">Löschen</MudMenuItem>
                     </MudMenu>
                 }
             </li>
@@ -170,17 +170,17 @@ else
         <p>Das Mietverhältnis endet am <strong>@Format.Date(lease.Term.To)</strong>.</p>
         <div class="form-row">
             <MudButton Variant="Variant.Filled" Color="Color.Primary" Href="@($"/verwaltung/vertraege/{Id}/auszug")">Zum Mieterwechsel</MudButton>
-            <MudButton Variant="Variant.Outlined" OnClick="RevokeTerminationAsync">Kündigung aufheben (zurückgenommen)</MudButton>
+            <MudButton Variant="Variant.Outlined" OnClick="@(() => gate.RunAsync(RevokeTerminationAsync))" Disabled="@gate.Busy">Kündigung aufheben (zurückgenommen)</MudButton>
         </div>
     }
     else if (lease.Status != LeaseStatus.Ended)
     {
-        <EditForm Model="termination" OnValidSubmit="TerminateAsync" novalidate class="form-grid">
+        <EditForm Model="termination" OnValidSubmit="@(() => gate.RunAsync(TerminateAsync))" novalidate class="form-grid">
             <DataAnnotationsValidator />
             <AppDateField @bind-Value="termination.ReceivedOn" Label="Eingegangen am" Required="true" />
             <AppSelect @bind-Value="termination.By" Label="Gekündigt durch" Items="Enum.GetValues<TerminatingParty>()" Text="@(v => Labels.From(v))" />
             <AppDateField @bind-Value="termination.EffectiveDate" Label="Zum" Hint="@($"Leer = gesetzliche Frist (Mieter {lease.Data.NoticePeriodMonths}, Vermieter derzeit {lease.LandlordNoticePeriodMonths} Monate).")" />
-            <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary">Kündigung erfassen</MudButton>
+            <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" Disabled="@gate.Busy">Kündigung erfassen</MudButton>
         </EditForm>
         <p class="small">Frist nach § 573c BGB: Geht die Kündigung bis zum 3. Werktag eines Monats zu, zählt dieser Monat mit. Vermieter brauchen zudem einen Kündigungsgrund (§ 573 BGB).</p>
     }
@@ -197,7 +197,7 @@ else
     <MudTabPanel Text="Angaben">
 <section>
     <h2>Angaben</h2>
-    <EditForm Model="data" OnValidSubmit="SaveDataAsync" novalidate>
+    <EditForm Model="data" OnValidSubmit="@(() => gate.RunAsync(SaveDataAsync))" novalidate>
         <DataAnnotationsValidator />
         <h3>Zahlung</h3>
         <div class="form-grid">
@@ -226,7 +226,7 @@ else
         }
         <h3>Sonstiges</h3>
         <AppTextField @bind-Value="data.Notes" Label="Notizen" Lines="2" />
-        <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary">Angaben speichern</MudButton>
+        <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" Disabled="@gate.Busy">Angaben speichern</MudButton>
     </EditForm>
 </section>
 
@@ -238,14 +238,14 @@ else
     <ul>
         @foreach (var room in lease.Rooms)
         {
-            <li>@room.Name @if (!room.IsFirst && lease.Rooms.Count > 1) { <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="() => RemoveRoomAsync(room)" aria-label="@($"{room.Name} aus dem Vertrag entfernen")">Entfernen</MudButton> }</li>
+            <li>@room.Name @if (!room.IsFirst && lease.Rooms.Count > 1) { <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="@(() => gate.RunAsync(() => RemoveRoomAsync(room)))" aria-label="@($"{room.Name} aus dem Vertrag entfernen")" Disabled="@gate.Busy">Entfernen</MudButton> }</li>
         }
     </ul>
     @if (lease.AvailableRooms is { Count: > 0 })
     {
-        <EditForm Model="newRoom" OnValidSubmit="AddRoomAsync" novalidate>
+        <EditForm Model="newRoom" OnValidSubmit="@(() => gate.RunAsync(AddRoomAsync))" novalidate>
             <AppSelect @bind-Value="newRoom.RoomId" Label="Weiteres Zimmer" Items="lease.AvailableRooms.Select(z => (Guid?)z.Id).ToList()" Text="RoomText" EmptyText="– bitte wählen –" />
-            <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Outlined">Zimmer hinzufügen</MudButton>
+            <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Outlined" Disabled="@gate.Busy">Zimmer hinzufügen</MudButton>
         </EditForm>
     }
 </section>
@@ -263,6 +263,8 @@ else
 </InteractiveShell>
 
 @code {
+    private readonly ActionGate gate = new();
+
     /// <summary>The total of all rent components at each date on which one of them changes.</summary>
     private List<ChartPoint> RentHistory => [.. lease!.Components.Select(c => c.Validity.From).Distinct().Order()
         .Select(day => new ChartPoint(Format.Date(day), lease.Components.Where(c => c.Validity.Contains(day)).Sum(c => c.Amount)))];
@@ -394,7 +396,7 @@ else
     private async Task ShowDialogAndReloadAsync<TDialog>(string title, DialogParameters parameters)
         where TDialog : ComponentBase
     {
-        var dialog = await Dialogs.ShowAsync<TDialog>(title, parameters, new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true });
+        var dialog = await Dialogs.ShowAsync<TDialog>(title, parameters, new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true, BackdropClick = false });
         if (!(await dialog.Result)!.Canceled)
         {
             await LoadAsync();

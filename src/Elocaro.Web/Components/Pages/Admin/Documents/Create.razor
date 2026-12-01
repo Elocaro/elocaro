@@ -13,20 +13,22 @@
 
     @if (selection is not null)
     {
-        <EditForm EditContext="context" OnSubmit="UploadAsync" novalidate>
+        <EditForm EditContext="context" OnSubmit="@(() => gate.RunAsync(UploadAsync))" novalidate>
             <DataAnnotationsValidator />
             <div class="form-row">
                 <AppFileUpload Text="Datei auswählen *" Accept="application/pdf,image/*" OnSelected="OnFileSelected" />
             </div>
             <p class="small">PDF oder Foto. Fotos werden verkleinert und ohne Metadaten (GPS) gespeichert.</p>
             <DocumentEditor Data="data" Options="selection" TitleRequired="false" />
-            <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary">Hochladen</MudButton>
+            <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" Disabled="@gate.Busy">Hochladen</MudButton>
             <MudButton Variant="Variant.Text" Href="/verwaltung/dokumente">Abbrechen</MudButton>
         </EditForm>
     }
 </InteractiveShell>
 
 @code {
+    private readonly ActionGate gate = new();
+
     private ReferenceOptions? selection;
     private EditContext? context;
     private DocumentInput data = new();

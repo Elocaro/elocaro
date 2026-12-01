@@ -24,7 +24,7 @@ public static class FormDialogExtensions
             [nameof(FormDialog.Save)] = save,
             [nameof(FormDialog.SubmitText)] = submitText,
         };
-        var dialog = await dialogs.ShowAsync<FormDialog>(title, parameters, new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true });
+        var dialog = await dialogs.ShowAsync<FormDialog>(title, parameters, new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true, BackdropClick = false });
         return !(await dialog.Result)!.Canceled;
     }
 }
