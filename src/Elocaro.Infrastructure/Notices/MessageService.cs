@@ -110,6 +110,24 @@ internal sealed class MessageService(ElocaroDbContext db, IMailSender mail, IOpt
             return id;
         });
 
+    public async Task<bool> TenantsReachableAsync(ClaimsPrincipal user, Guid leaseId, CancellationToken cancellationToken = default)
+    {
+        var (viewer, _) = await TenantScope.ViewerAsync(db, user, cancellationToken);
+        if (viewer != NoticeViewer.Admin)
+        {
+            return false;
+        }
+
+        var lease = await db.Set<Lease>().AsNoTracking().Include(v => v.Parties).SingleOrDefaultAsync(v => v.Id == leaseId, cancellationToken);
+        if (lease is null)
+        {
+            return false;
+        }
+
+        var ids = lease.Tenant.Select(p => p.PersonId).ToList();
+        return await db.Set<Person>().AsNoTracking().AnyAsync(p => ids.Contains(p.Id) && p.UserId != null && p.Email != null && p.AnonymizedAt == null, cancellationToken);
+    }
+
     public async Task<IReadOnlyList<ThreadView>> ForLeaseAsync(ClaimsPrincipal user, Guid leaseId, CancellationToken cancellationToken = default)
     {
         var (viewer, _) = await TenantScope.ViewerAsync(db, user, cancellationToken);

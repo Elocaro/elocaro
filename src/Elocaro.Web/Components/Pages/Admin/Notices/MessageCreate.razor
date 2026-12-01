@@ -19,10 +19,16 @@
         <EditForm Model="input" OnValidSubmit="@(() => gate.RunAsync(SubmitAsync))" novalidate>
             <DataAnnotationsValidator />
             <div class="form-grid">
-                <AppSelect T="Guid?" @bind-Value="input.LeaseId" Label="Mietverhältnis" Required="true" Items="leases.Select(l => (Guid?)l.Id).ToList()" Text="@(id => leases.FirstOrDefault(l => l.Id == id) is { } l ? $"{l.Tenant} · {l.RentalUnit}" : "")" />
+                <AppSelect T="Guid?" Value="input.LeaseId" ValueChanged="LeaseChangedAsync" Label="Mietverhältnis" Required="true" Items="leases.Select(l => (Guid?)l.Id).ToList()"
+                           Text="@(id => leases.FirstOrDefault(l => l.Id == id) is { } l ? $"{l.Tenant} · {l.RentalUnit}" : "")" />
                 <AppTextField @bind-Value="input.Subject" Label="Betreff" Required="true" />
                 <AppTextField @bind-Value="input.Text" Label="Nachricht" Required="true" Lines="6" />
             </div>
+            @if (unreachable)
+            {
+                <Notice Level="NoticeLevel.Warning">Kein Mieter dieses Vertrags hat einen Portalzugang mit E-Mail-Adresse. Die Nachricht würde niemand lesen. Schreiben Sie stattdessen <a href="/verwaltung/dokumente/schreiben">per Brief oder E-Mail an die Mieter</a>.</Notice>
+            }
+
             <div class="form-row">
                 <AppFileUpload Text="Anhang hinzufügen" Multiple="true" OnSelectedMany="files => selected = files" />
             </div>
@@ -43,6 +49,7 @@
     private IReadOnlyList<FileSelection> selected = [];
     private IReadOnlyList<string>? errors;
     private bool busy;
+    private bool unreachable;
 
     [SupplyParameterFromQuery(Name = "vertrag")]
     private Guid? LeaseId { get; set; }
@@ -50,7 +57,13 @@
     protected override async Task OnInitializedAsync()
     {
         leases = await Leases.ListAsync();
-        input.LeaseId = LeaseId;
+        await LeaseChangedAsync(LeaseId);
+    }
+
+    private async Task LeaseChangedAsync(Guid? id)
+    {
+        input.LeaseId = id;
+        unreachable = id is { } leaseId && !await Messages.TenantsReachableAsync((await Authentication).User, leaseId);
     }
 
     private async Task SubmitAsync()

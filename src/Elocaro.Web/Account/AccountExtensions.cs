@@ -76,11 +76,12 @@ internal static class AccountExtensions
                         _ => new FixedWindowRateLimiterOptions { PermitLimit = mcp.RequestsPerMinute, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 });
                 }
 
-                // Public links with a secret token (calendar feed, contractor files): every call reads the database
+                // Public links with a secret token (calendar feed, contractor files, contract signature): every call reads the database
                 if (context.Request.Path.StartsWithSegments("/kalender", StringComparison.OrdinalIgnoreCase)
                     || context.Request.Path.StartsWithSegments("/auftrag", StringComparison.OrdinalIgnoreCase)
                     || context.Request.Path.StartsWithSegments("/selbstauskunft", StringComparison.OrdinalIgnoreCase)
-                    || context.Request.Path.StartsWithSegments("/besichtigung", StringComparison.OrdinalIgnoreCase))
+                    || context.Request.Path.StartsWithSegments("/besichtigung", StringComparison.OrdinalIgnoreCase)
+                    || context.Request.Path.StartsWithSegments("/unterschrift", StringComparison.OrdinalIgnoreCase))
                 {
                     return RateLimitPartition.GetFixedWindowLimiter(
                         "link:" + address,

@@ -164,13 +164,67 @@ public class LettersTests(PostgresFixture postgres, GotenbergFixture gotenberg) 
     [Fact]
     public async Task Recipients_are_the_current_leases_of_the_property_and_foreign_leases_are_refused()
     {
-        var recipients = await WithAsync<ILetters, IReadOnlyList<LetterRecipient>>(l => l.RecipientsAsync(house, Ct));
+        var recipients = await WithAsync<ILetters, IReadOnlyList<LetterRecipient>>(l => l.RecipientsAsync(house, false, Ct));
         var run = await WithAsync<ILetters, LetterRunResult>(l => l.CreateAsync(new LetterRequest { TemplateId = templateId, PropertyId = house, LeaseIds = [Guid.NewGuid()] }, Ct));
 
         Assert.Equal(["Wohnung 1", "Wohnung 2", "Wohnung 3", "Wohnung 4", "Wohnung 5"], recipients.Select(r => r.RentalUnit));
         Assert.Equal([true, true, true, true, false], recipients.Select(r => r.HasEmail));
         Assert.Equal(0, run.Created);
         Assert.False(run.Outcomes.Single().Succeeded);
+    }
+
+    [Fact]
+    public async Task A_template_that_fails_for_one_tenant_creates_and_sends_nothing_and_names_that_tenant()
+    {
+        var broken = await BrokenTemplateAsync();
+
+        var run = await WithAsync<ILetters, LetterRunResult>(l => l.CreateAsync(new LetterRequest { TemplateId = broken, PropertyId = house, LeaseIds = leases, SendByMail = true }, Ct));
+        var preview = await WithAsync<ILetters, TemplatePreview>(l => l.PreviewAsync(broken, leases[2], Ct));
+
+        Assert.Equal(0, run.Created);
+        var failed = Assert.Single(run.Outcomes);
+        Assert.Contains("Muster3", failed.Recipient, StringComparison.Ordinal);
+        Assert.Contains("Zeile 1", failed.Message, StringComparison.Ordinal);
+        Assert.Contains("nichts erzeugt", Assert.Single(run.Errors), StringComparison.Ordinal);
+        Assert.Null(preview.Pdf);
+        Assert.Contains("Die Vorlage", Assert.Single(preview.Errors), StringComparison.Ordinal);
+        await using var scope = environment.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ElocaroDbContext>();
+        Assert.Empty(await db.Set<Document>().ToListAsync(Ct));
+        Assert.Empty(await db.Set<OutgoingMail>().ToListAsync(Ct));
+    }
+
+    [Fact]
+    public async Task Ended_and_future_leases_are_recipients_only_on_request_and_can_be_written_to()
+    {
+        await using (var scope = environment.Services.CreateAsyncScope())
+        {
+            var properties = scope.ServiceProvider.GetRequiredService<IPropertyService>();
+            var unit = Validate(await properties.CreateUnitAsync(house, new UnitInput { Name = "Wohnung 6" }, Ct));
+            var person = Validate(await scope.ServiceProvider.GetRequiredService<IPersonService>().CreateAsync(new PersonInput { FirstName = "Neu", LastName = "Einzug", Salutation = Elocaro.Domain.People.Salutation.Mrs }, null, Ct));
+            var start = DateOnly.FromDateTime(DateTime.UtcNow).AddYears(1);
+            leases.Add(Validate(await scope.ServiceProvider.GetRequiredService<ILeaseService>().CreateAsync(new LeaseCreation { RentalUnitId = unit, Start = start, TenantIds = [person], BaseRent = 500m, People = 1 }, Ct)));
+        }
+
+        var current = await WithAsync<ILetters, IReadOnlyList<LetterRecipient>>(l => l.RecipientsAsync(house, false, Ct));
+        var all = await WithAsync<ILetters, IReadOnlyList<LetterRecipient>>(l => l.RecipientsAsync(house, true, Ct));
+        var run = await WithAsync<ILetters, LetterRunResult>(l => l.CreateAsync(new LetterRequest { TemplateId = templateId, PropertyId = house, LeaseIds = [leases[^1]] }, Ct));
+
+        Assert.Equal(5, current.Count);
+        Assert.Equal(6, all.Count);
+        Assert.False(all.Single(r => r.RentalUnit == "Wohnung 6").Current);
+        Assert.Equal(1, run.Created);
+    }
+
+    private async Task<Guid> BrokenTemplateAsync()
+    {
+        await using var scope = environment.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ElocaroDbContext>();
+        var template = new DocumentTemplate("Kaputt", TemplateKind.Letter, null, "Betreff", "<p>{{ if salutation | string.contains \"Muster3\" }}{{ mandate_reference.x }}{{ end }}Text</p>");
+        db.Add(template);
+        db.Add(new DocumentTemplateRevision(template));
+        await db.SaveChangesAsync(Ct);
+        return template.Id;
     }
 
     [Fact]

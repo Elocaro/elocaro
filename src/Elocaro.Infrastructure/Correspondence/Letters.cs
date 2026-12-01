@@ -20,17 +20,19 @@ namespace Elocaro.Infrastructure.Correspondence;
 
 internal sealed class Letters(ElocaroDbContext db, IPdfGenerator pdf, IDocumentLibrary documents, IMailSender mail, TimeProvider clock, ITenantAccounts tenantAccounts, IDeposits deposits) : ILetters
 {
-    public async Task<IReadOnlyList<LetterRecipient>> RecipientsAsync(Guid propertyId, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<LetterRecipient>> RecipientsAsync(Guid propertyId, bool includeEndedAndFuture = false, CancellationToken cancellationToken = default)
     {
         var today = GermanTime.Today(clock.GetUtcNow());
         var rentalUnits = await RentalUnit.GetAsync(db, cancellationToken);
         var unitIds = rentalUnits.Values.Where(e => e.PropertyId == propertyId).Select(e => e.Id).ToList();
-        var leases = await CurrentLeasesAsync(unitIds, today, cancellationToken);
+        var leases = await LeasesAsync(unitIds, today, includeEndedAndFuture, cancellationToken);
         var people = await PeopleAsync(leases, cancellationToken);
         return leases
             .Select(v => (Lease: v, Tenants: TenantsOf(v, people)))
             .OrderBy(x => rentalUnits[x.Lease.RentalUnitId].Name, StringComparer.CurrentCulture)
-            .Select(x => new LetterRecipient(x.Lease.Id, string.Join(", ", x.Tenants.Select(p => p.DisplayName)), rentalUnits[x.Lease.RentalUnitId].Name, x.Tenants.Any(p => !string.IsNullOrWhiteSpace(p.Email))))
+            .ThenBy(x => x.Lease.Term.From)
+            .Select(x => new LetterRecipient(x.Lease.Id, string.Join(", ", x.Tenants.Select(p => p.DisplayName)), rentalUnits[x.Lease.RentalUnitId].Name, x.Tenants.Any(p => !string.IsNullOrWhiteSpace(p.Email)),
+                x.Lease.Term.From, x.Lease.Term.To, x.Lease.Term.From <= today && (x.Lease.Term.To is null || x.Lease.Term.To >= today)))
             .ToList();
     }
 
@@ -42,13 +44,9 @@ internal sealed class Letters(ElocaroDbContext db, IPdfGenerator pdf, IDocumentL
             var letter = await PrepareAsync(template, leaseId, cancellationToken);
             return new TemplatePreview(await pdf.GenerateAsync(letter.Request, cancellationToken), []);
         }
-        catch (RuleViolationException ex)
+        catch (Exception ex) when (ex is RuleViolationException or InvalidOperationException or TemplateErrorException or ArgumentException)
         {
-            return new TemplatePreview(null, [ex.Message]);
-        }
-        catch (InvalidOperationException ex)
-        {
-            return new TemplatePreview(null, [ex.Message]);
+            return new TemplatePreview(null, [MessageOf(ex)]);
         }
         catch (HttpRequestException)
         {
@@ -69,10 +67,36 @@ internal sealed class Letters(ElocaroDbContext db, IPdfGenerator pdf, IDocumentL
             return new LetterRunResult([], [ex.Message]);
         }
 
-        var allowed = (await RecipientsAsync(request.PropertyId, cancellationToken)).Select(r => r.LeaseId).ToHashSet();
+        var recipients = (await RecipientsAsync(request.PropertyId, true, cancellationToken)).ToDictionary(r => r.LeaseId);
+        var allowed = recipients.Keys.ToHashSet();
         var revision = await db.Set<DocumentTemplateRevision>().AsNoTracking()
             .SingleAsync(r => r.TemplateId == template.Id && r.Number == template.Revision, cancellationToken);
         var outcomes = new List<LetterOutcome>();
+
+        // Render every letter first (without the PDF converter): a template that fails for one tenant must not stop the run halfway.
+        var broken = new List<LetterOutcome>();
+        foreach (var leaseId in request.LeaseIds.Distinct().Where(allowed.Contains))
+        {
+            try
+            {
+                await pdf.RenderHtmlAsync((await PrepareAsync(template, leaseId, cancellationToken)).Request, cancellationToken);
+            }
+            catch (Exception ex) when (ex is TemplateErrorException or ArgumentException)
+            {
+                var recipient = recipients[leaseId];
+                broken.Add(new LetterOutcome(leaseId, $"{recipient.Tenants} ({recipient.RentalUnit})", false, MessageOf(ex), null, false));
+            }
+            catch (Exception ex) when (ex is RuleViolationException or InvalidOperationException)
+            {
+                // Reported per tenant when the letters are created.
+            }
+        }
+
+        if (broken.Count > 0)
+        {
+            return new LetterRunResult(broken, [$"Es wurde nichts erzeugt und nichts versendet: Die Vorlage „{template.Name}“ funktioniert bei {broken.Count} von {request.LeaseIds.Distinct().Count()} Empfängern nicht. Bitte die Vorlage korrigieren oder diese Empfänger abwählen."]);
+        }
+
         foreach (var leaseId in request.LeaseIds.Distinct())
         {
             if (!allowed.Contains(leaseId))
@@ -135,12 +159,15 @@ internal sealed class Letters(ElocaroDbContext db, IPdfGenerator pdf, IDocumentL
             await transaction.CommitAsync(cancellationToken);
             return new LetterOutcome(leaseId, recipient, true, note, document.Id, request.SendByMail);
         }
-        catch (Exception ex) when (ex is RuleViolationException or InvalidOperationException or HttpRequestException)
+        catch (Exception ex) when (ex is RuleViolationException or InvalidOperationException or HttpRequestException or TemplateErrorException or ArgumentException)
         {
             db.ChangeTracker.Clear();
-            return new LetterOutcome(leaseId, recipient, false, ex is HttpRequestException ? "Der PDF-Dienst ist nicht erreichbar." : ex.Message, null, false);
+            return new LetterOutcome(leaseId, recipient, false, ex is HttpRequestException ? "Der PDF-Dienst ist nicht erreichbar." : MessageOf(ex), null, false);
         }
     }
+
+    /// <summary>The message without the parameter hint .NET appends to an <see cref="ArgumentException"/>.</summary>
+    private static string MessageOf(Exception ex) => ex is ArgumentException { ParamName: { } name } argument ? argument.Message.Replace($" (Parameter '{name}')", "", StringComparison.Ordinal) : ex.Message;
 
     private async Task<DocumentTemplate> LetterTemplateAsync(Guid templateId, CancellationToken cancellationToken)
     {
@@ -180,16 +207,8 @@ internal sealed class Letters(ElocaroDbContext db, IPdfGenerator pdf, IDocumentL
             account?.AccountingStart is null ? null : account.Due, area,
             mandate?.Reference, landlord.CreditorId, mandate is null ? null : "…" + Iban.Compact(mandate.DebtorIban)[^4..]);
 
-        string subject;
-        try
-        {
-            var snippets = await TemplateSnippets.LoadAsync(db, cancellationToken);
-            subject = WebUtility.HtmlDecode(ScribanRenderer.RenderText(template.Subject, model, snippets: snippets).Html).Trim();
-        }
-        catch (TemplateErrorException ex)
-        {
-            throw new RuleViolationException(ex.Message);
-        }
+        var snippets = await TemplateSnippets.LoadAsync(db, cancellationToken);
+        var subject = WebUtility.HtmlDecode(ScribanRenderer.RenderText(template.Subject, model, snippets: snippets).Html).Trim();
 
         if (LetterParts.MissingForwardingAddress(people, lease.End, today) is { } noAddress)
         {
@@ -201,9 +220,9 @@ internal sealed class Letters(ElocaroDbContext db, IPdfGenerator pdf, IDocumentL
         return new Prepared(request, string.Join(", ", people.Select(p => p.DisplayName)), emails, salutation, landlord.Name);
     }
 
-    private async Task<List<Lease>> CurrentLeasesAsync(List<Guid> rentalUnitIds, DateOnly today, CancellationToken cancellationToken) =>
+    private async Task<List<Lease>> LeasesAsync(List<Guid> rentalUnitIds, DateOnly today, bool includeEndedAndFuture, CancellationToken cancellationToken) =>
         await db.Set<Lease>().AsNoTracking().Include(v => v.Parties)
-            .Where(v => rentalUnitIds.Contains(v.RentalUnitId) && v.Term.From <= today && (v.Term.To == null || v.Term.To >= today))
+            .Where(v => rentalUnitIds.Contains(v.RentalUnitId) && (includeEndedAndFuture || (v.Term.From <= today && (v.Term.To == null || v.Term.To >= today))))
             .ToListAsync(cancellationToken);
 
     private async Task<Dictionary<Guid, Person>> PeopleAsync(IEnumerable<Lease> leases, CancellationToken cancellationToken)

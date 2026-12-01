@@ -23,6 +23,12 @@ public interface IMessages
     /// <summary>Leases the caller can write to (tenant: own current ones).</summary>
     Task<IReadOnlyList<MessageTarget>> TargetsAsync(ClaimsPrincipal user, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Administration: whether at least one tenant of the lease has a portal account with an email address, i.e. whether a message
+    /// will be noticed at all. <c>false</c> for anybody else.
+    /// </summary>
+    Task<bool> TenantsReachableAsync(ClaimsPrincipal user, Guid leaseId, CancellationToken cancellationToken = default);
+
     /// <summary>Administration: all threads of a lease (archive).</summary>
     Task<IReadOnlyList<ThreadView>> ForLeaseAsync(ClaimsPrincipal user, Guid leaseId, CancellationToken cancellationToken = default);
 }

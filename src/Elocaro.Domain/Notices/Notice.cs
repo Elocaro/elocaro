@@ -61,12 +61,15 @@ public sealed class Notice : Entity
 
     public void MarkWithdrawalNotified(DateTimeOffset at) => WithdrawalNotifiedAt = at;
 
-    /// <summary>Ends the validity (the notice stays in the archive).</summary>
+    /// <summary>
+    /// Ends the validity on <paramref name="day"/> (the notice stays in the archive). A notice that has not started yet ends before its start,
+    /// so it never becomes current and is never announced.
+    /// </summary>
     public void Withdraw(DateOnly day, DateTimeOffset at)
     {
         if (ValidUntil is null || ValidUntil > day)
         {
-            ValidUntil = day < ValidFrom ? ValidFrom : day;
+            ValidUntil = day;
             if (TenantsNotifiedAt is not null)
             {
                 WithdrawnAt = at;

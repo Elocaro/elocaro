@@ -75,6 +75,19 @@ public class ScribanRendererTests
     }
 
     [Fact]
+    public void Errors_are_in_German_and_name_the_line()
+    {
+        var unknown = Assert.Throws<TemplateErrorException>(() => ScribanRenderer.RenderText("Hallo\n{{ tippfehler }}", new { Name = "x" }));
+        var syntax = ScribanRenderer.Validate("{{ if }}");
+
+        Assert.Contains("Unbekannter Platzhalter „tippfehler“", unknown.Message, StringComparison.Ordinal);
+        Assert.Contains("Zeile 2", unknown.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("'template'", unknown.Message, StringComparison.Ordinal);
+        Assert.All(syntax, m => Assert.StartsWith("Zeile 1, Spalte ", m, StringComparison.Ordinal));
+        Assert.DoesNotContain(syntax, m => m.Contains("Error while parsing", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void Syntax_errors_are_reported()
     {
         Assert.NotEmpty(ScribanRenderer.Validate("{{ if }}"));

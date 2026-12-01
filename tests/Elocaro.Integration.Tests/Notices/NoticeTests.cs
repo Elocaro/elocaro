@@ -7,6 +7,7 @@ using Elocaro.Application.Notices;
 using Elocaro.Application.People;
 using Elocaro.Application.Properties;
 using Elocaro.Domain.Communication;
+using Elocaro.Domain.Leases;
 using Elocaro.Domain.Notices;
 using Elocaro.Domain.People;
 using Elocaro.Infrastructure.Accounts;
@@ -235,6 +236,36 @@ public class NoticeTests(PostgresFixture postgres) : IAsyncLifetime
         var mails = await WithDbAsync(db => db.Set<OutgoingMail>().Where(m => m.Template == "notice-withdrawn").ToListAsync(Ct));
         Assert.Equal(2, mails.Count);
         Assert.All(mails, m => Assert.Contains("Baustelle", m.Html, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Withdrawing_a_notice_that_starts_today_ends_it_at_once_and_it_is_never_announced()
+    {
+        var id = Validate(await With<INotices, Result>(n => n.CreateAsync(admin, Input("Baustelle"), [], Ct)));
+
+        Validate(await With<INotices, Result>(n => n.WithdrawAsync(admin, id, Ct)));
+
+        Assert.Empty(await With<INotices, IReadOnlyList<TenantNotice>>(n => n.CurrentAsync(anna, Ct)));
+        Assert.False(Assert.Single(await With<INotices, IReadOnlyList<NoticeRow>>(n => n.ListAsync(admin, Ct))).IsCurrent);
+        Assert.Equal(0, await Notify());
+    }
+
+    [Fact]
+    public async Task The_administration_learns_when_nobody_of_a_lease_can_read_a_message()
+    {
+        var withAccount = Assert.Single(await With<ILeaseService, IReadOnlyList<LeaseOverview>>(l => l.ListAsync(true, Ct)), l => l.Tenant.Contains("Anna", StringComparison.Ordinal));
+        var noAccount = await WithDbAsync(async db =>
+        {
+            var carlaLease = await db.Set<Lease>().SingleAsync(l => l.RentalUnitId == foreignUnit, Ct);
+            var person = await db.Set<Person>().SingleAsync(p => p.LastName == "Neu", Ct);
+            person.UserId = null;
+            await db.SaveChangesAsync(Ct);
+            return carlaLease.Id;
+        });
+
+        Assert.True(await With<IMessages, bool>(m => m.TenantsReachableAsync(admin, withAccount.Id, Ct)));
+        Assert.False(await With<IMessages, bool>(m => m.TenantsReachableAsync(admin, noAccount, Ct)));
+        Assert.False(await With<IMessages, bool>(m => m.TenantsReachableAsync(anna, withAccount.Id, Ct)));
     }
 
     [Fact]

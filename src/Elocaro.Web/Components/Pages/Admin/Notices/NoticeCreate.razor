@@ -11,6 +11,7 @@
 @inject IDocumentLibrary Documents
 @inject IFileStore Files
 @inject NavigationManager Navigation
+@inject Confirmations Confirm
 
 <InteractiveShell>
     <PageHeader Title="Aushang anlegen" Subtitle="Eine Mitteilung an alle Mieter eines Objekts, im Portal und per Mail, z. B. eine Ankündigung von Bauarbeiten." Back="/verwaltung/aushaenge" BackText="Alle Aushänge" />
@@ -84,6 +85,15 @@
 
     private async Task SubmitAsync()
     {
+        var property = options?.Properties.FirstOrDefault(o => o.Id == input.PropertyId)?.Name ?? "dem Objekt";
+        var scope = input.UnitIds.Count == 0
+            ? "alle Mieter von " + property
+            : "die Mieter von " + string.Join(", ", units.Where(u => input.UnitIds.Contains(u.Id)).Select(u => u.Name)) + " (" + property + ")";
+        if (!await Confirm.AskAsync("Aushang veröffentlichen", $"Der Aushang „{input.Title}“ geht an {scope}. Alle angesprochenen Mieter mit Portalzugang erhalten dazu eine Mail; sie lässt sich nicht zurückholen.", "Ja, veröffentlichen"))
+        {
+            return;
+        }
+
         busy = true;
         try
         {

@@ -36,7 +36,7 @@ else
         <ErrorList Errors="errors" />
         <AppTextField @bind-Value="text" Label="Nachricht" Lines="4" />
         <div class="form-row">
-            <AppFileUpload Text="Anhang hinzufügen" Multiple="true" OnSelectedMany="files => selected = files" />
+            <AppFileUpload @key="uploadKey" Text="Anhang hinzufügen" Multiple="true" OnSelectedMany="files => selected = files" />
         </div>
         <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="@(() => gate.RunAsync(SendAsync))" Disabled="busy">Senden</MudButton>
     </section>
@@ -53,6 +53,7 @@ else
     private bool busy;
     private string? text;
     private IReadOnlyList<FileSelection> selected = [];
+    private Guid uploadKey = Guid.NewGuid();
     private IReadOnlyList<string>? errors;
 
     [Parameter, EditorRequired]
@@ -96,6 +97,7 @@ else
             {
                 text = null;
                 selected = [];
+                uploadKey = Guid.NewGuid(); // a new upload control, so the chosen file is no longer shown
                 await LoadAsync();
             }
         }

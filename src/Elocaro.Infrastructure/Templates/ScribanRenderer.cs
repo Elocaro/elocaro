@@ -39,7 +39,7 @@ public sealed class ScribanRenderer
     public static IReadOnlyList<string> Validate(string templateText)
     {
         var template = Template.Parse(templateText);
-        return template.HasErrors ? template.Messages.Select(m => m.ToString()).ToList() : [];
+        return template.HasErrors ? template.Messages.Select(m => TemplateMessages.Translate(m.ToString())).ToList() : [];
     }
 
     private static Template Parse(string text, string name)
@@ -47,11 +47,14 @@ public sealed class ScribanRenderer
         var template = Template.Parse(text, name);
         if (template.HasErrors)
         {
-            throw new TemplateErrorException($"Vorlage '{name}' enthält Fehler: {string.Join("; ", template.Messages)}");
+            throw new TemplateErrorException($"{Subject(name)} enthält einen Fehler. {string.Join(" ", template.Messages.Select(m => TemplateMessages.Translate(m.ToString())))}");
         }
 
         return template;
     }
+
+    /// <summary>"Die Vorlage" for the user's own text (named <c>template</c>), otherwise the name of an embedded template or document.</summary>
+    private static string Subject(string? name) => string.IsNullOrEmpty(name) || name == "template" ? "Die Vorlage" : $"Die Vorlage „{name}“";
 
     private static TemplateResult Render(Template template, object? model, IReadOnlyDictionary<string, object?>? supplement, IReadOnlyDictionary<string, string>? snippets = null)
     {
@@ -85,7 +88,8 @@ public sealed class ScribanRenderer
         }
         catch (Scriban.Syntax.ScriptRuntimeException ex)
         {
-            throw new TemplateErrorException($"Vorlage '{template.SourceFilePath}' konnte nicht gerendert werden: {ex.OriginalMessage}", ex);
+            var start = ex.Span.Start;
+            throw new TemplateErrorException($"{Subject(template.SourceFilePath)} konnte nicht erzeugt werden. {TemplateMessages.Translate(ex.OriginalMessage, start.Line + 1, start.Column + 1)}", ex);
         }
     }
 
@@ -106,7 +110,7 @@ public sealed class ScribanRenderer
             var snippet = Template.Parse(context.TemplateLoader!.Load(context, span, name) ?? throw new TemplateErrorException($"Der Baustein „{name}“ existiert nicht."), name);
             if (snippet.HasErrors)
             {
-                throw new TemplateErrorException($"Der Baustein „{name}“ enthält Fehler: {string.Join("; ", snippet.Messages)}");
+                throw new TemplateErrorException($"Der Baustein „{name}“ enthält einen Fehler. {string.Join(" ", snippet.Messages.Select(m => TemplateMessages.Translate(m.ToString())))}");
             }
 
             if (++s_includeDepth > MaxIncludeDepth)

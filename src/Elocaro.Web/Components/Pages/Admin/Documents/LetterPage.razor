@@ -2,6 +2,7 @@
 @rendermode InteractiveServer
 @using MudBlazor
 @using Elocaro.Application.Properties
+@using Elocaro.Domain.Common
 @using Elocaro.Domain.Documents
 @using Elocaro.Web.Documents
 @attribute [Authorize(Policy = Policies.MasterData)]
@@ -12,6 +13,7 @@
 @inject IPropertyService PropertyService
 @inject TemplatePreviews Previews
 @inject Confirmations Confirm
+@inject TimeProvider Clock
 
 <InteractiveShell>
     <PageHeader Title="Schreiben an Mieter" Subtitle="Ein Schreiben aus einer Vorlage an einen oder alle Mieter eines Objekts. Jedes Schreiben wird als PDF bei den Dokumenten abgelegt."
@@ -50,9 +52,12 @@
         {
             @if (recipients.Count == 0)
             {
-                <EmptyState Compact="true" Text="In diesem Objekt gibt es zurzeit keine laufenden Mietverträge." />
+                <EmptyState Compact="true" Text="In diesem Objekt gibt es zurzeit keine laufenden Mietverträge. Für Schreiben an ausgezogene oder künftige Mieter schalten Sie „Auch beendete und künftige Verträge“ ein." />
             }
-            else
+
+            <AppCheckBox Value="includeOthers" ValueChanged="OnIncludeOthersChangedAsync" Label="Auch beendete und künftige Verträge anzeigen (z. B. für die Kautionsabrechnung nach dem Auszug)" />
+
+            @if (recipients.Count > 0)
             {
                 <fieldset class="field">
                     <legend>Empfänger (@selected.Count von @recipients.Count)</legend>
@@ -60,7 +65,7 @@
                     @foreach (var recipient in recipients)
                     {
                         <AppCheckBox Value="selected.Contains(recipient.LeaseId)" ValueChanged="@(on => Toggle(recipient.LeaseId, on))"
-                                     Label="@($"{recipient.RentalUnit}: {recipient.Tenants}{(recipient.HasEmail ? "" : " (keine E-Mail-Adresse)")}")" />
+                                     Label="@($"{recipient.RentalUnit}: {recipient.Tenants}{(recipient.Current ? "" : recipient.Start > Today ? $" (Vertrag ab {Format.Date(recipient.Start)})" : $" (Vertrag beendet am {(recipient.End is { } end ? Format.Date(end) : "")})")}{(recipient.HasEmail ? "" : " (keine E-Mail-Adresse)")}")" />
                     }
                 </fieldset>
 
@@ -139,6 +144,10 @@
 
     private IReadOnlyList<ReadinessIssue> readiness = [];
 
+    private bool includeOthers;
+
+    private DateOnly Today => GermanTime.Today(Clock.GetUtcNow());
+
     private bool Blocked => readiness.Any(i => i.Blocking);
 
     // Handler of ReadinessNotice.OnFixed: the page renders again once an event callback has run.
@@ -149,7 +158,8 @@
         readiness = await Readiness.CheckAsync(TemplateKind.Letter);
         templates = (await Templates.ListAsync()).Where(t => t.Kind == TemplateKind.Letter).ToList();
         properties = await PropertyService.ListAsync(null);
-        if (templates.Count > 0)
+        // After fixing a readiness issue the page reloads: keep the template the user has chosen.
+        if (templates.Count > 0 && templates.All(t => t.Id != templateId))
         {
             templateId = templates[0].Id;
         }
@@ -169,8 +179,21 @@
         previewId = null;
         result = null;
         selected.Clear();
-        recipients = id == Guid.Empty ? [] : await Letters.RecipientsAsync(id);
-        foreach (var recipient in recipients)
+        await LoadRecipientsAsync();
+    }
+
+    private async Task OnIncludeOthersChangedAsync(bool on)
+    {
+        includeOthers = on;
+        selected.Clear();
+        await LoadRecipientsAsync();
+    }
+
+    private async Task LoadRecipientsAsync()
+    {
+        recipients = propertyId == Guid.Empty ? [] : await Letters.RecipientsAsync(propertyId, includeOthers);
+        // Only the running leases are chosen by default: ended and future ones are picked on purpose.
+        foreach (var recipient in recipients.Where(r => r.Current))
         {
             selected.Add(recipient.LeaseId);
         }
@@ -208,9 +231,10 @@
     private async Task CreateAsync()
     {
         var count = selected.Count;
+        var what = $"Die Vorlage „{templates.FirstOrDefault(t => t.Id == templateId)?.Name}“ wird für {count} {(count == 1 ? "Mietvertrag" : "Mietverträge")} in {properties.FirstOrDefault(o => o.Id == propertyId)?.Name} erzeugt";
         var question = sendByMail
-            ? $"{count} Schreiben werden erzeugt und, wo eine E-Mail-Adresse vorhanden ist, per E-Mail an die Mieter gesendet. Das lässt sich nicht zurücknehmen."
-            : $"{count} Schreiben werden erzeugt und bei den Dokumenten abgelegt.";
+            ? $"{what} und, wo eine E-Mail-Adresse vorhanden ist, per E-Mail an die Mieter gesendet. Das lässt sich nicht zurücknehmen."
+            : $"{what} und bei den Dokumenten abgelegt.";
         if (!await Confirm.AskAsync("Schreiben erzeugen", question, "Ja, erzeugen"))
         {
             return;
@@ -227,5 +251,11 @@
             ShareWithTenants = shareWithTenants,
         });
         errors = result.Errors.Count > 0 ? result.Errors : null;
+
+        // What was created is not offered again, so a further click cannot send the same letters twice.
+        foreach (var outcome in result.Outcomes.Where(o => o.Succeeded))
+        {
+            selected.Remove(outcome.LeaseId);
+        }
     }
 }

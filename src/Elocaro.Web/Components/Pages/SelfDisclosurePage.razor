@@ -36,7 +36,7 @@ else
         <DataAnnotationsValidator />
         <div class="field">
             <label for="persons">Zahl der einziehenden Personen</label>
-            <InputNumber id="persons" @bind-Value="Input.Persons" />
+            <InputNumber id="persons" @bind-Value="Input.Persons" ParsingErrorMessage="Bitte eine ganze Zahl angeben, z. B. 2." />
             <ValidationMessage For="() => Input.Persons" />
         </div>
         <div class="field">
@@ -46,7 +46,7 @@ else
         </div>
         <div class="field">
             <label for="income">Ihr monatliches Nettoeinkommen (€), nur ohne Mietübernahme durch eine öffentliche Stelle</label>
-            <InputNumber id="income" @bind-Value="Input.NetIncome" />
+            <InputNumber id="income" @bind-Value="Input.NetIncome" ParsingErrorMessage="Bitte einen Betrag in Euro angeben, z. B. 2400." />
             <ValidationMessage For="() => Input.NetIncome" />
         </div>
         <div class="field">
@@ -56,7 +56,7 @@ else
         </div>
         <div class="field">
             <label for="move-in">Gewünschter Einzug</label>
-            <InputDate id="move-in" @bind-Value="Input.MoveInOn" />
+            <InputDate id="move-in" @bind-Value="Input.MoveInOn" ParsingErrorMessage="Bitte ein Datum angeben, z. B. 01.03.2027." />
         </div>
         <div class="field">
             <label for="message">Nachricht an den Vermieter</label>

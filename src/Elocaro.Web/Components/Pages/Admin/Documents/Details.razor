@@ -111,7 +111,7 @@ else if (document.Document.MimeType == "application/pdf")
 
     private async Task DeleteAsync()
     {
-        if (!await Confirm.AskAsync("Dokument löschen", "Das Dokument wird aus der Ablage entfernt und ist für Mieter und Hausmeister nicht mehr sichtbar.", "Ja, löschen"))
+        if (!await Confirm.AskAsync("Dokument löschen", $"„{document?.Document.Title}“ wird aus der Ablage gelöscht, auch die abgelegte Datei. Für Mieter und Hausmeister ist es dann nicht mehr sichtbar.", "Ja, löschen"))
         {
             return;
         }

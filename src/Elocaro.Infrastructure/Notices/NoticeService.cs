@@ -102,7 +102,7 @@ internal sealed class NoticeService(ElocaroDbContext db, IPdfGenerator pdf, Time
         {
             await RequireAdminAsync(user, cancellationToken);
             var notice = await db.Set<Notice>().SingleOrDefaultAsync(n => n.Id == id, cancellationToken) ?? throw new NotFoundException();
-            notice.Withdraw(Today.AddDays(-1) < notice.ValidFrom ? notice.ValidFrom : Today.AddDays(-1), clock.GetUtcNow());
+            notice.Withdraw(Today.AddDays(-1), clock.GetUtcNow());
             await db.SaveChangesAsync(cancellationToken);
             return id;
         });

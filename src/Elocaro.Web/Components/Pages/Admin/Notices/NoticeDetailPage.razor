@@ -2,8 +2,11 @@
 @rendermode InteractiveServer
 @using MudBlazor
 @using Elocaro.Application.Notices
+@using Elocaro.Domain.Common
 @inject INotices Notices
 @inject Notifier Notify
+@inject Confirmations Confirm
+@inject TimeProvider Clock
 
 <InteractiveShell>
     <PageHeader Title="@(view?.Row.Title ?? "Aushang")" Back="/verwaltung/aushaenge" BackText="Alle Aushänge" />
@@ -28,7 +31,7 @@
 
         <div class="form-row">
             <a class="button" href="/verwaltung/aushaenge/@Id/aushang.pdf" target="_blank" rel="noopener">Als PDF für das Treppenhaus</a>
-            @if (view.Row.IsCurrent)
+            @if (view.Row.IsCurrent || (view.Row.ValidFrom > GermanTime.Today(Clock.GetUtcNow()) && (view.Row.ValidUntil is null || view.Row.ValidUntil >= view.Row.ValidFrom)))
             {
                 <MudButton Variant="Variant.Outlined" OnClick="@(() => gate.RunAsync(WithdrawAsync))" Disabled="@gate.Busy">Zurückziehen</MudButton>
             }
@@ -73,6 +76,11 @@
 
     private async Task WithdrawAsync()
     {
+        if (!await Confirm.AskAsync("Aushang zurückziehen", $"Der Aushang „{view?.Row.Title}“ verschwindet aus dem Mieterportal. Mieter, die ihn per Mail erhalten haben, bekommen eine Mail über die Rücknahme.", "Ja, zurückziehen"))
+        {
+            return;
+        }
+
         var result = await Notices.WithdrawAsync(await UserAsync(), Id);
         errors = result.Succeeded ? null : result.Errors;
         if (result.Succeeded)

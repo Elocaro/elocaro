@@ -25,6 +25,7 @@ else
                 Back="/verwaltung/einstellungen/vorlagen" BackText="Alle Vorlagen" />
 
     <ErrorList Errors="errors" />
+    <NavigationLock OnBeforeInternalNavigation="ConfirmLeaveAsync" ConfirmExternalNavigation="@Dirty" />
 
 <div class="split split-editor">
 <div class="split-main">
@@ -80,7 +81,7 @@ else
                             <tr>
                                 <td>@revision.Number @if (revision.IsCurrent) {<StatusChip>aktuell</StatusChip>}</td>
                                 <td>@Format.Timestamp(revision.Timestamp)<span class="small">&#32;@revision.CreatedBy</span></td>
-                                <td>@if (!revision.IsCurrent) {<MudButton Variant="Variant.Text" OnClick="() => LoadAsync(revision.Id)">In den Editor laden</MudButton>}</td>
+                                <td>@if (!revision.IsCurrent) {<MudButton Variant="Variant.Text" OnClick="() => gate.RunAsync(() => LoadAsync(revision.Id))" Disabled="@gate.Busy">In den Editor laden</MudButton>}</td>
                             </tr>
                         }
                     </tbody>
@@ -166,6 +167,20 @@ else
     private IReadOnlyList<string> liveErrors = [];
     private string? pendingHtml;
     private int previewSerial;
+    private (string? Name, string? Description, string? Subject, string? Body) saved;
+
+    private bool Dirty => data is not null && (data.Name, data.Description, data.Subject, data.Body) != saved;
+
+    private void MarkSaved() => saved = data is null ? default : (data.Name, data.Description, data.Subject, data.Body);
+
+    /// <summary>Unsaved text is lost when the page is left: ask first (the browser asks itself for external navigation).</summary>
+    private async Task ConfirmLeaveAsync(LocationChangingContext context)
+    {
+        if (Dirty && !await Confirm.AskAsync("Ungespeicherte Änderungen", "Die Vorlage enthält Änderungen, die noch nicht gespeichert sind. Die Seite trotzdem verlassen?", "Ja, verlassen"))
+        {
+            context.PreventNavigation();
+        }
+    }
 
     [Parameter]
     public Guid? Id { get; set; }
@@ -181,6 +196,8 @@ else
         {
             data = new TemplateInput();
         }
+
+        MarkSaved();
 
         snippetNames = await Templates.SnippetNamesAsync();
         await RefreshPreviewAsync();
@@ -273,6 +290,7 @@ else
         }
 
         errors = null;
+        MarkSaved();
         if (Id is null)
         {
             Navigation.NavigateTo($"/verwaltung/einstellungen/vorlagen/{result.Id}");
@@ -280,6 +298,7 @@ else
         }
 
         data = await Templates.GetAsync(Id.Value);
+        MarkSaved();
         revisions = await Templates.RevisionsAsync(Id.Value);
         Notify.Success("Die Vorlage wurde gespeichert.");
     }
@@ -293,6 +312,11 @@ else
 
     private async Task LoadAsync(Guid revisionId)
     {
+        if (Dirty && !await Confirm.AskAsync("Fassung laden", "Der Editor enthält Änderungen, die noch nicht gespeichert sind. Sie werden durch die gewählte Fassung ersetzt.", "Ja, Fassung laden"))
+        {
+            return;
+        }
+
         if (await Templates.RevisionAsync(revisionId) is { } revision)
         {
             data!.Subject = revision.Subject;
@@ -312,6 +336,7 @@ else
         var result = await Templates.DeleteAsync(Id!.Value);
         if (result.Succeeded)
         {
+            MarkSaved();
             Navigation.NavigateTo("/verwaltung/einstellungen/vorlagen");
         }
         else

@@ -32,6 +32,17 @@ public class NoticeTests
     }
 
     [Fact]
+    public void Withdrawing_on_the_start_day_ends_the_notice_before_it_is_ever_current()
+    {
+        var notice = new Notice("Hausordnung", "Text", Guid.NewGuid(), Day, null, true);
+
+        notice.Withdraw(Day.AddDays(-1), new DateTimeOffset(2026, 3, 14, 0, 0, 0, TimeSpan.Zero));
+
+        Assert.False(notice.IsCurrent(Day));
+        Assert.False(notice.IsCurrent(Day.AddDays(1)));
+    }
+
+    [Fact]
     public void Withdrawing_after_the_tenants_were_told_is_remembered_for_the_mail()
     {
         var at = new DateTimeOffset(2026, 10, 12, 8, 0, 0, TimeSpan.Zero);
