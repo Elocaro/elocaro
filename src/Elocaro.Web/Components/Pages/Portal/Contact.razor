@@ -35,6 +35,7 @@ else
             <label for="email">E-Mail-Adresse</label>
             <InputText id="email" type="email" @bind-Value="Input!.Email" autocomplete="email" />
             <ValidationMessage For="() => Input!.Email" />
+            <p class="help" id="email-hint">Ohne E-Mail-Adresse erhalten Sie keine Nachrichten und Abrechnungen per Mail.</p>
         </div>
         <div class="field">
             <label for="phone">Telefon</label>
