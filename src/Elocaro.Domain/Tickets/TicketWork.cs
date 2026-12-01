@@ -155,6 +155,8 @@ public sealed class CareRoutine : Entity
 
     public void Deactivate() => Active = false;
 
+    public void Reactivate() => Active = true;
+
     /// <summary>First day on which the routine is due again after <paramref name="lastDone"/>.</summary>
     public DateOnly NextDue(DateOnly lastDone) => Interval switch
     {

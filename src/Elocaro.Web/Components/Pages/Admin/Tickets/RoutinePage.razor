@@ -26,11 +26,21 @@
     </PageHeader>
     <ErrorList Errors="errors" />
 
+    <div class="chip-row" role="group" aria-label="Filter">
+        <button type="button" class="filter-chip" aria-pressed="@(showEnded ? "true" : "false")" @onclick="() => OnShowEndedChanged(!showEnded)">
+            @if (showEnded)
+            {
+                <Icon Path="@AppIcons.Check" />
+            }
+            Beendete anzeigen
+        </button>
+    </div>
+
     @if (rows is not null)
     {
         @if (rows.Count == 0)
         {
-            <EmptyState Text="Noch keine Aufgaben." />
+            <EmptyState Text="@(showEnded ? "Noch keine Aufgaben." : "Noch keine laufenden Aufgaben. Beendete Aufgaben zeigt „Beendete anzeigen“.")" />
         }
         else
         {
@@ -41,12 +51,21 @@
                         @foreach (var row in rows)
                         {
                             <tr>
-                                <td><a href="/verwaltung/tickets/routinen/@row.Id">@row.Title</a>@(row.Due ? " (fällig)" : "")</td>
+                                <td><a href="/verwaltung/tickets/routinen/@row.Id">@row.Title</a>@(row.Active && row.Due ? " (fällig)" : "")@if (!row.Active) {<text> </text><StatusChip>beendet</StatusChip>}</td>
                                 <td>@row.Property</td>
                                 <td>@Labels.From(row.Interval)</td>
                                 <td>@(row.LastDone is { } last ? $"{Format.Date(last)} · {row.LastDoneBy}" : "–")</td>
                                 <td>@row.ChecksThisYear</td>
-                                <td><MudButton Variant="Variant.Text" OnClick="@(() => gate.RunAsync(() => DeactivateAsync(row.Id)))" Disabled="@gate.Busy">Beenden</MudButton></td>
+                                <td>
+                                    @if (row.Active)
+                                    {
+                                        <MudButton Variant="Variant.Text" OnClick="@(() => gate.RunAsync(() => DeactivateAsync(row.Id)))" Disabled="@gate.Busy" aria-label="@($"Aufgabe {row.Title} beenden")">Beenden</MudButton>
+                                    }
+                                    else
+                                    {
+                                        <MudButton Variant="Variant.Text" OnClick="@(() => gate.RunAsync(() => ReactivateAsync(row.Id)))" Disabled="@gate.Busy" aria-label="@($"Aufgabe {row.Title} wieder aufnehmen")">Wieder aufnehmen</MudButton>
+                                    }
+                                </td>
                             </tr>
                         }
                     </tbody>
@@ -74,7 +93,27 @@
 
     private async Task<System.Security.Claims.ClaimsPrincipal> UserAsync() => (await Authentication).User;
 
-    private async Task LoadAsync() => rows = await Routines.ListAsync(await UserAsync());
+    private bool showEnded;
+
+    private async Task LoadAsync() => rows = await Routines.ListAsync(await UserAsync(), showEnded);
+
+    private async Task OnShowEndedChanged(bool value)
+    {
+        showEnded = value;
+        await LoadAsync();
+    }
+
+    private async Task ReactivateAsync(Guid id)
+    {
+        var result = await Routines.ReactivateAsync(await UserAsync(), id);
+        errors = result.Succeeded ? null : result.Errors;
+        if (result.Succeeded)
+        {
+            Notify.Success("Die Aufgabe läuft wieder; der Hausmeister sieht sie.");
+        }
+
+        await LoadAsync();
+    }
 
     private async Task CreateAsync()
     {

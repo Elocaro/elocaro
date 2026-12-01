@@ -179,6 +179,10 @@ public class ServiceWorkTests(PostgresFixture postgres) : IAsyncLifetime
         Validate(await With<ICareRoutines, Result>(r => r.DeactivateAsync(admin, routine, Ct)));
         Assert.Empty(await With<ICareRoutines, IReadOnlyList<RoutineRow>>(r => r.ListAsync(caretaker, false, Ct)));
         Assert.Single(await With<ICareRoutines, IReadOnlyList<RoutineRow>>(r => r.ListAsync(admin, true, Ct)));
+
+        Assert.False((await With<ICareRoutines, Result>(r => r.ReactivateAsync(caretaker, routine, Ct))).Succeeded);
+        Validate(await With<ICareRoutines, Result>(r => r.ReactivateAsync(admin, routine, Ct)));
+        Assert.Single(await With<ICareRoutines, IReadOnlyList<RoutineRow>>(r => r.ListAsync(caretaker, false, Ct)));
     }
 
     [Fact]

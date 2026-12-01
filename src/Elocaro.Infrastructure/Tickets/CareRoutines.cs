@@ -77,6 +77,20 @@ internal sealed class CareRoutines(ElocaroDbContext db, TimeProvider clock, IPdf
             return id;
         });
 
+    public Task<Result> ReactivateAsync(ClaimsPrincipal user, Guid id, CancellationToken cancellationToken = default) =>
+        Command.ExecuteAsync(async () =>
+        {
+            if (!TenantScope.IsAdmin(user))
+            {
+                throw new RuleViolationException("Dafür fehlt die Berechtigung.");
+            }
+
+            var routine = await db.Set<CareRoutine>().SingleOrDefaultAsync(r => r.Id == id, cancellationToken) ?? throw new NotFoundException();
+            routine.Reactivate();
+            await db.SaveChangesAsync(cancellationToken);
+            return id;
+        });
+
     public Task<Result> CheckAsync(ClaimsPrincipal user, Guid id, DateOnly? doneOn, string? note, Guid? fileId = null, CancellationToken cancellationToken = default) =>
         Command.ExecuteAsync(async () =>
         {

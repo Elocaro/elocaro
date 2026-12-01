@@ -18,6 +18,9 @@ public interface ICareRoutines
 
     Task<Result> DeactivateAsync(ClaimsPrincipal user, Guid id, CancellationToken cancellationToken = default);
 
+    /// <summary>Administration: takes an ended routine up again; the caretaker sees it once more.</summary>
+    Task<Result> ReactivateAsync(ClaimsPrincipal user, Guid id, CancellationToken cancellationToken = default);
+
     /// <summary>Ticks the routine as done (today unless <paramref name="doneOn"/> is given; not in the future), optionally with a photo as proof.</summary>
     Task<Result> CheckAsync(ClaimsPrincipal user, Guid id, DateOnly? doneOn, string? note, Guid? fileId = null, CancellationToken cancellationToken = default);
 
