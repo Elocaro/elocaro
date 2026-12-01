@@ -148,6 +148,25 @@ public class MeteringBrowserTests(PostgresFixture postgres) : BrowserTestBasis(p
     }
 
     [Fact]
+    public async Task Meter_details_are_edited_from_the_page_header()
+    {
+        var (property, apartment) = await PropertyAsync();
+        var meter = await MeterAsync(property, apartment, "WZ-1", 100m);
+        var page = await SignedInAsAdminAsync(mobile: false);
+
+        await WithScreenshotOnFailureAsync(page, async () =>
+        {
+            await GotoInteractiveAsync(page, $"/verwaltung/zaehler/{meter}");
+            await page.GetByRole(AriaRole.Button, new() { Name = "Bearbeiten" }).First.ClickAsync();
+            var dialog = page.Locator(".mud-dialog");
+            await dialog.GetByLabel("Zählernummer").FillAsync("WZ-99");
+            await dialog.GetByRole(AriaRole.Button, new() { Name = "Speichern" }).ClickAsync();
+
+            await Assertions.Expect(page.Locator("main")).ToContainTextAsync("Nr. WZ-99");
+        });
+    }
+
+    [Fact]
     public async Task Meter_is_replaced_and_the_new_meter_page_shows_the_metering_point()
     {
         var (property, apartment) = await PropertyAsync();

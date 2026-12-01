@@ -28,6 +28,10 @@ else
         {
             <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="@(() => gate.RunAsync(RecordReadingAsync))" Disabled="@gate.Busy">Stand erfassen</MudButton>
         }
+        @if (meter.Meter.RemovedOn is null)
+        {
+            <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Edit" OnClick="@(() => gate.RunAsync(SaveDataAsync))" Disabled="@gate.Busy">Bearbeiten</MudButton>
+        }
         <MudMenu Icon="@Icons.Material.Filled.MoreVert" AriaLabel="Weitere Aktionen" Dense="true">
             <MudMenuItem OnClick="@(() => gate.RunAsync(DeleteAsync))" Disabled="@gate.Busy">Zähler löschen</MudMenuItem>
         </MudMenu>
@@ -175,10 +179,6 @@ else
     <section>
         <p class="small">Beim Tausch wird der Verbrauch über alten und neuen Zähler durchgängig berechnet.</p>
         <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="@(() => gate.RunAsync(ReplaceAsync))" Disabled="@gate.Busy">Zähler tauschen</MudButton>
-    </section>
-
-    <section>
-        <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="@(() => gate.RunAsync(SaveDataAsync))" Disabled="@gate.Busy">Angaben ändern</MudButton>
     </section>
 }
 
@@ -345,7 +345,7 @@ else
     private async Task SaveDataAsync()
     {
         RenderFragment fields = @<MeterEditor Data="data" Units="units" MainMeter="mainMeter" TypeLocked="true" />;
-        if (await Dialogs.ShowFormAsync("Angaben ändern", data, fields, () => Admin.UpdateAsync(Id, data)))
+        if (await Dialogs.ShowFormAsync("Zähler bearbeiten", data, fields, () => Admin.UpdateAsync(Id, data)))
         {
             Notify.Success("Die Angaben wurden gespeichert.");
             await LoadAsync();
