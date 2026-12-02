@@ -69,12 +69,24 @@ public sealed class HeatingSettings : Entity
     {
     }
 
-    public HeatingSettings(Guid propertyId)
+    public HeatingSettings(Guid propertyId, DateOnly? validFrom = null)
     {
         PropertyId = propertyId;
+        ValidFrom = validFrom;
     }
 
     public Guid PropertyId { get; private set; }
+
+    /// <summary>First day this state applies to; <c>null</c> = from the beginning. A property has one state per day, the one with the latest start before a billing period applies to it.</summary>
+    public DateOnly? ValidFrom { get; private set; }
+
+    /// <summary>The state that applies to a billing period: the latest one starting on or before its first day; before the first state, the earliest one.</summary>
+    public static HeatingSettings? For(IEnumerable<HeatingSettings> states, Period period)
+    {
+        ArgumentNullException.ThrowIfNull(states);
+        var ordered = states.OrderBy(s => s.ValidFrom ?? DateOnly.MinValue).ToList();
+        return ordered.LastOrDefault(s => (s.ValidFrom ?? DateOnly.MinValue) <= period.From) ?? ordered.FirstOrDefault();
+    }
 
     public HeatingFuel Fuel { get; set; }
 

@@ -34,6 +34,6 @@ internal sealed class HeatingSettingsConfiguration : IEntityTypeConfiguration<He
         builder.HasOne<Property>().WithMany().HasForeignKey(h => h.PropertyId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Meter>().WithMany().HasForeignKey(h => h.HotWaterHeatMeterId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Meter>().WithMany().HasForeignKey(h => h.OilTankMeterId).OnDelete(DeleteBehavior.Restrict);
-        builder.HasIndex(h => h.PropertyId).IsUnique().HasFilter("NOT deleted");
+        builder.HasIndex(h => new { h.PropertyId, h.ValidFrom }).IsUnique().AreNullsDistinct(false).HasFilter("NOT deleted");
     }
 }

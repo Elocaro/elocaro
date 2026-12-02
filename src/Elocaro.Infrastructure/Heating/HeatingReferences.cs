@@ -9,7 +9,7 @@ internal sealed class HeatingReferences(ElocaroDbContext db) : IHeatingReference
 {
     public async Task<IReadOnlyDictionary<DateOnly, decimal>> DegreeDaysAsync(Guid propertyId, CancellationToken cancellationToken = default)
     {
-        var station = await db.Set<HeatingSettings>().AsNoTracking().Where(h => h.PropertyId == propertyId).Select(h => h.DegreeDayStationId).FirstOrDefaultAsync(cancellationToken);
+        var station = await db.Set<HeatingSettings>().AsNoTracking().Where(h => h.PropertyId == propertyId).OrderByDescending(h => h.ValidFrom ?? DateOnly.MinValue).Select(h => h.DegreeDayStationId).FirstOrDefaultAsync(cancellationToken);
         return station is null
             ? new Dictionary<DateOnly, decimal>()
             : await db.Set<DegreeDayValue>().AsNoTracking().Where(v => v.StationId == station).ToDictionaryAsync(v => v.Month, v => v.DegreeDays, cancellationToken);

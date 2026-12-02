@@ -181,7 +181,7 @@ public class HeatingCostServiceTests(PostgresFixture postgres) : IAsyncLifetime
     [Fact]
     public async Task Settings_default_to_70_30_and_gas_and_are_validated_when_saved()
     {
-        var defaults = (await WithAsync<IHeatingSettings, HeatingSettingsView?>(s => s.GetAsync(house, Ct)))!;
+        var defaults = (await WithAsync<IHeatingSettings, HeatingSettingsView?>(s => s.GetAsync(house, null, Ct)))!;
         Assert.False(defaults.Saved);
         Assert.Equal((HeatingFuel.Gas, 70m, 2.5m, 60m, true, true), (defaults.Input.Fuel, defaults.Input.ConsumptionPercent, defaults.Input.HotWaterFormulaFactor, defaults.Input.HotWaterTemperature, defaults.Input.JointPlant, defaults.Input.ApplyCarbonCosts));
         Assert.Contains("Stand/prüfen", defaults.CarbonTableStatus, StringComparison.Ordinal);
@@ -212,14 +212,14 @@ public class HeatingCostServiceTests(PostgresFixture postgres) : IAsyncLifetime
             CarbonNote = "  Denkmalschutz seit 1990  ",
         }));
 
-        var saved = (await WithAsync<IHeatingSettings, HeatingSettingsView?>(s => s.GetAsync(house, Ct)))!;
+        var saved = (await WithAsync<IHeatingSettings, HeatingSettingsView?>(s => s.GetAsync(house, null, Ct)))!;
         Assert.True(saved.Saved);
         Assert.Equal((50m, false, heatMeter, 2.6m, 55m, false, CarbonSpecialCase.ProtectedBuilding, "Denkmalschutz seit 1990"), (saved.Input.ConsumptionPercent, saved.Input.JointPlant, saved.Input.HotWaterHeatMeterId, saved.Input.HotWaterFormulaFactor, saved.Input.HotWaterTemperature, saved.Input.ApplyCarbonCosts, saved.Input.CarbonSpecialCase, saved.Input.CarbonNote));
         Assert.Contains(saved.HeatMeters, m => m.Id == heatMeter);
 
         // Saving again changes the one row.
         Validate(await SaveSettingsAsync(new HeatingSettingsInput { ConsumptionPercent = 65m, JointPlant = true, ApplyCarbonCosts = true }));
-        Assert.Equal(65m, (await WithAsync<IHeatingSettings, HeatingSettingsView?>(s => s.GetAsync(house, Ct)))!.Input.ConsumptionPercent);
+        Assert.Equal(65m, (await WithAsync<IHeatingSettings, HeatingSettingsView?>(s => s.GetAsync(house, null, Ct)))!.Input.ConsumptionPercent);
 
         // Brennwert and Zustandszahl per year are kept and sorted.
         Validate(await SaveSettingsAsync(new HeatingSettingsInput
@@ -229,11 +229,11 @@ public class HeatingCostServiceTests(PostgresFixture postgres) : IAsyncLifetime
             FuelKwhPerUnit = 10m,
             EnergyYears = [new FuelEnergyYearInput { Year = 2026, CalorificValue = 11.2m, StateNumber = 0.95m, Note = "Jahresrechnung" }, new FuelEnergyYearInput { Year = 2025, CalorificValue = 11m, StateNumber = 0.96m }],
         }));
-        var years = (await WithAsync<IHeatingSettings, HeatingSettingsView?>(s => s.GetAsync(house, Ct)))!.Input.EnergyYears;
+        var years = (await WithAsync<IHeatingSettings, HeatingSettingsView?>(s => s.GetAsync(house, null, Ct)))!.Input.EnergyYears;
         Assert.Equal([2025, 2026], years.Select(e => e.Year));
         Assert.Equal("Jahresrechnung", years[1].Note);
 
-        Assert.Null(await WithAsync<IHeatingSettings, HeatingSettingsView?>(s => s.GetAsync(Guid.NewGuid(), Ct)));
+        Assert.Null(await WithAsync<IHeatingSettings, HeatingSettingsView?>(s => s.GetAsync(Guid.NewGuid(), null, Ct)));
         Assert.False((await WithAsync<IHeatingSettings, Result>(s => s.SaveAsync(Guid.NewGuid(), new HeatingSettingsInput { ConsumptionPercent = 70m }, Ct))).Succeeded);
     }
 
@@ -251,7 +251,7 @@ public class HeatingCostServiceTests(PostgresFixture postgres) : IAsyncLifetime
             await db.SaveChangesAsync(Ct);
         }
 
-        var stations = (await WithAsync<IHeatingSettings, HeatingSettingsView?>(s => s.GetAsync(house, Ct)))!.DegreeDayStations;
+        var stations = (await WithAsync<IHeatingSettings, HeatingSettingsView?>(s => s.GetAsync(house, null, Ct)))!.DegreeDayStations;
 
         // The house is in 50667 Köln: Köln first, the station without a position last.
         Assert.Equal(["KOELN-STAMMHEIM", "MUENCHEN-STADT", "BERLIN-TEMPELHOF", "OHNE POSITION"], stations.Select(s => s.Name));
@@ -291,6 +291,25 @@ public class HeatingCostServiceTests(PostgresFixture postgres) : IAsyncLifetime
     {
         await using var scope = environment.Services.CreateAsyncScope();
         return await action(scope.ServiceProvider.GetRequiredService<TService>());
+    }
+
+    [Fact]
+    public async Task Settings_have_states_per_start_day_and_earlier_ones_stay_as_they_are()
+    {
+        Validate(await SaveSettingsAsync(new HeatingSettingsInput { ConsumptionPercent = 50m, JointPlant = true, ApplyCarbonCosts = true }));
+        Validate(await SaveSettingsAsync(new HeatingSettingsInput { ValidFrom = new DateOnly(2026, 1, 1), ConsumptionPercent = 70m, JointPlant = true, ApplyCarbonCosts = true }));
+
+        var latest = (await WithAsync<IHeatingSettings, HeatingSettingsView?>(s => s.GetAsync(house, null, Ct)))!;
+        var of2025 = (await WithAsync<IHeatingSettings, HeatingSettingsView?>(s => s.GetAsync(house, new DateOnly(2025, 1, 1), Ct)))!;
+        var of2027 = (await WithAsync<IHeatingSettings, HeatingSettingsView?>(s => s.GetAsync(house, new DateOnly(2027, 1, 1), Ct)))!;
+
+        Assert.Equal(new DateOnly?[] { null, new DateOnly(2026, 1, 1) }, latest.States);
+        Assert.Equal((70m, 50m, 70m), (latest.Input.ConsumptionPercent, of2025.Input.ConsumptionPercent, of2027.Input.ConsumptionPercent));
+        Assert.Equal(new DateOnly(2027, 1, 1), of2027.Input.ValidFrom); // a copy to start a new state from
+
+        Validate(await WithAsync<IHeatingSettings, Result>(s => s.DeleteStateAsync(house, new DateOnly(2026, 1, 1), Ct)));
+        Assert.False((await WithAsync<IHeatingSettings, Result>(s => s.DeleteStateAsync(house, null, Ct))).Succeeded);
+        Assert.Equal(50m, (await WithAsync<IHeatingSettings, HeatingSettingsView?>(s => s.GetAsync(house, null, Ct)))!.Input.ConsumptionPercent);
     }
 
     private Task<OperatingCostPreview> PreviewAsync() =>

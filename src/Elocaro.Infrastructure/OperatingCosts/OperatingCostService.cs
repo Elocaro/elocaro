@@ -90,7 +90,7 @@ internal sealed class OperatingCostService(ElocaroDbContext db) : IOperatingCost
         var meters = await db.Set<Meter>().AsNoTracking().Include(z => z.Readings).Include(z => z.Terms).Where(z => z.PropertyId == propertyId).ToListAsync(cancellationToken);
 
         var source = new MeterConsumptionSource(meters);
-        var heating = await db.Set<HeatingSettings>().AsNoTracking().SingleOrDefaultAsync(h => h.PropertyId == propertyId, cancellationToken)
+        var heating = HeatingSettings.For(await db.Set<HeatingSettings>().AsNoTracking().Where(h => h.PropertyId == propertyId).ToListAsync(cancellationToken), billingPeriod)
             ?? new HeatingSettings(propertyId);
         var (receiptCosts, statementReceipts) = await CostsAsync(propertyId, billingPeriod, cancellationToken);
         var contracts = await db.Set<SupplyContract>().AsNoTracking().Include(c => c.Tariffs).Where(c => c.PropertyId == propertyId).AsSplitQuery().ToListAsync(cancellationToken);

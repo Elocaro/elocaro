@@ -82,14 +82,14 @@ public class HeatingPagesTests(PostgresFixture postgres) : AccountTestBase(postg
         var invalid = await App.WithScopeAsync(async sp =>
         {
             var settings = sp.GetRequiredService<IHeatingSettings>();
-            var input = (await settings.GetAsync(house, Ct))!.Input;
+            var input = (await settings.GetAsync(house, null, Ct))!.Input;
             input.ConsumptionPercent = 100m;
             return await settings.SaveAsync(house, input, Ct);
         });
         var saved = await App.WithScopeAsync(async sp =>
         {
             var settings = sp.GetRequiredService<IHeatingSettings>();
-            var input = (await settings.GetAsync(house, Ct))!.Input;
+            var input = (await settings.GetAsync(house, null, Ct))!.Input;
             input.ConsumptionPercent = 60m;
             input.JointPlant = false;
             return await settings.SaveAsync(house, input, Ct);

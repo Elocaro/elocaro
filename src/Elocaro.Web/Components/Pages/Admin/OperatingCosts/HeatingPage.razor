@@ -49,6 +49,30 @@ else
 <EditForm EditContext="editContext" OnValidSubmit="@(() => gate.RunAsync(SaveAsync))" novalidate>
     <DataAnnotationsValidator />
 
+    <section id="heating-states">
+        <h2>Stand der Einstellungen</h2>
+        <p class="small">
+            Die Einstellungen gelten ab dem Stichtag für alle folgenden Abrechnungsjahre, bis ein neuerer Stand beginnt. Wollen Sie etwas ändern, das nur für künftige Jahre gelten soll,
+            tragen Sie unten das neue Datum ein und speichern: Es entsteht ein neuer Stand, die Abrechnungen früherer Jahre rechnen weiter mit dem bisherigen.
+        </p>
+        @if (view.States.Count > 1)
+        {
+            <div class="form-row" role="group" aria-label="Stände der Einstellungen">
+                @foreach (var state in view.States)
+                {
+                    <MudButton Variant="@(state == Data.ValidFrom ? Variant.Filled : Variant.Outlined)" OnClick="@(() => SelectStateAsync(state))">@StateText(state)</MudButton>
+                }
+            </div>
+        }
+        <div class="form-grid">
+            <AppDateField @bind-Value="Data.ValidFrom" Label="Gültig ab" Hint="Leer = von Anfang an, für alle Jahre vor dem nächsten Stand." />
+        </div>
+        @if (view.States.Count > 1 && view.States.Contains(Data.ValidFrom))
+        {
+            <MudButton Variant="Variant.Text" Color="Color.Error" OnClick="@(() => gate.RunAsync(DeleteStateAsync))" Disabled="@gate.Busy">Diesen Stand löschen</MudButton>
+        }
+    </section>
+
     <MudTabs Elevation="0" Rounded="false" TabPanelsClass="mt-4" Class="detail-tabs" KeepPanelsAlive="true">
     <MudTabPanel Text="Verteilung">
     <section>
@@ -230,7 +254,16 @@ else
 
     protected override async Task OnInitializedAsync()
     {
-        view = await Settings.GetAsync(PropertyId);
+        await LoadAsync(null);
+        loaded = true;
+    }
+
+    private static string StateText(DateOnly? state) => state is { } day ? $"ab {Format.Date(day)}" : "von Anfang an";
+
+    private async Task LoadAsync(DateOnly? state)
+    {
+        view = await Settings.GetAsync(PropertyId, state);
+        suggestedStation = null;
         if (view is not null)
         {
             Data = view.Input;
@@ -243,7 +276,33 @@ else
 
         editContext = new EditContext(Data);
         editContext.OnFieldChanged += (_, _) => dirty = true;
-        loaded = true;
+        dirty = false;
+    }
+
+    private async Task SelectStateAsync(DateOnly? state)
+    {
+        if (state == Data.ValidFrom || (dirty && !await Confirm.AskAsync("Ungespeicherte Änderungen", "Die Heizungseinstellungen enthalten Änderungen, die noch nicht gespeichert sind. Den Stand trotzdem wechseln?", "Ja, wechseln")))
+        {
+            return;
+        }
+
+        await LoadAsync(state);
+    }
+
+    private async Task DeleteStateAsync()
+    {
+        if (!await Confirm.AskAsync("Stand löschen", $"Der Stand „{StateText(Data.ValidFrom)}“ wird gelöscht. Die Abrechnungen dieser Jahre rechnen danach mit dem davor geltenden Stand.", "Ja, löschen"))
+        {
+            return;
+        }
+
+        var result = await Settings.DeleteStateAsync(PropertyId, Data.ValidFrom);
+        errors = result.Succeeded ? null : result.Errors;
+        if (result.Succeeded)
+        {
+            Notify.Success("Der Stand wurde gelöscht.");
+            await LoadAsync(null);
+        }
     }
 
     private void SetPercent(decimal value)
@@ -298,7 +357,7 @@ else
         {
             dirty = false;
             Notify.Success("Die Heizungseinstellungen wurden gespeichert.");
-            view = await Settings.GetAsync(PropertyId);
+            await LoadAsync(Data.ValidFrom);
         }
     }
 }

@@ -337,7 +337,7 @@ var result = w.Preview.Result;
     {
         var supply = await Supply.GetAsync(PropertyId);
         var keys = await Allocation.GetAsync(PropertyId, new DateOnly(year, 12, 31));
-        var heating = await Heating.GetAsync(PropertyId);
+        var heating = await Heating.GetAsync(PropertyId, new DateOnly(year, 1, 1));
         var items = new List<WizardSetupItem>();
         var contracts = supply?.Contracts.Count ?? 0;
         items.Add(new("Versorgungsverträge", contracts > 0 ? $"{contracts} angelegt" : "keine", contracts > 0 ? StatusLevel.Success : StatusLevel.Neutral,

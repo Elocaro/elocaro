@@ -12,7 +12,7 @@ namespace Elocaro.Infrastructure.Heating;
 
 internal sealed class HeatingSettingsService(ElocaroDbContext db, TimeProvider clock) : IHeatingSettings
 {
-    public async Task<HeatingSettingsView?> GetAsync(Guid propertyId, CancellationToken cancellationToken = default)
+    public async Task<HeatingSettingsView?> GetAsync(Guid propertyId, DateOnly? validFrom = null, CancellationToken cancellationToken = default)
     {
         var property = await db.Set<Property>().AsNoTracking().Where(o => o.Id == propertyId).Select(o => new { o.Id, o.Name, o.EnergySource, o.PostalCode }).SingleOrDefaultAsync(cancellationToken);
         if (property is null)
@@ -20,12 +20,17 @@ internal sealed class HeatingSettingsService(ElocaroDbContext db, TimeProvider c
             return null;
         }
 
-        var settings = await db.Set<HeatingSettings>().AsNoTracking().SingleOrDefaultAsync(h => h.PropertyId == propertyId, cancellationToken);
+        var states = (await db.Set<HeatingSettings>().AsNoTracking().Where(h => h.PropertyId == propertyId).ToListAsync(cancellationToken))
+            .OrderBy(s => s.ValidFrom ?? DateOnly.MinValue).ToList();
+        var settings = validFrom is { } day
+            ? states.FirstOrDefault(s => s.ValidFrom == day) ?? HeatingSettings.For(states, new Period(day, day))
+            : states.LastOrDefault();
         var meters = await db.Set<Meter>().AsNoTracking()
             .Where(m => m.PropertyId == propertyId && m.RemovedOn == null && (m.Type == MeterType.Heat || m.Type == MeterType.OilTank))
             .OrderBy(m => m.Name).ThenBy(m => m.Number)
             .ToListAsync(cancellationToken);
         var input = settings is null ? Defaults(property.EnergySource) : ToInput(settings);
+        input.ValidFrom = validFrom ?? settings?.ValidFrom;
         var heatMeters = meters.Where(m => m.Type == MeterType.Heat && m.UnitId is null).Select(Option).ToList();
         var oilMeters = meters.Where(m => m.Type == MeterType.OilTank).Select(Option).ToList();
         await AddSelectedAsync(heatMeters, input.HotWaterHeatMeterId, cancellationToken);
@@ -52,7 +57,7 @@ internal sealed class HeatingSettingsService(ElocaroDbContext db, TimeProvider c
             }
         }
 
-        return new HeatingSettingsView(property.Id, property.Name, settings is not null, input, heatMeters, oilMeters, carbon.Version, carbon.Status, version, status, stations);
+        return new HeatingSettingsView(property.Id, property.Name, settings is not null, input, [.. states.Select(s => s.ValidFrom)], heatMeters, oilMeters, carbon.Version, carbon.Status, version, status, stations);
     }
 
     public Task<Result> SaveAsync(Guid propertyId, HeatingSettingsInput input, CancellationToken cancellationToken = default) =>
@@ -67,10 +72,10 @@ internal sealed class HeatingSettingsService(ElocaroDbContext db, TimeProvider c
             await CheckMeterAsync(propertyId, input.HotWaterHeatMeterId, MeterType.Heat, "Der Wärmezähler im Warmwasserkreis", cancellationToken);
             await CheckMeterAsync(propertyId, input.OilTankMeterId, MeterType.OilTank, "Der Tankzähler", cancellationToken);
 
-            var settings = await db.Set<HeatingSettings>().SingleOrDefaultAsync(h => h.PropertyId == propertyId, cancellationToken);
+            var settings = await db.Set<HeatingSettings>().SingleOrDefaultAsync(h => h.PropertyId == propertyId && h.ValidFrom == input.ValidFrom, cancellationToken);
             if (settings is null)
             {
-                settings = new HeatingSettings(propertyId);
+                settings = new HeatingSettings(propertyId, input.ValidFrom);
                 db.Add(settings);
             }
 
@@ -100,6 +105,21 @@ internal sealed class HeatingSettingsService(ElocaroDbContext db, TimeProvider c
             settings.Validate();
             await db.SaveChangesAsync(cancellationToken);
             return settings.Id;
+        });
+
+    public Task<Result> DeleteStateAsync(Guid propertyId, DateOnly? validFrom, CancellationToken cancellationToken = default) =>
+        Command.ExecuteAsync(async () =>
+        {
+            var states = await db.Set<HeatingSettings>().Where(h => h.PropertyId == propertyId).ToListAsync(cancellationToken);
+            var state = states.FirstOrDefault(s => s.ValidFrom == validFrom) ?? throw new NotFoundException();
+            if (states.Count == 1)
+            {
+                throw new RuleViolationException("Der letzte Stand der Heizungseinstellungen kann nicht gelöscht werden. Ändern Sie ihn stattdessen.");
+            }
+
+            db.Remove(state);
+            await db.SaveChangesAsync(cancellationToken);
+            return state.Id;
         });
 
     private static HeatingSettingsInput Defaults(EnergySource source) => new()

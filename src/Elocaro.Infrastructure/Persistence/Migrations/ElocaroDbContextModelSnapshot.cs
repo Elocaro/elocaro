@@ -17,7 +17,7 @@ partial class ElocaroDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261201233632_ViewingCancelToken";
+    public override string LastMigrationId => "20261201235827_HeatingSettingsValidFrom";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -2833,6 +2833,10 @@ partial class ElocaroDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(20)")
                     .HasColumnName("split_basis");
 
+                b.Property<DateOnly?>("ValidFrom")
+                    .HasColumnType("date")
+                    .HasColumnName("valid_from");
+
                 b.Property<uint>("Version")
                     .IsConcurrencyToken()
                     .ValueGeneratedOnAddOrUpdate()
@@ -2848,10 +2852,12 @@ partial class ElocaroDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("OilTankMeterId")
                     .HasDatabaseName("ix_heating_settings_oil_tank_meter_id");
 
-                b.HasIndex("PropertyId")
+                var index = b.HasIndex("PropertyId", "ValidFrom")
                     .IsUnique()
-                    .HasDatabaseName("ix_heating_settings_property_id")
+                    .HasDatabaseName("ix_heating_settings_property_id_valid_from")
                     .HasFilter("NOT deleted");
+
+                NpgsqlIndexBuilderExtensions.AreNullsDistinct(index, false);
 
                 b.ToTable("heating_settings");
             });

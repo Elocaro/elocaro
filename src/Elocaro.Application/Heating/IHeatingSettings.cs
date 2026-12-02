@@ -7,14 +7,24 @@ namespace Elocaro.Application.Heating;
 /// <summary>Settings of a property for the heating cost statement (HeizkostenV) and the CO₂ cost split (CO2KostAufG).</summary>
 public interface IHeatingSettings
 {
-    /// <summary>Settings of the property (defaults if none are saved yet); <c>null</c> if the property does not exist.</summary>
-    Task<HeatingSettingsView?> GetAsync(Guid propertyId, CancellationToken cancellationToken = default);
+    /// <summary>
+    /// A state of the settings (defaults if none are saved yet); <c>null</c> if the property does not exist. Without <paramref name="validFrom"/> the newest state;
+    /// with it the state that starts on that day or, if there is none, the one that applies then (as a copy to start a new state from).
+    /// </summary>
+    Task<HeatingSettingsView?> GetAsync(Guid propertyId, DateOnly? validFrom = null, CancellationToken cancellationToken = default);
 
+    /// <summary>Saves the state that starts on <see cref="HeatingSettingsInput.ValidFrom"/>; a new date creates a new state, earlier ones stay as they are.</summary>
     Task<Result> SaveAsync(Guid propertyId, HeatingSettingsInput input, CancellationToken cancellationToken = default);
+
+    /// <summary>Removes one state; the last one cannot be removed.</summary>
+    Task<Result> DeleteStateAsync(Guid propertyId, DateOnly? validFrom, CancellationToken cancellationToken = default);
 }
 
 public sealed class HeatingSettingsInput
 {
+    /// <summary>First day this state applies to; empty = from the beginning (for all years before the next state).</summary>
+    public DateOnly? ValidFrom { get; set; }
+
     public HeatingFuel Fuel { get; set; }
 
     [Required(ErrorMessage = "Bitte den verbrauchsabhängigen Anteil angeben.")]
@@ -92,6 +102,7 @@ public sealed record HeatingSettingsView(
     string PropertyName,
     bool Saved,
     HeatingSettingsInput Input,
+    IReadOnlyList<DateOnly?> States,
     IReadOnlyList<MeterOption> HeatMeters,
     IReadOnlyList<MeterOption> OilMeters,
     string CarbonTableVersion,
