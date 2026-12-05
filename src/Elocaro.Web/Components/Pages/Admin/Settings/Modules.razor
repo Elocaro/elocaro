@@ -4,6 +4,7 @@
 @using Elocaro.Application.Admin
 @inject IModuleState State
 @inject Notifier Notify
+@inject Confirmations Confirm
 
 <InteractiveShell>
     <PageHeader Title="Module" Subtitle="Schalten Sie ab, was Sie nicht brauchen. Die Daten bleiben erhalten; abgeschaltete Bereiche fehlen im Menü und sind still. Hier schalten Sie sie wieder ein." />
@@ -137,6 +138,22 @@
 
     private async Task SaveAsync()
     {
+        var before = (await State.GetAsync()).Enabled;
+        var switchedOff = choices!.Where(c => !c.On && before.Contains(c.Module)).ToList();
+        if (switchedOff.Count > 0)
+        {
+            var data = await State.CountDataAsync();
+            var affected = switchedOff.Where(c => data.ContainsKey(c.Module))
+                .Select(c => $"{ModuleCatalog.Info(c.Module).Title} ({data[c.Module]} {(data[c.Module] == 1 ? "Eintrag" : "Einträge")})").ToList();
+            if (affected.Count > 0 && !await Confirm.AskAsync(
+                "Module mit Daten abschalten",
+                $"Hier gibt es bereits Daten: {string.Join(", ", affected)}. Sie bleiben erhalten, sind aber bis zum Wiedereinschalten nicht erreichbar, auch offene Vorgänge. Automatische Läufe dieser Module ruhen.",
+                "Ja, abschalten"))
+            {
+                return;
+            }
+        }
+
         await State.SaveAsync(choices!.Where(c => c.On).Select(c => c.Module), completeSetup: false, options!.Where(o => o.On).Select(o => o.Option));
         Notify.Success("Die Module wurden gespeichert.");
     }

@@ -54,7 +54,7 @@ public class DataImportTests(PostgresFixture postgres) : IAsyncLifetime
         var template = await WithAsync(i => Task.FromResult(i.TemplateCsv()));
         Assert.True((await WithAsync(i => i.ImportAsync(template, Ct))).Succeeded);
 
-        var rows = await WithAsync<Elocaro.Application.Audit.IActivityLog, IReadOnlyList<Elocaro.Application.Audit.ActivityRow>>(a => a.RecentAsync(null, 20, Ct));
+        var rows = await WithAsync<Elocaro.Application.Audit.IActivityLog, IReadOnlyList<Elocaro.Application.Audit.ActivityRow>>(a => a.RecentAsync(null, 20, cancellationToken: Ct));
 
         var row = Assert.Single(rows);
         Assert.Equal(Elocaro.Application.Audit.ChangeChannel.Import, row.Channel);
@@ -123,6 +123,23 @@ public class DataImportTests(PostgresFixture postgres) : IAsyncLifetime
         Assert.Equal(1, await db.Set<Elocaro.Domain.People.Person>().CountAsync(Ct));
         Assert.Equal(1, await db.Set<Elocaro.Domain.Properties.Property>().CountAsync(Ct));
         Assert.Equal(1, await db.Set<Lease>().CountAsync(Ct));
+    }
+
+    [Fact]
+    public async Task A_shared_email_address_does_not_merge_two_names_into_one_person()
+    {
+        var rows = "Haus;Weg 1;50667;Köln;Wohnung 1;;48;Anna;Beispiel;familie@example.de;01.02.2025;500;100;;;\r\n"
+            + "Haus;;;;Wohnung 2;;52;Ben;Beispiel;familie@example.de;01.02.2025;500;100;;;\r\n";
+
+        var preview = await WithAsync(i => i.PreviewAsync(File(rows), Ct));
+
+        Assert.True(preview.CanImport, string.Join(" | ", preview.Rows.SelectMany(r => r.Errors)));
+        Assert.Contains("E-Mail auch bei „Anna Beispiel“, wird als eigene Person angelegt", preview.Rows[1].Actions);
+        Assert.True((await WithAsync(i => i.ImportAsync(File(rows), Ct))).Succeeded);
+        var second = await WithAsync(i => i.ImportAsync(File(rows), Ct));
+        Assert.True(second.Succeeded, string.Join(" | ", second.Errors));
+        await using var scope = environment.Services.CreateAsyncScope();
+        Assert.Equal(2, await scope.ServiceProvider.GetRequiredService<ElocaroDbContext>().Set<Elocaro.Domain.People.Person>().CountAsync(Ct));
     }
 
     [Fact]

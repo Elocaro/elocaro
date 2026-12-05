@@ -23,6 +23,7 @@
             <MudTabPanel Text="Export">
                 <section>
                     <h2>Export</h2>
+                    <p class="small" id="datev-cash-basis">Gebucht wird nach dem Zahlungsdatum. Die 10-Tage-Regel für wiederkehrende Zahlungen um den Jahreswechsel (§ 11 EStG) wendet nur die Anlage V an; beide Auswertungen können deshalb abweichen.</p>
                     <div class="form-row">
                         <AppDateField @bind-Value="from" Label="Von" />
                         <AppDateField @bind-Value="to" Label="Bis" />

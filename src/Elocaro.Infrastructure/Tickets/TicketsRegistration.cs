@@ -1,7 +1,9 @@
+using Elocaro.Application.Admin;
 using Elocaro.Application.Files;
 using Elocaro.Application.People;
 using Elocaro.Application.Tickets;
 using Elocaro.Application.Todos;
+using Elocaro.Infrastructure.Common;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Elocaro.Infrastructure.Tickets;
@@ -19,7 +21,7 @@ internal static class TicketsRegistration
         services.AddScoped<IContractorLinks, ContractorLinks>();
         services.AddScoped<ICareRoutines, CareRoutines>();
         services.AddScoped<ITodoSource, CareRoutineTodos>();
-
+        services.AddModuleData<Elocaro.Domain.Tickets.Ticket>(AppModule.Tickets);
         return services;
     }
 }

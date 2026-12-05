@@ -43,7 +43,7 @@ internal static class AnlageVEndpoints
         // Owners only get their own share, and only the figures (no links into the administration).
         endpoints.MapGet("/eigentuemer/objekte/{propertyId:guid}/anlage-v.csv", async (Guid propertyId, int jahr, IOwnerPortal portal, HttpContext context) =>
         {
-            if (await portal.AnlageVAsync(context.User, propertyId, jahr, false, context.RequestAborted) is not { } report)
+            if (await portal.AnlageVAsync(context.User, propertyId, jahr, context.RequestAborted) is not { } report)
             {
                 return Results.NotFound();
             }
@@ -56,8 +56,8 @@ internal static class AnlageVEndpoints
 
     private static Task<AnlageVReport?> ReportAsync(IAnlageVService service, Guid propertyId, int year, bool? forecast, Guid? owner, CancellationToken cancellationToken) =>
         owner is { } person
-            ? service.GetForOwnerAsync(propertyId, year, person, forecast ?? false, cancellationToken)
-            : service.GetAsync(propertyId, year, forecast ?? false, cancellationToken);
+            ? service.GetForOwnerAsync(propertyId, year, person, forecast, cancellationToken)
+            : service.GetAsync(propertyId, year, forecast, cancellationToken);
 
     internal static byte[] Csv(AnlageVReport report)
     {

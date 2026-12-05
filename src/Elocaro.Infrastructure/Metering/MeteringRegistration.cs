@@ -1,5 +1,7 @@
+using Elocaro.Application.Admin;
 using Elocaro.Application.Metering;
 using Elocaro.Application.Todos;
+using Elocaro.Infrastructure.Common;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Elocaro.Infrastructure.Metering;
@@ -18,7 +20,7 @@ internal static class MeteringRegistration
         services.AddScoped<ConsumptionNotifications>();
         services.AddScoped<ITodoSource, CalibrationDueTodos>();
         services.AddScoped<ITodoSource, RemoteReadingTodos>();
-
+        services.AddModuleData<Elocaro.Domain.Metering.Meter>(AppModule.Metering);
         return services;
     }
 }

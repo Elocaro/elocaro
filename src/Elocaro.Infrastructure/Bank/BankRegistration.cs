@@ -1,8 +1,10 @@
+using Elocaro.Application.Admin;
 using Elocaro.Application.Bank;
 using Elocaro.Application.Receipts;
 using Elocaro.Application.Tax;
 using Elocaro.Application.Todos;
 using Elocaro.Infrastructure.Bank.FinTs;
+using Elocaro.Infrastructure.Common;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Elocaro.Infrastructure.Bank;
@@ -20,7 +22,7 @@ internal static class BankRegistration
         services.AddScoped<IMatchRules, MatchRules>();
         services.AddScoped<ILoanBookings, LoanBookings>();
         services.AddScoped<ITodoSource, BankTodos>();
-
+        services.AddModuleData<Elocaro.Domain.Bank.BankAccount>(AppModule.Bank);
         return services;
     }
 }

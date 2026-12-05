@@ -252,6 +252,7 @@ internal sealed class DatevExportService(ElocaroDbContext db, TimeProvider clock
         var receipts = await db.Set<Receipt>().AsNoTracking().Include(r => r.Items).ToListAsync(cancellationToken);
         var unpaid = 0;
         var unallocated = 0;
+        var vacancy = 0;
         foreach (var receipt in receipts)
         {
             if (receipt.PaidOn is not { } paidOn)
@@ -270,6 +271,7 @@ internal sealed class DatevExportService(ElocaroDbContext db, TimeProvider clock
                 unallocated++;
             }
 
+            vacancy += receipt.Items.Count(i => i.CostType == "leerstand");
             foreach (var item in receipt.Items.Where(i => i.CostType != "leerstand"))
             {
                 var text = string.Join(" – ", new[] { receipt.SupplierName, CostTypes.Find(item.CostType)?.Name }.Where(t => !string.IsNullOrWhiteSpace(t)));
@@ -285,6 +287,11 @@ internal sealed class DatevExportService(ElocaroDbContext db, TimeProvider clock
         if (unallocated > 0)
         {
             warnings.Add($"{unallocated} bezahlte(r) Beleg(e) sind nicht vollständig auf Kostenarten aufgeteilt; nur die aufgeteilten Positionen werden exportiert.");
+        }
+
+        if (vacancy > 0)
+        {
+            warnings.Add($"{vacancy} bezahlte Position(en) der Kostenart „Kosten bei Leerstand“ werden nicht exportiert. Sollen sie als Aufwand gebucht werden, erfassen Sie sie unter der passenden Kostenart.");
         }
 
         return (bookings.OrderBy(b => b.Date).ThenBy(b => b.SourceKey, StringComparer.Ordinal).ToList(), warnings);

@@ -9,6 +9,7 @@
 @inject IDemoData Demo
 @inject Confirmations Confirm
 @inject Notifier Notify
+@inject ILogger<DataImport> Logger
 
 <InteractiveShell>
     <PageHeader Title="Daten importieren" Subtitle="Bestand aus einer Tabelle übernehmen: Objekte, Wohnungen, Mieter, Verträge und offene Salden." />
@@ -196,6 +197,11 @@
                 errors = result.Errors;
             }
         }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Logger.LogError(ex, "Die Beispieldaten konnten nicht geladen werden.");
+            errors = ["Die Beispieldaten wurden nicht vollständig geladen. Prüfen Sie den Bestand; zum Neuanfang wird die Datenbank geleert (siehe Betrieb)."];
+        }
         finally
         {
             busy = false;
@@ -326,6 +332,11 @@
             {
                 errors = result.Errors;
             }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Logger.LogError(ex, "Der Datenimport ist fehlgeschlagen.");
+            errors = ["Der Import ist fehlgeschlagen, es wurde nichts gespeichert. Einzelheiten stehen im Protokoll des Servers."];
         }
         finally
         {

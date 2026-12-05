@@ -21,6 +21,9 @@ public interface IModuleState
     /// <summary>Reloads how many leases use which rent model and billing type (after leases changed).</summary>
     Task RefreshUsageAsync(CancellationToken cancellationToken = default);
 
+    /// <summary>How many records each module holds; modules without data are left out.</summary>
+    Task<IReadOnlyDictionary<AppModule, int>> CountDataAsync(CancellationToken cancellationToken = default);
+
     Task EnsureLoadedAsync(CancellationToken cancellationToken = default);
 
     /// <summary>Whether the setup wizard was completed; true before loading.</summary>

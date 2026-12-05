@@ -68,4 +68,19 @@ public class ModuleStateTests(PostgresFixture postgres) : IAsyncLifetime
 
         Assert.True(State.IsEnabled(AppModule.Bank));
     }
+
+    [Fact]
+    public async Task Every_module_reports_its_data_and_modules_without_data_are_left_out()
+    {
+        await using var scope = environment.Services.CreateAsyncScope();
+        var covered = scope.ServiceProvider.GetServices<IModuleDataSource>().Select(s => s.Module).Distinct();
+        Assert.Equal(Enum.GetValues<AppModule>().Order(), covered.Order());
+        Assert.Empty(await State.CountDataAsync(Ct));
+
+        var db = scope.ServiceProvider.GetRequiredService<ElocaroDbContext>();
+        db.Add(new Elocaro.Domain.Bank.BankAccount("Mietkonto", "DE89370400440532013000"));
+        await db.SaveChangesAsync(Ct);
+
+        Assert.Equal(1, (await State.CountDataAsync(Ct))[AppModule.Bank]);
+    }
 }

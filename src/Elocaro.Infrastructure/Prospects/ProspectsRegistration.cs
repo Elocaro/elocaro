@@ -1,5 +1,7 @@
+using Elocaro.Application.Admin;
 using Elocaro.Application.Deadlines;
 using Elocaro.Application.Prospects;
+using Elocaro.Infrastructure.Common;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Elocaro.Infrastructure.Prospects;
@@ -17,6 +19,7 @@ internal static class ProspectsRegistration
         services.AddScoped<IDeadlineSource, ViewingDeadlineSource>();
         services.AddScoped<IDeadlineSource, VacancyDeadlineSource>();
         services.AddScoped<ProspectRetention>();
+        services.AddModuleData<Elocaro.Domain.Prospects.Prospect>(AppModule.Prospects);
         return services;
     }
 }

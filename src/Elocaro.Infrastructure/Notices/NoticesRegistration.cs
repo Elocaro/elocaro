@@ -1,6 +1,8 @@
+using Elocaro.Application.Admin;
 using Elocaro.Application.Files;
 using Elocaro.Application.Notices;
 using Elocaro.Application.Todos;
+using Elocaro.Infrastructure.Common;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Elocaro.Infrastructure.Notices;
@@ -16,7 +18,8 @@ internal static class NoticesRegistration
         services.AddScoped<ITodoSource, MessageTodos>();
         services.AddScoped<ITodoSource, NoticeAcknowledgementTodos>();
         services.AddScoped<NoticeNotifications>();
-
+        services.AddModuleData<Elocaro.Domain.Notices.Notice>(AppModule.Notices);
+        services.AddModuleData<Elocaro.Domain.Notices.MessageThread>(AppModule.Notices);
         return services;
     }
 }

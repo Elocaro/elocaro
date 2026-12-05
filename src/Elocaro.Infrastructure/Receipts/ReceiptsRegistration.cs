@@ -1,6 +1,8 @@
+using Elocaro.Application.Admin;
 using Elocaro.Application.People;
 using Elocaro.Application.Receipts;
 using Elocaro.Application.Todos;
+using Elocaro.Infrastructure.Common;
 using Elocaro.Infrastructure.Receipts.Extraction;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -30,7 +32,7 @@ internal static class ReceiptsRegistration
         services.AddScoped<ReceiptInbox>();
         services.AddScoped<ITodoSource, ReceiptTodos>();
         services.AddScoped<IPersonalDataSource, ReceiptPersonalData>();
-
+        services.AddModuleData<Elocaro.Domain.Receipts.Receipt>(AppModule.Receipts);
         return services;
     }
 }

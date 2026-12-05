@@ -1,5 +1,6 @@
 using Elocaro.Application.Admin;
 using Elocaro.Application.Tax;
+using Elocaro.Infrastructure.Common;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Elocaro.Infrastructure.Tax;
@@ -14,7 +15,8 @@ internal static class TaxRegistration
         services.AddScoped<ILoanService, LoanService>();
         services.AddScoped<IMaintenanceService, MaintenanceService>();
         services.AddScoped<IAnlageVService, AnlageVService>();
-
+        services.AddModuleData<Elocaro.Domain.Tax.Loan>(AppModule.Tax);
+        services.AddModuleData<Elocaro.Domain.Tax.PropertyAcquisition>(AppModule.Tax);
         return services;
     }
 }

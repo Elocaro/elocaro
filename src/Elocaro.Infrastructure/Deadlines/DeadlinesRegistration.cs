@@ -1,5 +1,7 @@
+using Elocaro.Application.Admin;
 using Elocaro.Application.Deadlines;
 using Elocaro.Application.Todos;
+using Elocaro.Infrastructure.Common;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Elocaro.Infrastructure.Deadlines;
@@ -21,7 +23,7 @@ internal static class DeadlinesRegistration
         services.AddScoped<IDeadlines>(sp => sp.GetRequiredService<DeadlineService>());
         services.AddScoped<DeadlineReminders>();
         services.AddScoped<ITodoSource, DeadlineTodos>();
-
+        services.AddModuleData<Elocaro.Domain.Deadlines.RecurringTask>(AppModule.Deadlines);
         return services;
     }
 }

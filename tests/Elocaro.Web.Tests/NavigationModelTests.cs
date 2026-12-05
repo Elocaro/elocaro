@@ -136,6 +136,8 @@ public class NavigationModelTests
 
         public Task RefreshUsageAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
 
+        public Task<IReadOnlyDictionary<AppModule, int>> CountDataAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
         public Task EnsureLoadedAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
 
         public bool SetupCompleted => true;

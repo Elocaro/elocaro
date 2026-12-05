@@ -26,6 +26,9 @@ public sealed class LocalRent : Entity
     /// <summary>Local comparative rent for the whole year in the rented period, including allocable costs.</summary>
     public decimal AnnualRent { get; private set; }
 
+    /// <summary>The total surplus forecast is positive; saved with the rent so that every view of the year calculates alike.</summary>
+    public bool SurplusForecastPositive { get; set; }
+
     public void SetRent(decimal annualRent)
     {
         if (annualRent <= 0)

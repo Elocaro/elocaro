@@ -17,7 +17,7 @@ partial class ElocaroDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261201235827_HeatingSettingsValidFrom";
+    public override string LastMigrationId => "20261205122930_LocalRentForecast";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -8332,6 +8332,10 @@ partial class ElocaroDbContextModelSnapshot : ModelSnapshot
                 b.Property<Guid>("PropertyId")
                     .HasColumnType("uuid")
                     .HasColumnName("property_id");
+
+                b.Property<bool>("SurplusForecastPositive")
+                    .HasColumnType("boolean")
+                    .HasColumnName("surplus_forecast_positive");
 
                 b.Property<int>("TaxYear")
                     .HasColumnType("integer")

@@ -4,6 +4,7 @@ using Elocaro.Application.Leases;
 using Elocaro.Application.People;
 using Elocaro.Application.Properties;
 using Elocaro.Application.Todos;
+using Elocaro.Infrastructure.Common;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Elocaro.Infrastructure.Leases;
@@ -28,7 +29,7 @@ internal static class LeasesRegistration
         services.AddScoped<ILeaseContracts, LeaseContracts>();
         services.AddScoped<IRentIncreases, RentIncreases>();
         services.AddScoped<IDocumentLeaseSource, DocumentLeaseSource>();
-
+        services.AddModuleData<Elocaro.Domain.Leases.RentIncrease>(AppModule.RentIncreases);
         return services;
     }
 }

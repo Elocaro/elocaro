@@ -32,13 +32,19 @@ internal sealed class OwnerPortal(ElocaroDbContext db, IAnlageVService anlageV, 
             .ToList();
     }
 
-    public async Task<AnlageVReport?> AnlageVAsync(ClaimsPrincipal user, Guid propertyId, int year, bool surplusForecastPositive = false, CancellationToken cancellationToken = default)
+    public async Task<AnlageVReport?> AnlageVAsync(ClaimsPrincipal user, Guid propertyId, int year, CancellationToken cancellationToken = default)
     {
         foreach (var person in await PersonsAsync(user, cancellationToken))
         {
-            if (await anlageV.GetForOwnerAsync(propertyId, year, person, surplusForecastPositive, cancellationToken) is { } report)
+            if (await anlageV.GetForOwnerAsync(propertyId, year, person, cancellationToken: cancellationToken) is { } report)
             {
-                return report;
+                // The warnings are instructions for the administration; the owner only learns that something is open.
+                return report with
+                {
+                    Warnings = report.Warnings.Count > report.OwnerNotes.Count
+                        ? [.. report.OwnerNotes, "Die Auswertung ist möglicherweise noch unvollständig. Bitte wenden Sie sich an Ihre Verwaltung."]
+                        : report.OwnerNotes,
+                };
             }
         }
 

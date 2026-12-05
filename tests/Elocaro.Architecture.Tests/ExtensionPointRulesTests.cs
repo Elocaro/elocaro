@@ -13,6 +13,12 @@ public partial class ExtensionPointRulesTests
     /// <summary>The extension points known today; a new one is found by <see cref="Every_extension_point_is_known"/>.</summary>
     private static readonly string[] Known = ["ITodoSource", "IDeadlineSource", "IPersonalDataSource", "IPersonReference", "IFileShare", "IOptionUsageSource", "IMeterUsage", "IUndoCompensation"];
 
+    /// <summary>
+    /// Registered through a generic helper instead of one class per module (<c>AddModuleData&lt;Entity&gt;</c>); that every module
+    /// is covered is checked by the integration test of the module state.
+    /// </summary>
+    private static readonly string[] RegisteredGenerically = ["IModuleDataSource"];
+
     public static TheoryData<string> ExtensionPoints => [.. Known];
 
     [Theory]
@@ -45,7 +51,7 @@ public partial class ExtensionPointRulesTests
             .OrderBy(x => x, StringComparer.Ordinal)
             .ToList();
 
-        var unknown = collected.Except(Known).ToList();
+        var unknown = collected.Except(Known).Except(RegisteredGenerically).ToList();
         Assert.True(unknown.Count == 0, "An interface collected as a list is an extension point, add it to Known:\n" + string.Join("\n", unknown));
     }
 

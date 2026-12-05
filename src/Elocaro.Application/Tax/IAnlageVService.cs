@@ -7,17 +7,20 @@ namespace Elocaro.Application.Tax;
 public interface IAnlageVService
 {
     /// <summary>The evaluation; <c>null</c> if the property does not exist.</summary>
-    /// <param name="surplusForecastPositive">Total surplus forecast is positive: with a rent of 50 % to below 66 % of the local rent the expenses stay fully deductible.</param>
-    Task<AnlageVReport?> GetAsync(Guid propertyId, int year, bool surplusForecastPositive = false, CancellationToken cancellationToken = default);
+    /// <param name="surplusForecastPositive">Total surplus forecast is positive: with a rent of 50 % to below 66 % of the local rent the expenses stay fully deductible. <c>null</c>: as saved for the year.</param>
+    Task<AnlageVReport?> GetAsync(Guid propertyId, int year, bool? surplusForecastPositive = null, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// The evaluation for one owner: all amounts times the share of the person in the year (weighted by days). <c>null</c> if the
     /// property does not exist or the person did not own it in the year. Amounts are rounded to the cent per posting.
     /// </summary>
-    Task<AnlageVReport?> GetForOwnerAsync(Guid propertyId, int year, Guid ownerPersonId, bool surplusForecastPositive = false, CancellationToken cancellationToken = default);
+    Task<AnlageVReport?> GetForOwnerAsync(Guid propertyId, int year, Guid ownerPersonId, bool? surplusForecastPositive = null, CancellationToken cancellationToken = default);
 
     /// <summary>Saves the local comparative rent (per year, including allocable costs) of a property and year; <c>null</c> removes it.</summary>
     Task<Result> SaveLocalRentAsync(Guid propertyId, int year, decimal? annualRent, CancellationToken cancellationToken = default);
+
+    /// <summary>Saves the surplus forecast with the local rent of the year; without a saved rent it has no effect and nothing is stored.</summary>
+    Task<Result> SaveForecastAsync(Guid propertyId, int year, bool positive, CancellationToken cancellationToken = default);
 
     /// <summary>Lines of the form for a year: stored values, otherwise the built-in placeholders.</summary>
     Task<IReadOnlyList<LineMappingRow>> GetMappingAsync(int year, CancellationToken cancellationToken = default);
@@ -33,6 +36,12 @@ public sealed record AnlageVReport(Guid PropertyId, string PropertyName, int Yea
     public string? OwnerName { get; init; }
 
     public decimal? OwnerSharePercent { get; init; }
+
+    /// <summary>The surplus forecast the evaluation was calculated with.</summary>
+    public bool SurplusForecastPositive { get; init; }
+
+    /// <summary>The notes among <see cref="Warnings"/> that concern the owner; the others are work for the administration.</summary>
+    public IReadOnlyList<string> OwnerNotes { get; init; } = [];
 }
 
 public sealed record LineMappingRow(AnlageVCategory Category, AnlageVSection Section, string Label, int LineNumber, bool IsDefault);

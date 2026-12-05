@@ -1,5 +1,7 @@
+using Elocaro.Application.Admin;
 using Elocaro.Application.Statements;
 using Elocaro.Application.Todos;
+using Elocaro.Infrastructure.Common;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Elocaro.Infrastructure.Statements;
@@ -14,7 +16,7 @@ internal static class StatementsRegistration
         services.AddScoped<IStatementReceiptShares, StatementReceiptShareService>();
         services.AddScoped<ITenantStatements, TenantStatementService>();
         services.AddScoped<ITodoSource, StatementDeadlineTodos>();
-
+        services.AddModuleData<Elocaro.Domain.Statements.BillingStatement>(AppModule.OperatingCosts);
         return services;
     }
 }

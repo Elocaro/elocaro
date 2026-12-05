@@ -114,7 +114,7 @@ Was wohin gehört, wenn es nicht offensichtlich ist:
   (auch CSV-Zerlegung und Zeichensatz-Erkennung, die nicht nur der Bankimport braucht).
 - Die Kostengruppe (`CostGroup`, `CostGroups`) liegt bei den Kostenarten in `Domain.Receipts`, nicht bei den Umlageschlüsseln.
 - Die Beschreibung eines Mietverhältnisses (`LeaseDescriptions`) gehört zu `Leases`, nicht zu `Finance`.
-- Der Modulschalter kennt keine Fachmodule: Jedes meldet seine Nutzung über `IOptionUsageSource`.
+- Der Modulschalter kennt keine Fachmodule: Jedes meldet seine Nutzung über `IOptionUsageSource` und die Zahl seiner Datensätze über `IModuleDataSource`.
 
 ### Erweiterungspunkte
 
@@ -129,6 +129,7 @@ zu kennen. Jedes Modul liefert seine Implementierung und registriert sie in sein
 | `IPersonalDataSource` | Daten zu einer Person für die DSGVO-Auskunft | Datenschutz |
 | `IFileShare` | Gibt eine Datei für andere Rollen frei | Dateiablage |
 | `IOptionUsageSource` | Zählt, ob eine abschaltbare Option noch verwendet wird | Modulschalter |
+| `IModuleDataSource` | Zählt die Datensätze eines Moduls (Rückfrage beim Abschalten) | Modulschalter |
 | `IMeterUsage` | Wer einen Zähler noch verwendet; verhindert das Entfernen | Zähler |
 | `IUndoCompensation` | Gegenbuchung für das Anlegen eines Finanztyps (Sollstellung, Zahlung), statt zu löschen | Rückgängig (Aktivität) |
 

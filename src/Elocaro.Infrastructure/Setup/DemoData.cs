@@ -65,7 +65,7 @@ internal sealed class DemoData(
 
         await templates.InstallDefaultsAsync(cancellationToken);
         var settings = await finance.GetAsync(cancellationToken);
-        settings.AccountingStart = start;
+        settings.AccountingStart ??= start;
         await finance.SaveAsync(settings, cancellationToken);
         await accounts.GenerateChargesAsync(null, cancellationToken);
 

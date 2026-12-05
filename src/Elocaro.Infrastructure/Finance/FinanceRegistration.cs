@@ -3,6 +3,7 @@ using Elocaro.Application.Audit;
 using Elocaro.Application.Finance;
 using Elocaro.Application.People;
 using Elocaro.Application.Todos;
+using Elocaro.Infrastructure.Common;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Elocaro.Infrastructure.Finance;
@@ -23,7 +24,7 @@ internal static class FinanceRegistration
         services.AddScoped<ITodoSource, DunningTodos>();
         services.AddScoped<IPersonalDataSource, DunningPersonalData>();
         services.AddScoped<IPersonalDataSource, TenantAccountPersonalData>();
-
+        services.AddModuleData<Elocaro.Domain.Finance.Dunning>(AppModule.Dunning);
         return services;
     }
 }

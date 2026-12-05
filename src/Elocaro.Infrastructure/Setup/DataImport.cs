@@ -205,7 +205,7 @@ internal sealed class DataImport(
             {
                 tenant = $"{line.FirstName} {line.LastName}".Trim();
                 existingPerson = existingPeople.FirstOrDefault(p => Matches(p, line))?.Id;
-                var personKey = string.IsNullOrWhiteSpace(line.Email) ? Key(tenant) : Key(line.Email);
+                var personKey = PersonKey(line);
                 if (existingPerson is not null)
                 {
                     actions.Add("Mieter vorhanden");
@@ -214,6 +214,10 @@ internal sealed class DataImport(
                 {
                     actions.Add("Mieter neu");
                     newPerson = true;
+                    if (SharedEmail(line, existingPeople, lines) is { } other)
+                    {
+                        actions.Add($"E-Mail auch bei „{other}“, wird als eigene Person angelegt");
+                    }
                 }
                 else
                 {
@@ -279,11 +283,35 @@ internal sealed class DataImport(
         plans.Count(p => p.NewProperty), plans.Count(p => p.NewUnit), plans.Count(p => p.NewPerson), plans.Count(p => p.NewLease), plans.Count(p => p.Balance),
         plans.Count(p => p.Actions.Any(a => a.EndsWith("vorhanden", StringComparison.Ordinal))));
 
+    // A shared e-mail address (couples, families) does not make two names one person.
     private static bool Matches(PersonRef person, ImportLine line) =>
-        !string.IsNullOrWhiteSpace(line.Email) && !string.IsNullOrWhiteSpace(person.Email)
-            ? string.Equals(person.Email, line.Email, StringComparison.OrdinalIgnoreCase)
-            : string.Equals(person.LastName, line.LastName, StringComparison.OrdinalIgnoreCase)
-              && string.Equals(person.FirstName ?? "", line.FirstName ?? "", StringComparison.OrdinalIgnoreCase);
+        SameName(person.FirstName, person.LastName, line)
+        && (string.IsNullOrWhiteSpace(line.Email) || string.IsNullOrWhiteSpace(person.Email) || string.Equals(person.Email, line.Email, StringComparison.OrdinalIgnoreCase));
+
+    private static bool SameName(string? firstName, string? lastName, ImportLine line) =>
+        string.Equals(lastName, line.LastName, StringComparison.OrdinalIgnoreCase)
+        && string.Equals(firstName ?? "", line.FirstName ?? "", StringComparison.OrdinalIgnoreCase);
+
+    private static string PersonKey(ImportLine line) => Key($"{line.FirstName} {line.LastName}") + "|" + Key(line.Email ?? "");
+
+    /// <summary>Another person (stored or further up in the file) who has the row's e-mail address under a different name.</summary>
+    private static string? SharedEmail(ImportLine line, IReadOnlyList<PersonRef> stored, IReadOnlyList<ImportLine> lines)
+    {
+        if (string.IsNullOrWhiteSpace(line.Email))
+        {
+            return null;
+        }
+
+        bool Shares(string? email) => string.Equals(email, line.Email, StringComparison.OrdinalIgnoreCase);
+        if (stored.FirstOrDefault(p => Shares(p.Email) && !SameName(p.FirstName, p.LastName, line)) is { } person)
+        {
+            return $"{person.FirstName} {person.LastName}".Trim();
+        }
+
+        return lines.TakeWhile(l => l != line).FirstOrDefault(l => l.HasTenant && Shares(l.Email) && !SameName(l.FirstName, l.LastName, line)) is { } above
+            ? $"{above.FirstName} {above.LastName}".Trim()
+            : null;
+    }
 
     /// <summary>Deposit paid in: the column "Kaution eingegangen", or without it the whole agreed deposit (a stock taken over has usually been paid).</summary>
     private static decimal? DepositReceivedOf(ImportLine line) => line.DepositReceived ?? line.Deposit;
@@ -348,7 +376,7 @@ internal sealed class DataImport(
                 continue;
             }
 
-            var personKey = string.IsNullOrWhiteSpace(line.Email) ? Key($"{line.FirstName} {line.LastName}".Trim()) : Key(line.Email);
+            var personKey = PersonKey(line);
             var personId = plan.PersonId ?? (personIds.TryGetValue(personKey, out var known) ? known : Guid.Empty);
             if (personId == Guid.Empty)
             {

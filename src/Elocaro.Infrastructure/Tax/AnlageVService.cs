@@ -19,13 +19,13 @@ internal sealed class AnlageVService(
     ILoanService loans,
     IMaintenanceService maintenance) : IAnlageVService
 {
-    public Task<AnlageVReport?> GetAsync(Guid propertyId, int year, bool surplusForecastPositive = false, CancellationToken cancellationToken = default) =>
+    public Task<AnlageVReport?> GetAsync(Guid propertyId, int year, bool? surplusForecastPositive = null, CancellationToken cancellationToken = default) =>
         BuildAsync(propertyId, year, surplusForecastPositive, null, cancellationToken);
 
-    public Task<AnlageVReport?> GetForOwnerAsync(Guid propertyId, int year, Guid ownerPersonId, bool surplusForecastPositive = false, CancellationToken cancellationToken = default) =>
+    public Task<AnlageVReport?> GetForOwnerAsync(Guid propertyId, int year, Guid ownerPersonId, bool? surplusForecastPositive = null, CancellationToken cancellationToken = default) =>
         BuildAsync(propertyId, year, surplusForecastPositive, ownerPersonId, cancellationToken);
 
-    private async Task<AnlageVReport?> BuildAsync(Guid propertyId, int year, bool surplusForecastPositive, Guid? ownerPersonId, CancellationToken cancellationToken)
+    private async Task<AnlageVReport?> BuildAsync(Guid propertyId, int year, bool? requestedForecast, Guid? ownerPersonId, CancellationToken cancellationToken)
     {
         var name = await db.Set<Property>().AsNoTracking().Where(o => o.Id == propertyId).Select(o => o.Name).SingleOrDefaultAsync(cancellationToken);
         if (name is null)
@@ -77,7 +77,9 @@ internal sealed class AnlageVService(
         }
 
         var lines = (await GetMappingAsync(year, cancellationToken)).ToDictionary(m => m.Category, m => m.LineNumber);
-        var localRent = await db.Set<LocalRent>().AsNoTracking().Where(m => m.PropertyId == propertyId && m.TaxYear == year).Select(m => (decimal?)m.AnnualRent).SingleOrDefaultAsync(cancellationToken);
+        var comparison = await db.Set<LocalRent>().AsNoTracking().SingleOrDefaultAsync(m => m.PropertyId == propertyId && m.TaxYear == year, cancellationToken);
+        var localRent = comparison?.AnnualRent;
+        var surplusForecastPositive = requestedForecast ?? comparison?.SurplusForecastPositive ?? false;
         var rent = postings.Where(p => p.Category is AnlageVCategory.BaseRent or AnlageVCategory.AllocatedCosts).Sum(p => p.Amount);
         decimal? percent = localRent is { } reference ? Math.Round(rent / reference * 100m, 1, MidpointRounding.AwayFromZero) : null;
         if (AnlageVCalculator.ReducedRentHint(percent, surplusForecastPositive) is { } hint)
@@ -88,7 +90,7 @@ internal sealed class AnlageVService(
         var share = AnlageVCalculator.DeductibleShare(percent, surplusForecastPositive);
         if (ownerPersonId is not { } ownerId)
         {
-            return new AnlageVReport(propertyId, name, year, AnlageVCalculator.Calculate(postings, lines, share), warnings, localRent, percent);
+            return new AnlageVReport(propertyId, name, year, AnlageVCalculator.Calculate(postings, lines, share), warnings, localRent, percent) { SurplusForecastPositive = surplusForecastPositive };
         }
 
         // The cheap-letting test above looks at the whole property; the owner's amounts are the shares of the totals.
@@ -101,17 +103,21 @@ internal sealed class AnlageVService(
 
         var fraction = ownerShare / 100m;
         var scaled = postings.Select(p => p with { Amount = Math.Round(p.Amount * fraction, 2, MidpointRounding.AwayFromZero) }).Where(p => p.Amount != 0m).ToList();
-        warnings.Insert(0, $"Anteil des Eigentümers: {ownerShare:0.####} % aller Beträge des Objekts. Die Beträge sind je Buchung auf den Cent gerundet; die Summe aller Eigentümer kann um wenige Cent vom Gesamtwert abweichen.");
+        var ownerNotes = new List<string> { $"Anteil des Eigentümers: {ownerShare:0.####} % aller Beträge des Objekts. Die Beträge sind je Buchung auf den Cent gerundet; die Summe aller Eigentümer kann um wenige Cent vom Gesamtwert abweichen." };
         if (owners.Where(o => o.PersonId == ownerId).Any(o => (o.ValidFrom is { } f && f.Year == year && f > new DateOnly(year, 1, 1)) || (o.ValidTo is { } t && t.Year == year && t < new DateOnly(year, 12, 31))))
         {
-            warnings.Add("Der Anteil hat sich im Jahr geändert; angesetzt ist der nach Tagen gewichtete Durchschnitt. Ob stattdessen die Beträge nach dem Zeitpunkt aufzuteilen sind, klärt der Steuerberater.");
+            ownerNotes.Add("Der Anteil hat sich im Jahr geändert; angesetzt ist der nach Tagen gewichtete Durchschnitt. Ob stattdessen die Beträge nach dem Zeitpunkt aufzuteilen sind, klärt der Steuerberater.");
         }
+
+        warnings.InsertRange(0, ownerNotes);
 
         var ownerName = await db.Set<Elocaro.Domain.People.Person>().AsNoTracking().Where(p => p.Id == ownerId).Select(p => p.DisplayName).SingleAsync(cancellationToken);
         return new AnlageVReport(propertyId, name, year, AnlageVCalculator.Calculate(scaled, lines, share), warnings, localRent is { } fullRent ? Math.Round(fullRent * fraction, 2, MidpointRounding.AwayFromZero) : null, percent)
         {
             OwnerName = ownerName,
             OwnerSharePercent = ownerShare,
+            SurplusForecastPositive = surplusForecastPositive,
+            OwnerNotes = ownerNotes,
         };
     }
 
@@ -141,6 +147,18 @@ internal sealed class AnlageVService(
             }
 
             await db.SaveChangesAsync(cancellationToken);
+            return propertyId;
+        });
+
+    public Task<Result> SaveForecastAsync(Guid propertyId, int year, bool positive, CancellationToken cancellationToken = default) =>
+        Command.ExecuteAsync(async () =>
+        {
+            if (await db.Set<LocalRent>().SingleOrDefaultAsync(m => m.PropertyId == propertyId && m.TaxYear == year, cancellationToken) is { } stored)
+            {
+                stored.SurplusForecastPositive = positive;
+                await db.SaveChangesAsync(cancellationToken);
+            }
+
             return propertyId;
         });
 
@@ -246,6 +264,12 @@ internal sealed class AnlageVService(
         if (modernisation > 0)
         {
             warnings.Add($"{modernisation} bezahlte(r) Beleg(e) der Kostenart „Modernisierung / Herstellungskosten“ stehen weder hier noch in der AfA. Bitte die Kosten unter AfA als nachträgliche Herstellungskosten erfassen.");
+        }
+
+        var vacancy = rows.Count(r => r.CostType == "leerstand" && r.PaidOn?.Year == year);
+        if (vacancy > 0)
+        {
+            warnings.Add($"{vacancy} bezahlte Position(en) der Kostenart „Kosten bei Leerstand“ sind nicht enthalten. Sind es abziehbare Werbungskosten (die Vermietungsabsicht besteht fort), erfassen Sie sie unter der passenden Kostenart.");
         }
 
         var postings = new List<AnlageVPosting>();

@@ -62,6 +62,22 @@ internal sealed class ModuleStateService(IServiceScopeFactory scopes, TimeProvid
         usage = await CountUsageAsync(scope.ServiceProvider, cancellationToken);
     }
 
+    public async Task<IReadOnlyDictionary<AppModule, int>> CountDataAsync(CancellationToken cancellationToken = default)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        var result = new Dictionary<AppModule, int>();
+        foreach (var source in scope.ServiceProvider.GetServices<IModuleDataSource>())
+        {
+            var count = await source.CountAsync(cancellationToken);
+            if (count > 0)
+            {
+                result[source.Module] = result.GetValueOrDefault(source.Module) + count;
+            }
+        }
+
+        return result;
+    }
+
     public async Task SaveAsync(IEnumerable<AppModule> enabled, bool completeSetup, IEnumerable<AppOption>? options = null, CancellationToken cancellationToken = default)
     {
         var selection = ModuleCatalog.WithRequirements(enabled);

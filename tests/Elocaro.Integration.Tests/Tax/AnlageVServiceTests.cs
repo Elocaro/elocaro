@@ -115,10 +115,12 @@ public class AnlageVServiceTests(PostgresFixture postgres) : IAsyncLifetime
     public async Task A_paid_modernisation_receipt_is_reported_as_missing_instead_of_vanishing_silently()
     {
         await AddReceiptAsync("modernisierung", 5_000m, new DateOnly(2026, 4, 1));
+        await AddReceiptAsync("leerstand", 120m, new DateOnly(2026, 4, 2));
 
         var report = await ReportAsync(2026);
 
         Assert.Contains(report.Warnings, w => w.Contains("Modernisierung", StringComparison.Ordinal) && w.Contains("AfA", StringComparison.Ordinal));
+        Assert.Contains(report.Warnings, w => w.Contains("Leerstand", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -172,6 +174,21 @@ public class AnlageVServiceTests(PostgresFixture postgres) : IAsyncLifetime
         var withForecast = (await other.ServiceProvider.GetRequiredService<IAnlageVService>().GetAsync(propertyId, 2026, true, Ct))!;
         Assert.Equal(0m, withForecast.Result.Reduction);
         Assert.Contains(withForecast.Warnings, w => w.Contains("Totalüberschussprognose", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task The_surplus_forecast_is_saved_with_the_local_rent_and_used_by_default()
+    {
+        await using var scope = environment.Services.CreateAsyncScope();
+        var service = scope.ServiceProvider.GetRequiredService<IAnlageVService>();
+        Validate(await service.SaveForecastAsync(propertyId, 2026, true, Ct));
+        Assert.False((await service.GetAsync(propertyId, 2026, cancellationToken: Ct))!.SurplusForecastPositive);
+
+        Validate(await service.SaveLocalRentAsync(propertyId, 2026, 2_800m, Ct));
+        Validate(await service.SaveForecastAsync(propertyId, 2026, true, Ct));
+
+        Assert.True((await service.GetAsync(propertyId, 2026, cancellationToken: Ct))!.SurplusForecastPositive);
+        Assert.False((await service.GetAsync(propertyId, 2026, false, Ct))!.SurplusForecastPositive);
     }
 
     [Fact]

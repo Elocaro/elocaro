@@ -136,6 +136,7 @@ else
     private AnlageVReport? previous;
     private int year;
     private bool forecast;
+    private bool? chosenForecast; // from the query or the checkbox; null: as saved for the year
     private decimal? localRent;
     private bool loaded;
     private Guid? ownerId;
@@ -157,7 +158,7 @@ else
     protected override async Task OnInitializedAsync()
     {
         year = InitialYear ?? Elocaro.Domain.Common.GermanTime.Today(Clock.GetUtcNow()).Year - 1;
-        forecast = InitialForecast ?? false;
+        chosenForecast = InitialForecast;
         if (InitialOwner is { } wanted)
         {
             await LoadOwnersAsync();
@@ -183,6 +184,7 @@ else
     private async Task OnYearChanged(int value)
     {
         year = value;
+        chosenForecast = null;
         await LoadAsync();
     }
 
@@ -194,7 +196,13 @@ else
 
     private async Task OnForecastChanged(bool value)
     {
-        forecast = value;
+        chosenForecast = value;
+        var result = await Admin.SaveForecastAsync(PropertyId, year, value);
+        if (!result.Succeeded)
+        {
+            Notify.Error(string.Join(" ", result.Errors));
+        }
+
         await LoadAsync();
     }
 
@@ -207,16 +215,17 @@ else
         try
         {
             ownerWithoutShare = null;
-            report = ownerId is { } person ? await Admin.GetForOwnerAsync(PropertyId, year, person, forecast) : null;
+            report = ownerId is { } person ? await Admin.GetForOwnerAsync(PropertyId, year, person, chosenForecast) : null;
             if (ownerId is { } missing && report is null)
             {
                 ownerWithoutShare = ownerChoices.FirstOrDefault(o => o.PersonId == missing)?.Name ?? "Die gewählte Person";
             }
 
-            report ??= await Admin.GetAsync(PropertyId, year, forecast);
+            report ??= await Admin.GetAsync(PropertyId, year, chosenForecast);
+            forecast = report?.SurplusForecastPositive ?? chosenForecast ?? false;
             previous = ownerId is { } earlierOwner && ownerWithoutShare is null
-                ? await Admin.GetForOwnerAsync(PropertyId, year - 1, earlierOwner, forecast) ?? await Admin.GetAsync(PropertyId, year - 1, forecast)
-                : await Admin.GetAsync(PropertyId, year - 1, forecast);
+                ? await Admin.GetForOwnerAsync(PropertyId, year - 1, earlierOwner, chosenForecast) ?? await Admin.GetAsync(PropertyId, year - 1, chosenForecast)
+                : await Admin.GetAsync(PropertyId, year - 1, chosenForecast);
             localRent = report?.LocalRent;
             loaded = true;
         }
@@ -229,6 +238,11 @@ else
     private async Task SaveLocalRentAsync()
     {
         var result = await Admin.SaveLocalRentAsync(PropertyId, year, localRent);
+        if (result.Succeeded)
+        {
+            result = await Admin.SaveForecastAsync(PropertyId, year, forecast);
+        }
+
         if (result.Succeeded)
         {
             Notify.Success("Die ortsübliche Miete wurde gespeichert.");
