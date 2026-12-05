@@ -1213,7 +1213,7 @@ main p a, main .help a, main .small a, .message a { text-decoration: underline; 
 .segment-bar > span { min-width: 3px; }
 
 /* Process track: where a process stands */
-.process-track { --mark: 1.75rem; display: flex; margin: 0 0 var(--spacing); padding: 0; list-style: none; overflow-wrap: anywhere; }
+.process-track { --mark: 1.75rem; display: flex; margin: 0 0 var(--spacing); padding: 0; list-style: none; overflow-wrap: anywhere; hyphens: auto; }
 .process-step { position: relative; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 0.25rem; padding-right: 0.75rem; }
 .process-step:not(:last-child)::after { content: ""; position: absolute; top: calc(var(--mark) / 2 - 1px); left: var(--mark); right: 0; height: 2px; background: var(--md-outline-variant); }
 .process-step.is-done:not(:last-child)::after { background: var(--md-primary); }
@@ -1223,19 +1223,19 @@ main p a, main .help a, main .small a, .message a { text-decoration: underline; 
 .is-current > .process-mark { border: 0.45rem solid var(--md-primary); }
 .is-unknown > .process-mark { border-style: dashed; }
 .process-text { display: flex; flex-direction: column; gap: 0.1rem; min-width: 0; font-size: 0.9rem; }
-.process-text a { display: inline-flex; align-items: center; min-height: 2.75rem; margin-block: -0.75rem; }
+.process-text a { display: block; box-sizing: border-box; min-height: 2.75rem; padding-block: 0.7rem; margin-block: -0.7rem; } /* the padding enlarges the touch target without moving the text, also over several lines */
 .process-title { color: var(--md-on-surface-variant); }
 .is-current .process-text > :first-child { font-weight: 600; color: var(--md-on-surface); }
 .is-done .process-title { color: var(--md-on-surface); }
 .process-track.is-compact { flex-direction: column; margin: 0; }
 .process-track.is-compact .process-step { flex: none; flex-direction: row; gap: 0.75rem; min-height: 3.25rem; padding: 0 0 0.75rem; }
 .process-track.is-compact .process-step:not(:last-child)::after { top: var(--mark); bottom: 0; left: calc(var(--mark) / 2 - 1px); right: auto; width: 2px; height: auto; }
-.process-track.is-compact .process-text a { margin-block: -0.5rem 0; }
+.process-track.is-compact .process-text a { margin-block: -0.5rem -0.7rem; }
 @media (max-width: 899px) {
     .process-track { flex-direction: column; }
     .process-step { flex: none; flex-direction: row; gap: 0.75rem; min-height: 3.25rem; padding: 0 0 0.75rem; }
     .process-step:not(:last-child)::after { top: var(--mark); bottom: 0; left: calc(var(--mark) / 2 - 1px); right: auto; width: 2px; height: auto; }
-    .process-text a { margin-block: -0.5rem 0; }
+    .process-text a { margin-block: -0.5rem -0.7rem; }
 }
 @media print { .process-track, .meter, .segment-bar, .tone-primary, .tone-tertiary, .tone-success, .tone-warning, .tone-error, .tone-neutral { print-color-adjust: exact; -webkit-print-color-adjust: exact; } }
 @media (forced-colors: active) {
