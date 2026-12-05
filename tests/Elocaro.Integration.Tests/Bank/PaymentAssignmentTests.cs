@@ -201,8 +201,10 @@ public class PaymentAssignmentTests(PostgresFixture postgres) : IAsyncLifetime
         Assert.Equal((300.50m, 300.50m, 0m), (receipt.Data.Gross, receipt.Allocated, receipt.Open));
         Assert.Equal(new DateOnly(2026, 3, 5), receipt.Data.PaidOn);
         Assert.Equal("Stadtwerke Musterstadt", receipt.Supplier);
-        Assert.Equal([200.33m, 100.17m], receipt.Items.Select(p => p.Amount));
-        Assert.Equal([true, false], receipt.Items.Select(p => p.Allocable));
+        // Items of one booking carry the same time, their order is not defined.
+        var items = receipt.Items.OrderByDescending(p => p.Amount).ToList();
+        Assert.Equal([200.33m, 100.17m], items.Select(p => p.Amount));
+        Assert.Equal([true, false], items.Select(p => p.Allocable));
 
         // "Zahlungen ohne Beleg": the new receipt has no file yet
         var without = await WithAsync<IBankService, IReadOnlyList<TransactionRow>>(b => b.TransactionsAsync(new TransactionQuery(WithoutReceipt: true), Ct));

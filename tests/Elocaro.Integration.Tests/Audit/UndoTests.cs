@@ -124,7 +124,7 @@ public class UndoTests(PostgresFixture postgres) : IAsyncLifetime
         var check = await CheckAsync("IBAN");
 
         Assert.False(check.CanUndo);
-        Assert.Contains("BankDetails", check.Reason);
+        Assert.Contains("Bankverbindung", check.Reason);
     }
 
     [Fact]
