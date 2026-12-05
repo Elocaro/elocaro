@@ -44,12 +44,13 @@ var result = w.Preview.Result;
     <Notice Level="@(deadline.Level >= DeadlineLevel.Warning ? NoticeLevel.Error : NoticeLevel.Info)" id="deadline">
         @if (deadline.Level == DeadlineLevel.Expired)
         {
-            <text><strong>Frist verstrichen:</strong> Die Abrechnung hätte spätestens am @Format.Date(deadline.Deadline) bei den Mietern sein müssen (§ 556 Abs. 3 BGB). Nachforderungen sind ausgeschlossen, Guthaben bleiben fällig.</text>
+            <text><strong>Frist verstrichen:</strong> Die Abrechnung hätte spätestens am @Format.Date(deadline.Deadline) bei den Mietern sein müssen (§ 556 Abs. 3 BGB). Nachforderungen sind ausgeschlossen (außer Sie haben die Verspätung nicht zu vertreten), Guthaben müssen erstattet werden.</text>
         }
         else
         {
             <text><strong>Frist:</strong> Die Abrechnung muss spätestens am @Format.Date(deadline.Deadline) bei den Mietern sein (§ 556 Abs. 3 BGB), noch @deadline.Days Tage.</text>
         }
+        <DeadlineDayOffHint Deadline="deadline.Deadline" />
         <p class="small">
             @if (w.ReminderDismissed)
             {

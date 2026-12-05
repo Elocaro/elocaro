@@ -17,6 +17,12 @@ public static class StatementDeadline
         return end.AddYears(1);
     }
 
+    /// <summary>
+    /// The deadline ends on a Saturday, Sunday or nationwide holiday. § 193 BGB may then move it to the next working day;
+    /// the date shown stays unchanged so nobody relies on the extension.
+    /// </summary>
+    public static bool EndsOnDayOff(DateOnly deadline) => !WorkingDays.IsWorkingDay(deadline);
+
     /// <summary>Day from which the reminder is shown (1 October of the following year for a calendar year).</summary>
     public static DateOnly ReminderFrom(Period billingPeriod)
     {

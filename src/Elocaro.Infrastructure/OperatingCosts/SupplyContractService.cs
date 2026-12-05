@@ -68,6 +68,7 @@ internal sealed class SupplyContractService(ElocaroDbContext db) : ISupplyContra
                 throw new RuleViolationException("Alle gewählten Zähler müssen die gewählte Zählerart haben.");
             }
 
+            await RejectDuplicateAsync(propertyId, null, input, cancellationToken);
             var contract = new SupplyContract(propertyId, input.Name, input.Supplier, input.CostType, input.MeterType, input.Basis, input.PriceUnit, input.MeterIds, input.HeatingKind, input.Deviation);
             contract.UnitMeters = input.UnitMeters;
             Tariff(contract, input.Tariff);
@@ -92,11 +93,24 @@ internal sealed class SupplyContractService(ElocaroDbContext db) : ISupplyContra
                 throw new RuleViolationException("Alle gewählten Zähler müssen die gewählte Zählerart haben.");
             }
 
+            await RejectDuplicateAsync(contract.PropertyId, contract.Id, input, cancellationToken);
             contract.Update(input.Name, input.Supplier, input.CostType, input.MeterType, input.Basis, input.PriceUnit, input.MeterIds, input.HeatingKind, input.Deviation);
             contract.UnitMeters = input.UnitMeters;
             await db.SaveChangesAsync(cancellationToken);
             return contract.Id;
         });
+
+    // Two contracts for the same cost type on the same meter would charge the consumption twice.
+    private async Task RejectDuplicateAsync(Guid propertyId, Guid? contractId, SupplyContractInput input, CancellationToken cancellationToken)
+    {
+        var others = await db.Set<SupplyContract>().AsNoTracking()
+            .Where(c => c.PropertyId == propertyId && c.Id != contractId && c.CostType == input.CostType && c.HeatingKind == input.HeatingKind)
+            .ToListAsync(cancellationToken);
+        if (others.FirstOrDefault(c => c.MeterIds.Intersect(input.MeterIds).Any()) is { } existing)
+        {
+            throw new RuleViolationException($"Für diese Kostenart gibt es mit diesem Zähler bereits den Versorgungsvertrag „{existing.Name}“. Neue Preise erfassen Sie dort als neuen Tarif.");
+        }
+    }
 
     public Task<Result> UpdateTariffAsync(Guid contractId, Guid tariffId, SupplyTariffInput input, CancellationToken cancellationToken = default) =>
         Command.ExecuteAsync(async () =>

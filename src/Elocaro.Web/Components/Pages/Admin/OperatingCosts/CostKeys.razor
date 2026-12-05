@@ -39,6 +39,9 @@ else
 
 <section>
     <h2>Gültig am @Format.Date(overview.Day)</h2>
+    <div class="form-row search-bar" role="search">
+        <AppDateField Value="day" ValueChanged="OnDayChanged" Label="Stichtag" Clearable="false" Hint="Die Abrechnung eines Kalenderjahres zeigt den Stand zum 31.12." />
+    </div>
     <div class="table-wrapper">
         <table class="data-table" id="cost-keys">
             <thead><tr><th>Kostenart</th><th>Schlüssel</th><th>Vorwegabzug</th><th></th></tr></thead>
@@ -53,8 +56,8 @@ else
                         }
                         else if (row.Current is { } current)
                         {
-                            <td>@KeyText(current) <span class="small">ab @Format.Date(current.Validity.From)@(row.History.Count > 1 ? $" · {row.History.Count} Stände" : "")</span></td>
-                            <td data-label="Vorwegabzug">@PreDeduction(current)</td>
+                            <td>@CostKeyText.Key(current) <span class="small">ab @Format.Date(current.Validity.From)@(row.History.Count > 1 ? $" · {row.History.Count} Stände" : "")</span></td>
+                            <td data-label="Vorwegabzug">@CostKeyText.PreDeduction(current)</td>
                             <td class="row-actions">
                                 <MudButton Variant="Variant.Text" Color="Color.Primary" OnClick="@(() => gate.RunAsync(() => SetAsync(row.CostType)))" aria-label="@($"Schlüssel ändern: {row.Name}")" Disabled="@gate.Busy">Ändern</MudButton>
                                 <MudButton Variant="Variant.Text" OnClick="@(() => gate.RunAsync(() => EndAsync(row.CostType)))" aria-label="@($"Schlüssel beenden: {row.Name}")" Disabled="@gate.Busy">Beenden</MudButton>
@@ -62,7 +65,7 @@ else
                         }
                         else
                         {
-                            <td colspan="2" class="small">@(row.History.Count > 0 ? $"beendet / noch nicht gültig, es gilt die Wohnfläche · {row.History.Count} Stände" : "kein Schlüssel (Standard: Wohnfläche)")</td>
+                            <td colspan="2" class="small">@(row.History.Count > 0 ? $"an diesem Tag kein Schlüssel, es gilt die Wohnfläche · {row.History.Count} Stände" : "kein Schlüssel (Standard: Wohnfläche)")</td>
                             <td class="row-actions"><MudButton Variant="Variant.Text" Color="Color.Primary" OnClick="@(() => gate.RunAsync(() => SetAsync(row.CostType)))" aria-label="@($"Schlüssel festlegen: {row.Name}")" Disabled="@gate.Busy">Festlegen</MudButton></td>
                         }
                     </tr>
@@ -147,11 +150,13 @@ else
     private SubtypeInput Subtype { get; set; } = new();
     private readonly Dictionary<Guid, SharedFlatBilling> flatModes = [];
     private bool loaded;
+    private DateOnly? day;
 
     protected override async Task OnInitializedAsync()
     {
         var today = GermanTime.Today(Clock.GetUtcNow());
         Rule = new() { From = today };
+        day = today;
         await LoadAsync();
         if (overview is not null)
         {
@@ -172,13 +177,19 @@ else
 
     private async Task LoadAsync()
     {
-        overview = await Allocation.GetAsync(PropertyId, GermanTime.Today(Clock.GetUtcNow()));
+        overview = await Allocation.GetAsync(PropertyId, day ?? GermanTime.Today(Clock.GetUtcNow()));
         subtypes = await Subtypes.ListAsync();
         flatModes.Clear();
         foreach (var flat in overview?.SharedFlats ?? [])
         {
             flatModes[flat.UnitId] = flat.Mode;
         }
+    }
+
+    private Task OnDayChanged(DateOnly? value)
+    {
+        day = value;
+        return gate.RunAsync(LoadAsync);
     }
 
     private string CostTypeName(string? costType)
@@ -286,20 +297,6 @@ else
         await LoadAsync();
         return result.Succeeded;
     }
-
-    private static string KeyText(CostRuleView rule) => rule.Key switch
-    {
-        AllocationKey.Consumption => $"Verbrauch ({Labels.From(rule.MeterType ?? MeterType.ColdWater)})",
-        AllocationKey.FixedPercent => "Fester Prozentsatz: " + string.Join(", ", rule.Shares.Select(a => $"{a.UnitName} {Format.Number(a.Percent)} %")),
-        _ => Labels.From(rule.Key),
-    };
-
-    private static string PreDeduction(CostRuleView rule) =>
-        rule.PreDeductionPercent is { } percent ? $"{Format.Number(percent)} %{Note(rule)}"
-        : rule.PreDeductionAmount is { } amount ? $"{Format.Money(amount)} / Jahr{Note(rule)}"
-        : "";
-
-    private static string Note(CostRuleView rule) => rule.PreDeductionNote is { } note ? $" ({note})" : "";
 
     private sealed class EndInput
     {

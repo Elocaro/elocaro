@@ -35,6 +35,16 @@ public class StatementDeadlineTests
         }
     }
 
+    [Theory]
+    [InlineData(2026, 12, 31, false)] // Thursday
+    [InlineData(2027, 7, 31, true)] // Saturday
+    [InlineData(2028, 12, 31, true)] // Sunday
+    [InlineData(2027, 5, 17, true)] // Whit Monday
+    public void Deadline_on_a_day_off_is_recognized(int year, int month, int day, bool expected)
+    {
+        Assert.Equal(expected, StatementDeadline.EndsOnDayOff(new DateOnly(year, month, day)));
+    }
+
     [Fact]
     public void Open_period_has_no_deadline()
     {

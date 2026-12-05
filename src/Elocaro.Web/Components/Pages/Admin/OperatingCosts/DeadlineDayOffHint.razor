@@ -1,0 +1,13 @@
+@* Hint when the statement deadline ends on a weekend or holiday (§ 193 BGB). *@
+@if (Elocaro.Domain.Statements.StatementDeadline.EndsOnDayOff(Deadline))
+{
+    <p class="small deadline-day-off">
+        Der @Format.Date(Deadline) ist ein Wochenende oder Feiertag. Nach § 193 BGB kann sich die Frist auf den nächsten Werktag verschieben.
+        Verlassen Sie sich nicht darauf und stellen Sie die Abrechnung vorher zu.
+    </p>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public DateOnly Deadline { get; set; }
+}

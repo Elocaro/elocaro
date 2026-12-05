@@ -350,6 +350,20 @@ public class OperatingCostServiceTests(PostgresFixture postgres) : IAsyncLifetim
             },
             Ct)));
 
+        var duplicate = await WithAsync<ISupplyContracts, Result>(s => s.CreateAsync(
+            house,
+            new SupplyContractInput
+            {
+                Name = "Wasser doppelt",
+                CostType = "betrkv-02",
+                MeterType = MeterType.ColdWater,
+                MeterIds = [main],
+                Tariff = new SupplyTariffInput { From = new DateOnly(2020, 1, 1), UnitPrice = 4m },
+            },
+            Ct));
+        Assert.False(duplicate.Succeeded);
+        Assert.Contains("„Wasser“", string.Join(" ", duplicate.Errors), StringComparison.Ordinal);
+
         var derived = await PreviewAsync();
 
         // 183 m³ × 4.00 € + 12 × 12.00 € = 876.00 €; the advance receipt (500.00 €) is not a cost.
