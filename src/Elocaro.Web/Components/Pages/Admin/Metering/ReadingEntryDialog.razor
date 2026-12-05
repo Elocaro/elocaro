@@ -31,6 +31,7 @@
             <div class="form-row">
                 <AppFileUpload Text="@(photo is null ? "Foto aufnehmen" : "Foto ersetzen")" Accept="image/*" Capture="environment" OnSelected="OnPhotoSelected" />
             </div>
+            <MeterPhotoReader MeterId="MeterId" Photo="photo" OnRead="value => data.Value = value" />
         </DialogContent>
         <DialogActions>
             <MudButton OnClick="Cancel">Abbrechen</MudButton>

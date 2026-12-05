@@ -10,6 +10,8 @@ internal static class ExtractionSchema
 
     public static readonly IReadOnlyList<string> Section35aValues = ["none", "household_service", "tradesman_service"];
 
+    public static VisionTask Task(DateOnly today) => new(SystemPrompt(today), UserPrompt, ToolName, "Records the data read from the receipt.", Schema());
+
     public static string SystemPrompt(DateOnly today)
     {
         var costTypes = string.Join('\n', CostTypes.All.Select(k => $"- {k.Key}: {k.Name}"));

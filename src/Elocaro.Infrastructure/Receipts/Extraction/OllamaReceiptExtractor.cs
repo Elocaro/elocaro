@@ -11,7 +11,7 @@ namespace Elocaro.Infrastructure.Receipts.Extraction;
 /// Provider "Ollama": a local vision model reads the pages (HTTP API <c>/api/chat</c> with a JSON schema as <c>format</c>).
 /// The documents stay on the own server or network. Ollama takes images only, PDFs have to be uploaded as photos.
 /// </summary>
-internal sealed class OllamaReceiptExtractor(HttpClient http, IOptions<ReceiptExtractionOptions> options, ILogger<OllamaReceiptExtractor> logger) : IReceiptExtractor
+internal sealed class OllamaReceiptExtractor(HttpClient http, IOptions<ReceiptExtractionOptions> options, ILogger<OllamaReceiptExtractor> logger) : IReceiptExtractor, IVisionModel
 {
     private const string ProviderName = "Ollama";
 
@@ -33,8 +33,15 @@ internal sealed class OllamaReceiptExtractor(HttpClient http, IOptions<ReceiptEx
 
     public async Task<ExtractorResult> ExtractAsync(IReadOnlyList<ExtractionDocument> documents, ExtractionContext context, CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(documents);
         ArgumentNullException.ThrowIfNull(context);
+        var answer = await AskAsync(documents, ExtractionSchema.Task(context.Today), cancellationToken);
+        return new ExtractorResult(ExtractionResponseParser.Parse(answer.Text), answer.Usage);
+    }
+
+    public async Task<VisionAnswer> AskAsync(IReadOnlyList<ExtractionDocument> documents, VisionTask task, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(documents);
+        ArgumentNullException.ThrowIfNull(task);
         if (documents.Count == 0)
         {
             throw new ExtractionException("Es gibt nichts auszulesen.");
@@ -43,7 +50,7 @@ internal sealed class OllamaReceiptExtractor(HttpClient http, IOptions<ReceiptEx
         var ollama = Options.Ollama;
         using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(ollama.BaseUrl, "api/chat"))
         {
-            Content = new StringContent(Body(documents, context).ToJsonString(), Encoding.UTF8, "application/json"),
+            Content = new StringContent(Body(documents, task).ToJsonString(), Encoding.UTF8, "application/json"),
         };
 
         using var response = await ExtractionHttp.SendAsync(http, request, ProviderName, logger, TimeSpan.FromSeconds(Options.TimeoutSeconds), cancellationToken);
@@ -52,10 +59,10 @@ internal sealed class OllamaReceiptExtractor(HttpClient http, IOptions<ReceiptEx
         var usage = new ExtractionUsage(Number(root, "prompt_eval_count"), Number(root, "eval_count"));
         ExtractionLog.Finished(logger, ProviderName, usage.InputTokens, usage.OutputTokens);
         var text = root.TryGetProperty("message", out var message) && message.TryGetProperty("content", out var content) ? content.GetString() : null;
-        return new ExtractorResult(ExtractionResponseParser.Parse(text), usage);
+        return new VisionAnswer(null, text, usage);
     }
 
-    private JsonObject Body(IReadOnlyList<ExtractionDocument> documents, ExtractionContext context)
+    private JsonObject Body(IReadOnlyList<ExtractionDocument> documents, VisionTask task)
     {
         long total = 0;
         var images = new JsonArray();
@@ -79,11 +86,11 @@ internal sealed class OllamaReceiptExtractor(HttpClient http, IOptions<ReceiptEx
         {
             ["model"] = Options.Ollama.Model,
             ["stream"] = false,
-            ["format"] = ExtractionSchema.Schema(),
+            ["format"] = task.Schema,
             ["options"] = new JsonObject { ["temperature"] = 0 },
             ["messages"] = new JsonArray(
-                new JsonObject { ["role"] = "system", ["content"] = ExtractionSchema.SystemPrompt(context.Today) },
-                new JsonObject { ["role"] = "user", ["content"] = ExtractionSchema.UserPrompt, ["images"] = images }),
+                new JsonObject { ["role"] = "system", ["content"] = task.SystemPrompt },
+                new JsonObject { ["role"] = "user", ["content"] = task.UserPrompt, ["images"] = images }),
         };
     }
 

@@ -1,0 +1,71 @@
+@using MudBlazor
+@using Elocaro.Application.Metering
+@inject IMeterPhotoReading Reader
+
+@* "Read the photo": offers to take the reading from the chosen meter photo. The value only fills the form; saving stays with the user. *@
+@if (Photo is not null && Reader.Info.Ready)
+{
+    <div class="form-row">
+        <MudButton Variant="Variant.Outlined" OnClick="@(() => gate.RunAsync(ReadAsync))" Disabled="@gate.Busy">@(gate.Busy ? "Foto wird gelesen …" : "Zählerstand aus Foto lesen")</MudButton>
+    </div>
+    <p class="small">@Reader.Info.Notice</p>
+}
+
+@if (result is not null && ReferenceEquals(Photo, read))
+{
+    @if (result.Error is not null)
+    {
+        <Notice Level="NoticeLevel.Warning">@result.Error</Notice>
+    }
+    else
+    {
+        <Notice Level="@(result.Warnings.Count > 0 ? NoticeLevel.Warning : NoticeLevel.Info)">
+            Aus dem Foto gelesen: <strong>@result.Value?.ToString("#,##0.###", System.Globalization.CultureInfo.GetCultureInfo("de-DE"))</strong>. Bitte vor dem Speichern prüfen.
+            @foreach (var warning in result.Warnings)
+            {
+                <br /><text>@warning</text>
+            }
+        </Notice>
+    }
+}
+
+@code {
+    private readonly ActionGate gate = new();
+
+    private MeterPhotoResult? result;
+    private FileSelection? read;
+
+    [Parameter, EditorRequired]
+    public Guid MeterId { get; set; }
+
+    [Parameter]
+    public FileSelection? Photo { get; set; }
+
+    [Parameter]
+    public EventCallback<decimal> OnRead { get; set; }
+
+    private async Task ReadAsync()
+    {
+        if (Photo is not { } photo)
+        {
+            return;
+        }
+
+        using var memory = new MemoryStream();
+        await using (var content = photo.Open())
+        {
+            await content.CopyToAsync(memory);
+        }
+
+        var answer = await Reader.ReadAsync(MeterId, memory.ToArray());
+        // A photo or meter chosen meanwhile makes the answer obsolete.
+        if (ReferenceEquals(Photo, photo))
+        {
+            (result, read) = (answer, photo);
+            if (answer.Value is { } value)
+            {
+                await OnRead.InvokeAsync(value);
+            }
+        }
+    }
+}

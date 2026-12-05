@@ -11,7 +11,7 @@ namespace Elocaro.Infrastructure.Receipts.Extraction;
 /// Provider "Claude": sends the pages (PDF and photos) directly to the Messages API and forces a structured answer
 /// through a tool schema. Model and base URL are configurable. The API key is read from the configuration only and is never logged.
 /// </summary>
-internal sealed class ClaudeReceiptExtractor(HttpClient http, IOptions<ReceiptExtractionOptions> options, ILogger<ClaudeReceiptExtractor> logger) : IReceiptExtractor
+internal sealed class ClaudeReceiptExtractor(HttpClient http, IOptions<ReceiptExtractionOptions> options, ILogger<ClaudeReceiptExtractor> logger) : IReceiptExtractor, IVisionModel
 {
     private const string ProviderName = "Claude API";
     private static readonly string[] SupportedTypes = ["application/pdf", .. ExtractionHttp.ImageTypes];
@@ -44,8 +44,15 @@ internal sealed class ClaudeReceiptExtractor(HttpClient http, IOptions<ReceiptEx
 
     public async Task<ExtractorResult> ExtractAsync(IReadOnlyList<ExtractionDocument> documents, ExtractionContext context, CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(documents);
         ArgumentNullException.ThrowIfNull(context);
+        var answer = await AskAsync(documents, ExtractionSchema.Task(context.Today), cancellationToken);
+        return new ExtractorResult(answer.Structured is { } input ? ExtractionResponseParser.Parse(input) : ExtractionResponseParser.Parse(answer.Text), answer.Usage);
+    }
+
+    public async Task<VisionAnswer> AskAsync(IReadOnlyList<ExtractionDocument> documents, VisionTask task, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(documents);
+        ArgumentNullException.ThrowIfNull(task);
         var info = Info;
         if (!info.Ready)
         {
@@ -60,7 +67,7 @@ internal sealed class ClaudeReceiptExtractor(HttpClient http, IOptions<ReceiptEx
         var claude = Options.Claude;
         using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(claude.BaseUrl, "v1/messages"))
         {
-            Content = new StringContent(Body(documents, context).ToJsonString(), Encoding.UTF8, "application/json"),
+            Content = new StringContent(Body(documents, task).ToJsonString(), Encoding.UTF8, "application/json"),
         };
         request.Headers.Add("x-api-key", claude.ApiKey);
         request.Headers.Add("anthropic-version", claude.ApiVersion);
@@ -77,7 +84,7 @@ internal sealed class ClaudeReceiptExtractor(HttpClient http, IOptions<ReceiptEx
                 var type = block.TryGetProperty("type", out var t) ? t.GetString() : null;
                 if (type == "tool_use" && block.TryGetProperty("input", out var input))
                 {
-                    return new ExtractorResult(ExtractionResponseParser.Parse(input), usage);
+                    return new VisionAnswer(input.Clone(), null, usage);
                 }
             }
 
@@ -85,13 +92,13 @@ internal sealed class ClaudeReceiptExtractor(HttpClient http, IOptions<ReceiptEx
             var text = string.Concat(content.EnumerateArray()
                 .Where(b => b.TryGetProperty("type", out var t) && t.GetString() == "text" && b.TryGetProperty("text", out _))
                 .Select(b => b.GetProperty("text").GetString()));
-            return new ExtractorResult(ExtractionResponseParser.Parse(text), usage);
+            return new VisionAnswer(null, text, usage);
         }
 
         throw new ExtractionException("Die Antwort der Claude API enthielt kein Ergebnis.");
     }
 
-    private JsonObject Body(IReadOnlyList<ExtractionDocument> documents, ExtractionContext context)
+    private JsonObject Body(IReadOnlyList<ExtractionDocument> documents, VisionTask task)
     {
         long total = 0;
         var blocks = new JsonArray();
@@ -120,20 +127,20 @@ internal sealed class ClaudeReceiptExtractor(HttpClient http, IOptions<ReceiptEx
             throw new ExtractionException($"Die Dateien sind zusammen größer als {Options.MaxRequestMb} MB und können nicht ausgelesen werden.");
         }
 
-        blocks.Add(new JsonObject { ["type"] = "text", ["text"] = ExtractionSchema.UserPrompt });
+        blocks.Add(new JsonObject { ["type"] = "text", ["text"] = task.UserPrompt });
         return new JsonObject
         {
             ["model"] = Options.Claude.Model,
             ["max_tokens"] = Options.Claude.MaxTokens,
             ["temperature"] = 0,
-            ["system"] = ExtractionSchema.SystemPrompt(context.Today),
+            ["system"] = task.SystemPrompt,
             ["tools"] = new JsonArray(new JsonObject
             {
-                ["name"] = ExtractionSchema.ToolName,
-                ["description"] = "Records the data read from the receipt.",
-                ["input_schema"] = ExtractionSchema.Schema(),
+                ["name"] = task.ToolName,
+                ["description"] = task.ToolDescription,
+                ["input_schema"] = task.Schema,
             }),
-            ["tool_choice"] = new JsonObject { ["type"] = "tool", ["name"] = ExtractionSchema.ToolName },
+            ["tool_choice"] = new JsonObject { ["type"] = "tool", ["name"] = task.ToolName },
             ["messages"] = new JsonArray(new JsonObject { ["role"] = "user", ["content"] = blocks }),
         };
     }

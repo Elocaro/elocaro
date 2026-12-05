@@ -93,6 +93,7 @@ else
                 <div class="form-row">
                     <AppFileUpload Text="@(photo is null ? "Foto vom Zähler" : "Foto ersetzen")" Accept="image/*" Capture="environment" OnSelected="OnPhotoSelected" />
                 </div>
+                <MeterPhotoReader @key="meter.Id" MeterId="meter.Id" Photo="photo" OnRead="value => entry.Value = value" />
                 <div class="form-row">
                     <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" Disabled="@gate.Busy">@(warnings is { Count: > 0 } ? "Trotzdem speichern & weiter" : "Speichern & weiter")</MudButton>
                     <MudButton Variant="Variant.Outlined" OnClick="() => GoTo(step + 1)">Überspringen</MudButton>

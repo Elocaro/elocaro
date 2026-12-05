@@ -1,4 +1,5 @@
 using Elocaro.Application.Admin;
+using Elocaro.Application.Metering;
 using Elocaro.Application.People;
 using Elocaro.Application.Receipts;
 using Elocaro.Application.Todos;
@@ -27,6 +28,7 @@ internal static class ReceiptsRegistration
             _ => sp.GetRequiredService<NoReceiptExtractor>(),
         });
         services.AddScoped<IReceiptExtraction, ReceiptExtraction>();
+        services.AddScoped<IMeterPhotoReading, MeterPhotoReading>();
         services.AddScoped<IReceiptImport, ReceiptImport>();
         services.AddScoped<IReceiptService, ReceiptService>();
         services.AddScoped<ReceiptInbox>();
