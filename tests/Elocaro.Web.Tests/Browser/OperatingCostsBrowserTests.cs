@@ -122,6 +122,8 @@ public class OperatingCostsBrowserTests(PostgresFixture postgres) : BrowserTestB
             }
 
             // The circuit is still alive: another change is taken over, and nothing says the connection was lost.
+            // Typing faster than the page redraws may be replaced by the redraw: the last entry waits until the page has come to rest.
+            await page.WaitForTimeoutAsync(2000);
             await EnterStartAsync(page, "01012023");
             await Assertions.Expect(page.GetByLabel("Zeitraum bis")).ToHaveValueAsync("31.12.2023");
             await Assertions.Expect(page.Locator("#components-reconnect-modal:visible, .components-reconnect-show:visible, .reconnect-failed:visible")).ToHaveCountAsync(0);
