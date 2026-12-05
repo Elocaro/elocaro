@@ -2,11 +2,16 @@
 @inject Microsoft.Extensions.Localization.IStringLocalizer<PortalTexts> L
 @inject NavigationManager Navigation
 
-@* Language of the tenant portal: a plain link (full page load, so that the cookie applies to the whole page and the live connection). *@
-<a class="language-switch" href="@Href" hreflang="@Other" lang="@Other" data-enhance-nav="false">@(Other == "en" ? "English" : "Deutsch")</a>
+@* Language of the tenant portal: a plain form post (full page load, so that the choice applies to the whole page and the live connection). *@
+<form id="portal-language" class="language-switch" method="post" action="/portal/sprache">
+    <AntiforgeryToken />
+    <input type="hidden" name="sprache" value="@Other" />
+    <input type="hidden" name="zurueck" value="@Return" />
+    <button type="submit" class="link-button" lang="@Other">@(Other == "en" ? "English" : "Deutsch")</button>
+</form>
 
 @code {
     private static string Other => System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "en" ? "de" : "en";
 
-    private string Href => $"/portal/sprache/{Other}?zurueck={Uri.EscapeDataString("/" + Navigation.ToBaseRelativePath(Navigation.Uri))}";
+    private string Return => "/" + Navigation.ToBaseRelativePath(Navigation.Uri);
 }

@@ -17,7 +17,7 @@ partial class ElocaroDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261205135241_DatevExportedBookings";
+    public override string LastMigrationId => "20261205155409_PortalLanguage";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -5962,6 +5962,14 @@ partial class ElocaroDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(100)")
                     .HasColumnName("first_name")
                     .UseCollation("german");
+
+                b.Property<string>("Language")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasMaxLength(10)
+                    .HasColumnType("character varying(10)")
+                    .HasDefaultValue("German")
+                    .HasColumnName("language");
 
                 b.Property<string>("LastName")
                     .IsRequired()

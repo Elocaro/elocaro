@@ -1751,3 +1751,4 @@ main:has([data-shell]):not(:has([data-interactive="true"])) :is(.mud-input-contr
 .navigation-pages-group:first-child > details > summary { margin-top: 0.25rem; }
 
 .language-switch { margin-left: auto; margin-right: 12px; font-size: .875rem; }
+.language-switch button { background: none; border: 0; padding: 0; min-height: 44px; font: inherit; color: var(--color-primary); cursor: pointer; }

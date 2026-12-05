@@ -17,6 +17,7 @@ internal sealed class PersonConfiguration : IEntityTypeConfiguration<Person>
         builder.Property(p => p.Company).HasMaxLength(200).UseCollation(ElocaroDbContext.GermanCollation);
         builder.Property(p => p.ContactType).HasConversion<string>().HasMaxLength(20);
         builder.Property(p => p.Occupation).HasMaxLength(100);
+        builder.Property(p => p.Language).HasConversion<string>().HasMaxLength(10).HasDefaultValue(PersonLanguage.German);
         builder.Property(p => p.Email).HasMaxLength(254);
         builder.Property(p => p.Phone).HasMaxLength(50);
         builder.Property(p => p.Mobile).HasMaxLength(50);

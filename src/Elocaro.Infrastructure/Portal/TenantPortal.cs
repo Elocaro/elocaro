@@ -286,6 +286,31 @@ internal sealed class TenantPortal(ElocaroDbContext db, IDocumentLeaseSource lea
     private static bool Same(string? current, string? requested, StringComparison comparison) =>
         string.Equals(string.IsNullOrWhiteSpace(current) ? null : current.Trim(), string.IsNullOrWhiteSpace(requested) ? null : requested.Trim(), comparison);
 
+    public async Task<PersonLanguage> LanguageAsync(ClaimsPrincipal user, CancellationToken cancellationToken = default)
+    {
+        var personIds = await PersonIdsAsync(user, cancellationToken);
+        return await db.Set<Person>().Where(p => personIds.Contains(p.Id)).OrderBy(p => p.CreatedAt).Select(p => p.Language).FirstOrDefaultAsync(cancellationToken);
+    }
+
+    public Task<Result> SetLanguageAsync(ClaimsPrincipal user, PersonLanguage language, CancellationToken cancellationToken = default) =>
+        Command.ExecuteAsync(async () =>
+        {
+            var personIds = await PersonIdsAsync(user, cancellationToken);
+            var persons = await db.Set<Person>().Where(p => personIds.Contains(p.Id)).ToListAsync(cancellationToken);
+            if (persons.Count == 0)
+            {
+                throw new RuleViolationException("Ihr Konto ist keiner Person zugeordnet.");
+            }
+
+            foreach (var person in persons)
+            {
+                person.Language = language;
+            }
+
+            await db.SaveChangesAsync(cancellationToken);
+            return persons[0].Id;
+        });
+
     public async Task MarkReadAsync(ClaimsPrincipal user, Guid fileId, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(user);

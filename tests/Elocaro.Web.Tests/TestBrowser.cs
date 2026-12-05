@@ -140,5 +140,6 @@ public sealed record Page(HttpStatusCode Status, Uri Url, Uri? RedirectLocation,
 
     public IHtmlFormElement Form(string formName) =>
         Document.Forms.FirstOrDefault(f => f.Elements.OfType<IHtmlInputElement>().Any(i => i.Name == "_handler" && i.Value == formName))
+        ?? Document.Forms.FirstOrDefault(f => f.Id == formName) // forms that post to an endpoint have no Blazor form name
         ?? throw new InvalidOperationException($"Formular '{formName}' nicht gefunden auf {Url}. Vorhanden: {string.Join(", ", Document.Forms.SelectMany(f => f.Elements.OfType<IHtmlInputElement>()).Where(i => i.Name == "_handler").Select(i => i.Value))}");
 }

@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 using Elocaro.Application.Common;
 using Elocaro.Domain.Leases;
+using Elocaro.Domain.People;
 
 namespace Elocaro.Application.Portal;
 
@@ -39,6 +40,12 @@ public interface ITenantPortal
 
     /// <summary>Stores a change request; nothing changes until an administrator approves it.</summary>
     Task<Result> RequestContactChangeAsync(ClaimsPrincipal user, ContactChangeInput input, CancellationToken cancellationToken = default);
+
+    /// <summary>The language of the portal stored for the person of the account; German without a person.</summary>
+    Task<PersonLanguage> LanguageAsync(ClaimsPrincipal user, CancellationToken cancellationToken = default);
+
+    /// <summary>Stores the language of the portal with the person of the account; takes effect without an approval.</summary>
+    Task<Result> SetLanguageAsync(ClaimsPrincipal user, PersonLanguage language, CancellationToken cancellationToken = default);
 
     /// <summary>Remembers that the tenant opened the file of a released document (first time only).</summary>
     Task MarkReadAsync(ClaimsPrincipal user, Guid fileId, CancellationToken cancellationToken = default);

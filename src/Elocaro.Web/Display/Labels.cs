@@ -266,6 +266,8 @@ public static class Labels
         _ => "–",
     };
 
+    public static string From(PersonLanguage value) => value == PersonLanguage.English ? "Englisch" : "Deutsch";
+
     public static string From(ContactType value) => value switch
     {
         ContactType.Caretaker => "Hausmeister",

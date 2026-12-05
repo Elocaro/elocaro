@@ -24,6 +24,7 @@
             <AppTextField @bind-Value="Data.Occupation" Label="Gewerk / Sparte" Hint="z. B. „Sanitär“ oder „Wasser“" />
             <AppTextField @bind-Value="Data.Mobile" Label="Mobil" Type="tel" />
             <AppDateField @bind-Value="Data.DateOfBirth" Label="Geburtsdatum" Hint="Nur wenn nötig (Datensparsamkeit)." />
+            <AppSelect @bind-Value="Data.Language" Label="Sprache im Mieterportal" Hint="Mails und Schreiben bleiben deutsch." Items="Enum.GetValues<PersonLanguage>()" Text="@(v => Labels.From(v))" />
         </div>
         <AppTextField @bind-Value="Data.Notes" Label="Notizen" Lines="3" />
 
@@ -48,5 +49,5 @@
     protected override void OnInitialized() =>
         more = Address is null
             || !string.IsNullOrWhiteSpace(Data.Title) || !string.IsNullOrWhiteSpace(Data.Company) || !string.IsNullOrWhiteSpace(Data.Occupation)
-            || !string.IsNullOrWhiteSpace(Data.Mobile) || Data.DateOfBirth is not null || !string.IsNullOrWhiteSpace(Data.Notes) || Data.ContactType != default;
+            || !string.IsNullOrWhiteSpace(Data.Mobile) || Data.DateOfBirth is not null || Data.Language != default || !string.IsNullOrWhiteSpace(Data.Notes) || Data.ContactType != default;
 }

@@ -23,6 +23,13 @@ public enum ContactType
     Other = 9,
 }
 
+/// <summary>Language a person reads the tenant portal in.</summary>
+public enum PersonLanguage
+{
+    German = 0,
+    English = 1,
+}
+
 /// <summary>
 /// Natural person or company: tenant, guarantor, caretaker, tradesperson, utility ... Addresses are time-dependent
 /// (previous address, current address, new address after move-out for delivering the statement).
@@ -68,6 +75,9 @@ public sealed class Person : Entity
     public string? Mobile { get; set; }
 
     public string? Notes { get; set; }
+
+    /// <summary>Language of the tenant portal for this person.</summary>
+    public PersonLanguage Language { get; set; }
 
     /// <summary>Linked user account (portal, service area).</summary>
     public Guid? UserId { get; set; }

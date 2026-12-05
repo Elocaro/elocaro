@@ -57,6 +57,10 @@ else
     {
         <dt>Geburtsdatum</dt><dd>@Format.Date(person.Data.DateOfBirth)</dd>
     }
+    @if (person.Data.Language != PersonLanguage.German)
+    {
+        <dt>Sprache im Mieterportal</dt><dd>@Labels.From(person.Data.Language)</dd>
+    }
     @if (person.Data.Notes is not null)
     {
         <dt>Notizen</dt><dd>@person.Data.Notes</dd>

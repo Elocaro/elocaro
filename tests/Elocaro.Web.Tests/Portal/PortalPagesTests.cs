@@ -19,6 +19,8 @@ namespace Elocaro.Web.Tests.Portal;
 
 public class PortalPagesTests(PostgresFixture postgres) : AccountTestBase(postgres)
 {
+    private const string LanguageForm = "portal-language";
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
@@ -280,30 +282,46 @@ public class PortalPagesTests(PostgresFixture postgres) : AccountTestBase(postgr
         var (tenant, own, _) = await TenantWithLeasesAsync();
         using var _ = tenant;
 
-        var english = await tenant.GetAsync($"/portal/sprache/en?zurueck=/portal/vertrag/{own}");
+        var start = await tenant.GetAsync($"/portal/vertrag/{own}");
+        var english = await tenant.SubmitAsync(start, LanguageForm, new Dictionary<string, string> { ["sprache"] = "en" });
         Assert.Equal($"/portal/vertrag/{own}", english.Path);
         Assert.Contains("Start of tenancy", english.TextWithStreaming, StringComparison.Ordinal);
         Assert.Contains("Base rent", english.TextWithStreaming, StringComparison.Ordinal);
         Assert.Contains("650,00 €", english.TextWithStreaming, StringComparison.Ordinal); // amounts keep the German format
-        Assert.Contains("Deutsch", english.TextWithStreaming, StringComparison.Ordinal);
+        Assert.Equal(PersonLanguage.English, await LanguageOfAsync("Schmidt"));
 
-        var german = await tenant.GetAsync("/portal/sprache/de?zurueck=https://example.org/");
+        // The choice is stored with the person, so another browser of the same account sees English too.
+        Assert.Contains("Welcome", (await tenant.GetAsync("/portal")).TextWithStreaming, StringComparison.Ordinal);
+
+        var german = await tenant.SubmitAsync(english, LanguageForm, new Dictionary<string, string> { ["sprache"] = "de", ["zurueck"] = "https://example.org/" });
         Assert.Equal("/portal", german.Path); // only pages of the portal are accepted as return target
         Assert.Contains("Willkommen", german.TextWithStreaming, StringComparison.Ordinal);
+        Assert.Equal(PersonLanguage.German, await LanguageOfAsync("Schmidt"));
     }
 
     [Fact]
-    public async Task The_portal_language_cookie_does_not_change_the_administration()
+    public async Task A_language_preset_by_the_administration_applies_to_the_tenant()
     {
-        var (admin, _) = await SignedInAsAsync(Roles.Admin);
-        using var _ = admin;
-        admin.Http.DefaultRequestHeaders.Add("Cookie", "elocaro.sprache=en");
+        var (tenant, _, _) = await TenantWithLeasesAsync();
+        using var _ = tenant;
 
-        var page = await admin.GetAsync("/verwaltung");
+        await App.WithScopeAsync(async sp =>
+        {
+            var db = sp.GetRequiredService<ElocaroDbContext>();
+            var id = (await db.Set<Person>().SingleAsync(p => p.LastName == "Schmidt", Ct)).Id;
+            var people = sp.GetRequiredService<IPersonService>();
+            var data = (await people.GetAsync(id, Ct))!.Data;
+            data.Language = PersonLanguage.English;
+            var result = await people.UpdateAsync(id, data, Ct);
+            Assert.True(result.Succeeded, string.Join(", ", result.Errors));
+            return id;
+        });
 
-        Assert.Equal(HttpStatusCode.OK, page.Status);
-        Assert.DoesNotContain("Skip to content", page.TextWithStreaming, StringComparison.Ordinal);
+        Assert.Contains("Welcome", (await tenant.GetAsync("/portal")).TextWithStreaming, StringComparison.Ordinal);
     }
+
+    private Task<PersonLanguage> LanguageOfAsync(string lastName) => App.WithScopeAsync(async sp =>
+        (await sp.GetRequiredService<ElocaroDbContext>().Set<Person>().SingleAsync(p => p.LastName == lastName, Ct)).Language);
 
     private async Task<(TestBrowser Browser, Guid Own, Guid Foreign)> TenantWithLeasesAsync()
     {

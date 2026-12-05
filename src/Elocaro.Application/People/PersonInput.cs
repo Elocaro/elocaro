@@ -40,6 +40,8 @@ public sealed class PersonInput
 
     [StringLength(4000)]
     public string? Notes { get; set; }
+
+    public PersonLanguage Language { get; set; }
 }
 
 public sealed class AddressInput

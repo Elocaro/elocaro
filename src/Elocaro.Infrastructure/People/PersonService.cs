@@ -320,6 +320,7 @@ internal sealed class PersonService(
         Phone = p.Phone,
         Mobile = p.Mobile,
         Notes = p.Notes,
+        Language = p.Language,
     };
 
     private static void Apply(Person p, PersonInput d)
@@ -336,6 +337,7 @@ internal sealed class PersonService(
         p.Phone = TrimToNull(d.Phone);
         p.Mobile = TrimToNull(d.Mobile);
         p.Notes = TrimToNull(d.Notes);
+        p.Language = d.Language;
     }
 
     private static string? TrimToNull(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
