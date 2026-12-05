@@ -257,7 +257,7 @@ internal sealed class PaymentAssignment(ElocaroDbContext db, IDepositBooking dep
 
         // DATEV: the export keys are bound to the payment (and claim) or the cost item; after a new assignment they would be exported a second time.
         var keys = await db.Set<DatevExportedItem>().AsNoTracking().Select(k => k.SourceKey).ToListAsync(cancellationToken);
-        var exported = payments.Count(z => keys.Any(k => k.StartsWith($"payment:{z.Id}:", StringComparison.Ordinal) || k == $"payout:{z.Id}"))
+        var exported = payments.Count(z => keys.Any(k => k.StartsWith($"payment:{z.Id}:", StringComparison.Ordinal) || k.StartsWith($"return:{z.Id}:", StringComparison.Ordinal) || k == $"payout:{z.Id}"))
             + itemIds.Count(id => keys.Contains($"cost:{id}"));
         if (exported > 0)
         {

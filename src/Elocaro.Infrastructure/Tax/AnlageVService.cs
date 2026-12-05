@@ -229,6 +229,28 @@ internal sealed class AnlageVService(
                 }
             }
 
+            foreach (var later in LaterReturns.Of(leaseCharges, leasePayments, settings.Allocation))
+            {
+                foreach (var share in later.Shares.Where(s => chargeById.ContainsKey(s.ClaimId)))
+                {
+                    var charge = chargeById[share.ClaimId];
+                    if (AnlageVCategories.ForCharge(charge.Kind, charge.Component) is not { } category)
+                    {
+                        continue;
+                    }
+
+                    if (CashBasisYear.YearOf(share.Date, charge.Due, charge.Automatic) == year)
+                    {
+                        postings.Add(new AnlageVPosting(category, share.Date, charge.Name, share.Amount, AnlageVSource.Payment, later.Original.Id, leaseId));
+                    }
+
+                    if (later.Return.Date.Year == year)
+                    {
+                        postings.Add(new AnlageVPosting(category, later.Return.Date, "Rücklastschrift: " + charge.Name, -share.Amount, AnlageVSource.Payment, later.Return.Id, leaseId));
+                    }
+                }
+            }
+
             foreach (var payout in leasePayments.Where(z => z.Amount < 0 && !z.IsReversal && z.Date.Year == year))
             {
                 postings.Add(new AnlageVPosting(AnlageVCategory.Refunds, payout.Date, payout.Purpose ?? "Auszahlung an Mieter", payout.Amount, AnlageVSource.Payment, payout.Id, leaseId));

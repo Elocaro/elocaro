@@ -241,6 +241,30 @@ internal sealed class DatevExportService(ElocaroDbContext db, TimeProvider clock
                 bookings.Add(new DatevBooking(share.Date, share.Amount, true, bank, accounts[DatevAccountKeys.Income(category)], "", charge.Name, $"payment:{share.CreditId}:{share.ClaimId}"));
             }
 
+            // A return in a later year: the payment keeps its booking, the return is booked against the same revenue account.
+            foreach (var later in LaterReturns.Of(leaseCharges, leasePayments, financeSettings.Allocation))
+            {
+                foreach (var share in later.Shares.Where(s => chargeById.ContainsKey(s.ClaimId)))
+                {
+                    var charge = chargeById[share.ClaimId];
+                    if (AnlageVCategories.ForCharge(charge.Kind, charge.Component) is not { } category)
+                    {
+                        continue;
+                    }
+
+                    var account = accounts[DatevAccountKeys.Income(category)];
+                    if (share.Date >= from && share.Date <= to)
+                    {
+                        bookings.Add(new DatevBooking(share.Date, share.Amount, true, bank, account, "", charge.Name, $"payment:{later.Original.Id}:{share.ClaimId}"));
+                    }
+
+                    if (later.Return.Date >= from && later.Return.Date <= to)
+                    {
+                        bookings.Add(new DatevBooking(later.Return.Date, share.Amount, false, bank, account, "", "Rücklastschrift: " + charge.Name, $"return:{later.Return.Id}:{share.ClaimId}"));
+                    }
+                }
+            }
+
             foreach (var payout in leasePayments.Where(p => p.Amount < 0 && !p.IsReversal && p.Date >= from && p.Date <= to))
             {
                 bookings.Add(new DatevBooking(payout.Date, -payout.Amount, false, bank, accounts[DatevAccountKeys.Income(AnlageVCategory.Refunds)], "", payout.Purpose ?? "Auszahlung an Mieter", $"payout:{payout.Id}"));

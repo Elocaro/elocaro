@@ -1,6 +1,7 @@
 using Elocaro.Application.Audit;
 using Elocaro.Application.Bank;
 using Elocaro.Application.Common;
+using Elocaro.Application.Datev;
 using Elocaro.Application.Files;
 using Elocaro.Application.Finance;
 using Elocaro.Application.Leases;
@@ -534,6 +535,31 @@ public class PaymentAssignmentTests(PostgresFixture postgres) : IAsyncLifetime
         Validate(await WithAsync<IPaymentAssignment, Result>(a => a.UnassignAsync(returned, Ct)));
         Assert.DoesNotContain(await WithAsync<ITenantAccounts, IReadOnlyList<OpenItem>>(k => k.OpenItemsAsync(Ct)), p => p.Due.Month == 1);
         Assert.Equal((3 * 770m), (await WithAsync<ITenantAccounts, TenantAccount?>(k => k.GetAsync(lease, Ct)))!.Balance);
+    }
+
+    [Fact]
+    public async Task A_return_in_the_following_year_leaves_the_payment_income_of_its_year_and_counts_negative_in_the_next()
+    {
+        var paid = await TransactionAsync(new DateOnly(2026, 3, 3), 770m, "Anna Schmidt", TenantIban, "Miete 01/26");
+        Validate(await WithAsync<IPaymentAssignment, Result>(a => a.AcceptAsync(paid, 0, Ct)));
+        var original = Assert.Single((await WithAsync<IPaymentAssignment, AssignmentOptions>(a => a.OptionsAsync(Ct))).ReversiblePayments);
+        var returned = await TransactionAsync(new DateOnly(2027, 1, 20), -775m, "Anna Schmidt", TenantIban, "RUECKLASTSCHRIFT");
+        environment.Clock.SetUtcNow(new DateTimeOffset(2027, 2, 1, 10, 0, 0, TimeSpan.Zero));
+
+        Validate(await WithAsync<IPaymentAssignment, Result>(a => a.AssignAsync(returned, [new AssignmentPartInput { ReversedPaymentId = original.Id }], Ct)));
+
+        async Task<decimal> RentAsync(int year) => (await WithAsync<IAnlageVService, AnlageVReport?>(s => s.GetAsync(house, year, false, Ct)))!
+            .Result.Income.Single(l => l.Info.Category == AnlageVCategory.BaseRent).Amount;
+        Assert.Equal(620m, await RentAsync(2026));
+        Assert.Equal(-620m, await RentAsync(2027));
+
+        async Task<DatevPreview> ExportAsync(int year) => await WithAsync<IDatevExport, DatevPreview>(d => d.PreviewAsync(new DateOnly(year, 1, 1), new DateOnly(year, 12, 31), true, Ct));
+        var before = (await ExportAsync(2026)).Bookings;
+        var after = (await ExportAsync(2027)).Bookings;
+        Assert.Equal(770m, before.Sum(b => b.Amount));
+        Assert.Equal(770m, after.Sum(b => b.Amount));
+        Assert.All(before, b => Assert.True(b.Debit));
+        Assert.All(after, b => Assert.False(b.Debit));
     }
 
     [Fact]
