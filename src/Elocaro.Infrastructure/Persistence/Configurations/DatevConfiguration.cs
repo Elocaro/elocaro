@@ -42,6 +42,8 @@ internal sealed class DatevExportedItemConfiguration : IEntityTypeConfiguration<
     {
         builder.ToTable("datev_exported_items");
         builder.Property(i => i.SourceKey).HasMaxLength(100);
+        builder.Property(i => i.AccountKey).HasMaxLength(100);
+        builder.Ignore(i => i.HasBooking);
         builder.HasOne<DatevExport>().WithMany().HasForeignKey(i => i.ExportId).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(i => i.SourceKey).IsUnique().HasFilter("NOT deleted");
     }

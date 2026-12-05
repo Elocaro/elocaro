@@ -17,6 +17,7 @@
         <details class="explain">
             <summary>Was der Export liefert</summary>
             <p class="help">Der DATEV-Export liefert Ihrem Steuerberater die Buchungen des Zeitraums in einer Datei, die DATEV direkt einlesen kann. Beim ersten Mal tragen Sie unter „Einrichtung“ die Nummern ein, die Ihnen der Steuerberater nennt.</p>
+            <p class="help">Jede Buchung geht nur einmal an den Steuerberater. Wurde eine exportierte Buchung seitdem geändert oder entfernt, nimmt der nächste Export des Zeitraums sie mit einer Stornobuchung zurück und liefert den neuen Stand.</p>
         </details>
 
         <MudTabs Elevation="0" Rounded="false" TabPanelsClass="mt-4" Class="detail-tabs" KeepPanelsAlive="true" @bind-ActivePanelIndex="tab">
@@ -57,7 +58,7 @@
 
                         @if (preview.AlreadyExported > 0)
                         {
-                            <p class="small">@preview.AlreadyExported Buchung(en) stecken schon in einem früheren Export und werden übersprungen.</p>
+                            <p class="small">@preview.AlreadyExported Buchung(en) stecken unverändert in einem früheren Export und werden übersprungen.</p>
                         }
 
                         @if (preview.Bookings.Count == 0)

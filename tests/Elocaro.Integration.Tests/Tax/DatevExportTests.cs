@@ -12,6 +12,7 @@ using Elocaro.Domain.Receipts;
 using Elocaro.Domain.Tax;
 using Elocaro.Infrastructure.Persistence;
 using Elocaro.Integration.Tests.Infrastructure;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Elocaro.Integration.Tests.Tax;
@@ -145,6 +146,54 @@ public class DatevExportTests(PostgresFixture postgres) : IAsyncLifetime
         Validate(await With(d => d.ExportAsync(Start, End, false, true, "Admin", Ct)));
         Assert.Equal(2, (await With(d => d.ExportsAsync(Ct))).Count);
         Assert.Empty((await With(d => d.PreviewAsync(Start, End, false, Ct))).Bookings);
+    }
+
+    [Fact]
+    public async Task Changed_and_removed_bookings_are_reversed_by_the_next_export_and_a_new_mapping_alone_is_no_change()
+    {
+        await AddReceiptAsync("betrkv-01", 300m, new DateOnly(2026, 12, 3));
+        Validate(await ConfigureAsync());
+        Validate(await With(d => d.ExportAsync(Start, End, false, false, "Admin", Ct)));
+
+        Validate(await With(d => d.SaveAccountsAsync(new Dictionary<string, int> { [DatevAccountKeys.Cost("betrkv-01")] = 4281 }, Ct)));
+        Assert.Empty((await With(d => d.PreviewAsync(Start, End, false, Ct))).Bookings);
+
+        await ChangeCostItemAsync(amount: 320m);
+
+        var preview = await With(d => d.PreviewAsync(Start, End, false, Ct));
+        Assert.Equal([(300m, false, 4270), (320m, true, 4281)], preview.Bookings.OrderBy(b => b.Amount).Select(b => (b.Amount, b.Debit, b.Account)));
+        Assert.StartsWith("Storno: ", preview.Bookings.Single(b => !b.Debit).Text, StringComparison.Ordinal);
+        Assert.Contains(preview.Warnings, w => w.Contains("Stornobuchung", StringComparison.Ordinal));
+        Validate(await With(d => d.ExportAsync(Start, End, false, false, "Admin", Ct)));
+        Assert.Empty((await With(d => d.PreviewAsync(Start, End, false, Ct))).Bookings);
+
+        // The same booking from a new record is not sent again.
+        await ChangeCostItemAsync(amount: 320m);
+        Assert.Empty((await With(d => d.PreviewAsync(Start, End, false, Ct))).Bookings);
+
+        await ChangeCostItemAsync(amount: null);
+        var removed = Assert.Single((await With(d => d.PreviewAsync(Start, End, false, Ct))).Bookings);
+        Assert.Equal((320m, false), (removed.Amount, removed.Debit));
+        Validate(await With(d => d.ExportAsync(Start, End, false, false, "Admin", Ct)));
+        Assert.Empty((await With(d => d.PreviewAsync(Start, End, false, Ct))).Bookings);
+    }
+
+    /// <summary>Replaces the receipt by a new one with the amount (as undoing and redoing an assignment does), or removes it.</summary>
+    private async Task ChangeCostItemAsync(decimal? amount)
+    {
+        await using (var scope = environment.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ElocaroDbContext>();
+            var old = await db.Set<Receipt>().Include(r => r.Items).SingleAsync(Ct);
+            db.RemoveRange(old.Items);
+            db.Remove(old);
+            await db.SaveChangesAsync(Ct);
+        }
+
+        if (amount is { } value)
+        {
+            await AddReceiptAsync("betrkv-01", value, new DateOnly(2026, 12, 3));
+        }
     }
 
     [Fact]

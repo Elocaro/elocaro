@@ -17,7 +17,7 @@ partial class ElocaroDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261205125559_DepositBankAndAccount";
+    public override string LastMigrationId => "20261205135241_DatevExportedBookings";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1258,6 +1258,24 @@ partial class ElocaroDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid")
                     .HasColumnName("id");
 
+                b.Property<int?>("Account")
+                    .HasColumnType("integer")
+                    .HasColumnName("account");
+
+                b.Property<string>("AccountKey")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("account_key");
+
+                b.Property<decimal?>("Amount")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("numeric(18,2)")
+                    .HasColumnName("amount");
+
+                b.Property<int?>("CounterAccount")
+                    .HasColumnType("integer")
+                    .HasColumnName("counter_account");
+
                 b.Property<DateTimeOffset>("CreatedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("created_at");
@@ -1267,9 +1285,21 @@ partial class ElocaroDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(256)")
                     .HasColumnName("created_by");
 
+                b.Property<DateOnly?>("Date")
+                    .HasColumnType("date")
+                    .HasColumnName("date");
+
+                b.Property<bool?>("Debit")
+                    .HasColumnType("boolean")
+                    .HasColumnName("debit");
+
                 b.Property<bool>("Deleted")
                     .HasColumnType("boolean")
                     .HasColumnName("deleted");
+
+                b.Property<string>("DocumentNumber")
+                    .HasColumnType("text")
+                    .HasColumnName("document_number");
 
                 b.Property<Guid>("ExportId")
                     .HasColumnType("uuid")
@@ -1289,6 +1319,10 @@ partial class ElocaroDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(100)
                     .HasColumnType("character varying(100)")
                     .HasColumnName("source_key");
+
+                b.Property<string>("Text")
+                    .HasColumnType("text")
+                    .HasColumnName("text");
 
                 b.Property<uint>("Version")
                     .IsConcurrencyToken()

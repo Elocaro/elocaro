@@ -150,7 +150,10 @@ public sealed class DatevExport : Entity
     public string Hash { get; private set; }
 }
 
-/// <summary>A source (payment share or cost item) that has been exported; prevents a double export.</summary>
+/// <summary>
+/// A source (payment share or cost item) that has been exported, with the booking as the consultant got it. It prevents a double export and lets a
+/// later export take back (Storno) what has changed since. Items exported before bookings were kept carry only the key.
+/// </summary>
 public sealed class DatevExportedItem : Entity
 {
     private DatevExportedItem()
@@ -164,9 +167,60 @@ public sealed class DatevExportedItem : Entity
         SourceKey = sourceKey;
     }
 
+    public DatevExportedItem(Guid exportId, DatevBooking booking)
+        : this(exportId, "") => Record(exportId, booking);
+
     public Guid ExportId { get; private set; }
 
     public string SourceKey { get; private set; }
+
+    public DateOnly? Date { get; private set; }
+
+    public decimal? Amount { get; private set; }
+
+    public bool? Debit { get; private set; }
+
+    /// <summary>Key of the account mapping (not the number): a changed mapping alone is no correction.</summary>
+    public string? AccountKey { get; private set; }
+
+    public int? Account { get; private set; }
+
+    public int? CounterAccount { get; private set; }
+
+    public string? DocumentNumber { get; private set; }
+
+    public string? Text { get; private set; }
+
+    /// <summary>Whether the exported booking is known.</summary>
+    public bool HasBooking => Date is not null;
+
+    /// <summary>Keeps the booking as exported; the key follows the booking (the same booking can come from a new record).</summary>
+    public void Record(Guid exportId, DatevBooking booking)
+    {
+        ArgumentNullException.ThrowIfNull(booking);
+        ExportId = exportId;
+        SourceKey = booking.SourceKey;
+        Date = booking.Date;
+        Amount = booking.Amount;
+        Debit = booking.Debit;
+        AccountKey = booking.AccountKey;
+        Account = booking.Account;
+        CounterAccount = booking.CounterAccount;
+        DocumentNumber = booking.DocumentNumber;
+        Text = booking.Text;
+    }
+
+    /// <summary>Whether <paramref name="booking"/> says the same as the exported one (texts and document numbers may differ).</summary>
+    public bool Matches(DatevBooking booking)
+    {
+        ArgumentNullException.ThrowIfNull(booking);
+        return Date == booking.Date && Amount == booking.Amount && Debit == booking.Debit && AccountKey == booking.AccountKey;
+    }
+
+    /// <summary>The booking that takes back the exported one: same date and accounts, debit and credit swapped.</summary>
+    public DatevBooking Reversal() => HasBooking
+        ? new DatevBooking(Date!.Value, Amount!.Value, !Debit!.Value, Account!.Value, CounterAccount!.Value, DocumentNumber ?? "", "Storno: " + Text, "storno:" + SourceKey, AccountKey ?? "")
+        : throw new InvalidOperationException("The exported booking is not known.");
 }
 
 /// <summary>Keys of the account mapping and their built-in proposals.</summary>
@@ -247,7 +301,8 @@ public sealed record DatevBooking(
     int CounterAccount,
     string DocumentNumber,
     string Text,
-    string SourceKey);
+    string SourceKey,
+    string AccountKey = "");
 
 /// <summary>Header data of the batch.</summary>
 public sealed record DatevHeader(

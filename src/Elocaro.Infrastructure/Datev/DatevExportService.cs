@@ -122,10 +122,8 @@ internal sealed class DatevExportService(ElocaroDbContext db, TimeProvider clock
     public async Task<DatevPreview> PreviewAsync(DateOnly from, DateOnly to, bool includeExported, CancellationToken cancellationToken = default)
     {
         var settings = await GetSettingsAsync(cancellationToken);
-        var (all, warnings) = await BuildAsync(from, to, cancellationToken);
-        var exported = (await db.Set<DatevExportedItem>().AsNoTracking().Select(i => i.SourceKey).ToListAsync(cancellationToken)).ToHashSet();
-        var skipped = includeExported ? [] : all.Where(b => exported.Contains(b.SourceKey)).ToList();
-        return new DatevPreview(all.Except(skipped).ToList(), warnings, skipped.Count, settings.ConsultantNumber > 0 && settings.ClientNumber > 0);
+        var plan = await PlanAsync(from, to, includeExported, cancellationToken);
+        return new DatevPreview(plan.Bookings, plan.Warnings, plan.AlreadyExported, settings.ConsultantNumber > 0 && settings.ClientNumber > 0);
     }
 
     public Task<Result> ExportAsync(DateOnly from, DateOnly to, bool fixedPosting, bool includeExported, string exportedBy, CancellationToken cancellationToken = default) =>
@@ -143,28 +141,35 @@ internal sealed class DatevExportService(ElocaroDbContext db, TimeProvider clock
                 throw new RuleViolationException($"Der Zeitraum darf nicht über das Wirtschaftsjahr ({fiscalYearStart:dd.MM.yyyy} bis {fiscalYearStart.AddYears(1).AddDays(-1):dd.MM.yyyy}) hinausgehen.");
             }
 
-            var preview = await PreviewAsync(from, to, includeExported, cancellationToken);
-            if (preview.Bookings.Count == 0)
+            var plan = await PlanAsync(from, to, includeExported, cancellationToken);
+            if (plan.Bookings.Count == 0)
             {
-                throw new RuleViolationException(preview.AlreadyExported > 0 ? "Alle Buchungen des Zeitraums sind bereits exportiert." : "Im Zeitraum gibt es nichts zu exportieren.");
+                throw new RuleViolationException(plan.AlreadyExported > 0 ? "Alle Buchungen des Zeitraums sind bereits exportiert." : "Im Zeitraum gibt es nichts zu exportieren.");
             }
 
             var now = clock.GetUtcNow();
             var header = new DatevHeader(settings.ConsultantNumber, settings.ClientNumber, fiscalYearStart, settings.AccountLength, from, to,
                 $"Elocaro {from:yyyyMMdd}-{to:yyyyMMdd}", settings.DictationCode, fixedPosting, settings.Chart, now, exportedBy);
-            var content = DatevFormat.Write(header, preview.Bookings);
+            var content = DatevFormat.Write(header, plan.Bookings);
             var name = $"EXTF_Buchungsstapel_{from:yyyyMMdd}_{to:yyyyMMdd}.csv";
-            var export = new DatevExport(from, to, preview.Bookings.Count, preview.Total, fixedPosting, name, content, Convert.ToHexString(SHA256.HashData(content)));
+            var export = new DatevExport(from, to, plan.Bookings.Count, plan.Bookings.Sum(x => x.Amount), fixedPosting, name, content, Convert.ToHexString(SHA256.HashData(content)));
             db.Add(export);
-            var known = (await db.Set<DatevExportedItem>().Select(i => i.SourceKey).ToListAsync(cancellationToken)).ToHashSet();
-            foreach (var key in preview.Bookings.Select(b => b.SourceKey).Where(k => !known.Contains(k)))
-            {
-                db.Add(new DatevExportedItem(export.Id, key));
-            }
-
+            plan.Remember(db, export.Id);
             await db.SaveChangesAsync(cancellationToken);
             return export.Id;
         });
+
+    /// <summary>What the next export of the period contains, compared with what the consultant already has.</summary>
+    private async Task<DatevPlan> PlanAsync(DateOnly from, DateOnly to, bool includeExported, CancellationToken cancellationToken)
+    {
+        var (period, warnings) = await BuildAsync(from, to, cancellationToken);
+        var (all, _) = await BuildAsync(DateOnly.MinValue, DateOnly.MaxValue, cancellationToken);
+        var items = await db.Set<DatevExportedItem>().ToListAsync(cancellationToken);
+        var exports = await db.Set<DatevExport>().AsNoTracking().Select(e => new { e.Id, e.From, e.To }).ToDictionaryAsync(e => e.Id, cancellationToken);
+        var plan = DatevPlan.Create(from, to, includeExported, period, all, items,
+            item => exports.TryGetValue(item.ExportId, out var export) && export.From <= to && export.To >= from);
+        return plan with { Warnings = [.. plan.Warnings, .. warnings] };
+    }
 
     public async Task<IReadOnlyList<DatevExportRow>> ExportsAsync(CancellationToken cancellationToken = default) =>
         (await db.Set<DatevExport>().AsNoTracking().OrderByDescending(e => e.CreatedAt)
@@ -238,7 +243,7 @@ internal sealed class DatevExportService(ElocaroDbContext db, TimeProvider clock
                     continue;
                 }
 
-                bookings.Add(new DatevBooking(share.Date, share.Amount, true, bank, accounts[DatevAccountKeys.Income(category)], "", charge.Name, $"payment:{share.CreditId}:{share.ClaimId}"));
+                bookings.Add(new DatevBooking(share.Date, share.Amount, true, bank, accounts[DatevAccountKeys.Income(category)], "", charge.Name, $"payment:{share.CreditId}:{share.ClaimId}", DatevAccountKeys.Income(category)));
             }
 
             // A return in a later year: the payment keeps its booking, the return is booked against the same revenue account.
@@ -255,19 +260,19 @@ internal sealed class DatevExportService(ElocaroDbContext db, TimeProvider clock
                     var account = accounts[DatevAccountKeys.Income(category)];
                     if (share.Date >= from && share.Date <= to)
                     {
-                        bookings.Add(new DatevBooking(share.Date, share.Amount, true, bank, account, "", charge.Name, $"payment:{later.Original.Id}:{share.ClaimId}"));
+                        bookings.Add(new DatevBooking(share.Date, share.Amount, true, bank, account, "", charge.Name, $"payment:{later.Original.Id}:{share.ClaimId}", DatevAccountKeys.Income(category)));
                     }
 
                     if (later.Return.Date >= from && later.Return.Date <= to)
                     {
-                        bookings.Add(new DatevBooking(later.Return.Date, share.Amount, false, bank, account, "", "Rücklastschrift: " + charge.Name, $"return:{later.Return.Id}:{share.ClaimId}"));
+                        bookings.Add(new DatevBooking(later.Return.Date, share.Amount, false, bank, account, "", "Rücklastschrift: " + charge.Name, $"return:{later.Return.Id}:{share.ClaimId}", DatevAccountKeys.Income(category)));
                     }
                 }
             }
 
             foreach (var payout in leasePayments.Where(p => p.Amount < 0 && !p.IsReversal && p.Date >= from && p.Date <= to))
             {
-                bookings.Add(new DatevBooking(payout.Date, -payout.Amount, false, bank, accounts[DatevAccountKeys.Income(AnlageVCategory.Refunds)], "", payout.Purpose ?? "Auszahlung an Mieter", $"payout:{payout.Id}"));
+                bookings.Add(new DatevBooking(payout.Date, -payout.Amount, false, bank, accounts[DatevAccountKeys.Income(AnlageVCategory.Refunds)], "", payout.Purpose ?? "Auszahlung an Mieter", $"payout:{payout.Id}", DatevAccountKeys.Income(AnlageVCategory.Refunds)));
             }
 
             if (result.Overpayment > 0)
@@ -312,7 +317,7 @@ internal sealed class DatevExportService(ElocaroDbContext db, TimeProvider clock
             foreach (var item in receipt.Items.Where(i => i.CostType != "leerstand"))
             {
                 var text = string.Join(" – ", new[] { receipt.SupplierName, CostTypes.Find(item.CostType)?.Name }.Where(t => !string.IsNullOrWhiteSpace(t)));
-                bookings.Add(new DatevBooking(paidOn, Math.Abs(item.Amount), item.Amount > 0, accounts[DatevAccountKeys.Cost(item.CostType)], bank, receipt.InvoiceNumber ?? "", text, $"cost:{item.Id}"));
+                bookings.Add(new DatevBooking(paidOn, Math.Abs(item.Amount), item.Amount > 0, accounts[DatevAccountKeys.Cost(item.CostType)], bank, receipt.InvoiceNumber ?? "", text, $"cost:{item.Id}", DatevAccountKeys.Cost(item.CostType)));
             }
         }
 

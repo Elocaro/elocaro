@@ -261,7 +261,7 @@ internal sealed class PaymentAssignment(ElocaroDbContext db, IDepositBooking dep
             + itemIds.Count(id => keys.Contains($"cost:{id}"));
         if (exported > 0)
         {
-            impact.Add($"{exported} Buchung(en) stehen schon in einem DATEV-Export. Nach dem Rückgängigmachen und einer neuen Zuordnung erscheinen sie als neue Buchungen erneut im Export; der Steuerberater muss die alte Buchung selbst stornieren.");
+            impact.Add($"{exported} Buchung(en) stehen schon in einem DATEV-Export. Ändert sich durch das Rückgängigmachen oder eine neue Zuordnung etwas, enthält der nächste Export des Zeitraums eine Stornobuchung und den neuen Stand.");
         }
 
         // Dunning: a letter already sent was calculated with the payment.
