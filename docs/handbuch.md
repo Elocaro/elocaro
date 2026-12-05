@@ -41,7 +41,7 @@ Umsätze zuordnen (Geld → Bank → Zuordnen): Vorschläge mit Begründung, bes
 
 ![Umsätze zuordnen](bilder/umsaetze-zuordnen.png)
 
-Nebenkostenabrechnung (Bestand → Objekt → Nebenkosten → Abrechnungs-Assistent): Schritt für Schritt mit Prüfhinweisen. Wasser, Abwasser, Strom und Gas rechnet Elocaro nach Verbrauch und Tarif (Objekt → Nebenkosten → Versorgungsverträge): Preis je Einheit und Grundpreis eintragen, die Kosten ergeben sich aus den Zählerständen. Abschlagsrechnungen zählen nicht; die Jahresabrechnung des Versorgers erfassen Sie später als Beleg mit der „Art der Rechnung“ „Jahresabrechnung des Versorgers“, sie ersetzt die Berechnung.
+Nebenkostenabrechnung (Bestand → Objekt → Nebenkosten → Abrechnungs-Assistent): Schritt für Schritt mit Prüfhinweisen. Im ersten Schritt legen Sie den Zeitraum fest (höchstens zwölf Monate, vorbelegt mit dem Kalenderjahr). Rechnen Sie abweichend ab, etwa vom 01.07. bis 30.06., schlägt Elocaro danach die anschließenden Zeiträume vor und erinnert an deren Fristen; bei Lücken oder Überschneidungen weist der Assistent darauf hin. Wasser, Abwasser, Strom und Gas rechnet Elocaro nach Verbrauch und Tarif (Objekt → Nebenkosten → Versorgungsverträge): Preis je Einheit und Grundpreis eintragen, die Kosten ergeben sich aus den Zählerständen. Abschlagsrechnungen zählen nicht; die Jahresabrechnung des Versorgers erfassen Sie später als Beleg mit der „Art der Rechnung“ „Jahresabrechnung des Versorgers“, sie ersetzt die Berechnung.
 
 ![Abrechnungs-Assistent](bilder/abrechnungs-assistent.png)
 

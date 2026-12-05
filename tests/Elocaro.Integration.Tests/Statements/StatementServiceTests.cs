@@ -78,6 +78,27 @@ public class StatementServiceTests(PostgresFixture postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_period_across_two_calendar_years_is_released_and_the_next_one_and_its_reminder_follow_it()
+    {
+        await ReceiptAsync(2025, "betrkv-01", 500m);
+        var first = new Period(new DateOnly(2025, 7, 1), new DateOnly(2026, 6, 30));
+        Validate(await WithAsync<IStatements, Result>(s => s.ReleaseAsync(house, first, true, null, Ct)));
+
+        var gap = (await WithAsync<IStatements, StatementWizard?>(s => s.PrepareAsync(house, new Period(new DateOnly(2026, 8, 1), new DateOnly(2027, 6, 30)), cancellationToken: Ct)))!;
+        Assert.Contains(gap.For(WizardStep.PeriodAndProperty), f => f.Text.Contains("01.07.2026 bis 31.07.2026 (31 Tage)", StringComparison.Ordinal));
+        var overlap = (await WithAsync<IStatements, StatementWizard?>(s => s.PrepareAsync(house, Year(2026), cancellationToken: Ct)))!;
+        Assert.Contains(overlap.For(WizardStep.PeriodAndProperty), f => f.Text.Contains("überschneidet sich", StringComparison.Ordinal));
+        var following = (await WithAsync<IStatements, StatementWizard?>(s => s.PrepareAsync(house, new Period(new DateOnly(2026, 7, 1), new DateOnly(2027, 6, 30)), cancellationToken: Ct)))!;
+        Assert.DoesNotContain(following.For(WizardStep.PeriodAndProperty), f => f.Severity != FindingSeverity.Info);
+        Assert.Equal(new DateOnly(2028, 6, 30), following.DeadlineDate);
+
+        environment.Clock.SetUtcNow(new DateTimeOffset(2028, 5, 10, 10, 0, 0, TimeSpan.Zero));
+        var todo = Assert.Single(await TodosAsync(), t => t.Area == "Abrechnung");
+        Assert.Equal("Abrechnung 01.07.2026–30.06.2027 erstellen: Lindenweg 3", todo.Title);
+        Assert.EndsWith("/abrechnung?von=2026-07-01&bis=2027-06-30", todo.Link, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Vacancy_between_two_leases_is_a_warning_and_at_the_edge_only_a_note()
     {
         var leases = await WithAsync<ILeaseService, Result>(s => s.MoveOutAsync(leaseAnna, new MoveOutInput { End = new DateOnly(2026, 3, 31) }, Ct));

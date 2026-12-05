@@ -18,6 +18,25 @@ namespace Elocaro.Web.Tests;
 public class PageLogicTests
 {
     [Fact]
+    public void The_billing_period_proposes_the_end_and_rejects_more_than_twelve_months()
+    {
+        var selection = PeriodSelection.Start(null, null, 2026, Period.CalendarYear(2020));
+        Assert.Equal(Period.CalendarYear(2026), selection.Period);
+
+        Assert.True(selection.SetFrom(new DateOnly(2026, 7, 1)));
+        Assert.Equal(new DateOnly(2027, 6, 30), selection.To);
+
+        Assert.False(selection.SetTo(new DateOnly(2027, 7, 1)));
+        Assert.Contains("höchstens 12 Monate", selection.Error, StringComparison.Ordinal);
+        Assert.Equal(new DateOnly(2027, 6, 30), selection.Period.To);
+
+        Assert.True(selection.SetTo(new DateOnly(2026, 12, 31)));
+        Assert.Null(selection.Error);
+        Assert.Contains("zwischen 2000 und 2100", PeriodSelection.Start(null, null, 0, Period.CalendarYear(2020)).Error, StringComparison.Ordinal);
+        Assert.Contains("vor dem Beginn", PeriodSelection.Start(new DateOnly(2026, 5, 1), new DateOnly(2026, 4, 1), null, Period.CalendarYear(2020)).Error, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Tenants_see_when_a_lease_ends_instead_of_the_administration_status_word()
     {
         Assert.Equal("endet am 31.12.2026", Elocaro.Web.Display.Labels.ForTenant(LeaseStatus.Terminated, new DateOnly(2026, 12, 31)));

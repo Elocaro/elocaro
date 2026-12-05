@@ -31,7 +31,7 @@ var result = statement.Result;
     <Actions>
         @if (summary.Current)
         {
-            <MudButton Variant="Variant.Outlined" Href="@($"/verwaltung/objekte/{summary.PropertyId}/abrechnung?jahr={summary.BillingPeriod.From.Year}&schritt=6")">Korrigieren (neue Fassung)</MudButton>
+            <MudButton Variant="Variant.Outlined" Href="@($"{StatementLinks.Wizard(summary.PropertyId, summary.BillingPeriod)}&schritt=6")">Korrigieren (neue Fassung)</MudButton>
         }
     </Actions>
 </PageHeader>

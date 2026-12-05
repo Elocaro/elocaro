@@ -116,13 +116,14 @@ public class OperatingCostsBrowserTests(PostgresFixture postgres) : BrowserTestB
             var threshold = page.GetByLabel("Abweichung zum Vorjahr (± %)");
             for (var round = 0; round < 4; round++)
             {
-                await SelectAsync(page, "Abrechnungsjahr", round % 2 == 0 ? "2025" : "2024");
+                await EnterStartAsync(page, round % 2 == 0 ? "01072025" : "01072024");
                 await threshold.FillAsync((20 + round).ToString(System.Globalization.CultureInfo.InvariantCulture));
                 await threshold.PressAsync("Tab");
             }
 
             // The circuit is still alive: another change is taken over, and nothing says the connection was lost.
-            await SelectAsync(page, "Abrechnungsjahr", "2023");
+            await EnterStartAsync(page, "01012023");
+            await Assertions.Expect(page.GetByLabel("Zeitraum bis")).ToHaveValueAsync("31.12.2023");
             await Assertions.Expect(page.Locator("#components-reconnect-modal:visible, .components-reconnect-show:visible, .reconnect-failed:visible")).ToHaveCountAsync(0);
             await Assertions.Expect(page.Locator("main")).Not.ToContainTextAsync("Es ist ein Fehler aufgetreten");
         });
@@ -249,8 +250,15 @@ public class OperatingCostsBrowserTests(PostgresFixture postgres) : BrowserTestB
         });
     }
 
+    private static async Task EnterStartAsync(IPage page, string digits)
+    {
+        var start = page.GetByLabel("Zeitraum von");
+        await start.FillAsync(digits);
+        await start.PressAsync("Tab");
+    }
+
     [Fact]
-    public async Task Preview_recalculates_when_the_year_changes()
+    public async Task Preview_recalculates_when_the_period_changes()
     {
         await SeedAsync();
         var page = await OpenAsync($"/verwaltung/objekte/{house}/nebenkosten?jahr=2026");
@@ -258,7 +266,7 @@ public class OperatingCostsBrowserTests(PostgresFixture postgres) : BrowserTestB
         await WithScreenshotOnFailureAsync(page, async () =>
         {
             await Assertions.Expect(page.Locator("#type-betrkv-01")).ToContainTextAsync("1.500,00 €");
-            await SelectAsync(page, "Abrechnungsjahr", "2025");
+            await EnterStartAsync(page, "01012025");
             await Assertions.Expect(page.Locator("#type-betrkv-01")).ToHaveCountAsync(0);
         });
     }

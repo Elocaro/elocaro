@@ -1,5 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using System.Globalization;
+using Elocaro.Application.Heating;
+using Elocaro.Application.OperatingCosts;
 using Elocaro.Application.Statements;
 using Elocaro.Domain.Common;
 using Elocaro.Domain.Statements;
@@ -13,6 +15,65 @@ public sealed record WizardSetupItem(string Title, string Status, StatusLevel Le
 
 /// <summary>One line of the cost checklist: this year against the previous one.</summary>
 public sealed record WizardCostRow(string Name, decimal Current, decimal? Previous, string Change, string Status, bool Missing);
+
+/// <summary>
+/// The billing period as entered on the statement pages: <see cref="Period"/> is the last valid one, <see cref="Error"/> says what is wrong with
+/// the dates entered since.
+/// </summary>
+public sealed class PeriodSelection
+{
+    public PeriodSelection(Period initial) => (Period, From, To) = (initial, initial.From, initial.To);
+
+    public Period Period { get; private set; }
+
+    public DateOnly? From { get; private set; }
+
+    public DateOnly? To { get; private set; }
+
+    public string? Error { get; private set; }
+
+    /// <summary>The start of the page: <c>von</c> and <c>bis</c>, else the calendar year <c>jahr</c>, else <paramref name="fallback"/>.</summary>
+    public static PeriodSelection Start(DateOnly? from, DateOnly? to, int? year, Period fallback)
+    {
+        var selection = new PeriodSelection(fallback);
+        if (from is not null || to is not null)
+        {
+            selection.Set(from, to);
+        }
+        else if (year is { } value)
+        {
+            var valid = value is >= 1 and <= 9998;
+            selection.Set(valid ? new DateOnly(value, 1, 1) : DateOnly.MinValue, valid ? new DateOnly(value, 12, 31) : DateOnly.MinValue);
+        }
+
+        return selection;
+    }
+
+    /// <summary>A new start proposes the end twelve months later. Returns whether there is a new valid period.</summary>
+    public bool SetFrom(DateOnly? from) => Set(from, from is { Year: >= 2000 and <= 2100 } start ? start.AddYears(1).AddDays(-1) : To);
+
+    public bool SetTo(DateOnly? to) => Set(From, to);
+
+    private bool Set(DateOnly? from, DateOnly? to)
+    {
+        (From, To) = (from, to);
+        Error = (from, to) switch
+        {
+            (null, _) or (_, null) => "Bitte Beginn und Ende des Abrechnungszeitraums angeben.",
+            ({ Year: < 2000 or > 2100 }, _) or (_, { Year: < 2000 or > 2100 }) => "Bitte einen Zeitraum zwischen 2000 und 2100 angeben.",
+            ({ } f, { } t) when t < f => "Das Ende des Abrechnungszeitraums liegt vor dem Beginn.",
+            ({ } f, { } t) when t > f.AddYears(1).AddDays(-1) => "Der Abrechnungszeitraum darf höchstens 12 Monate umfassen (§ 556 Abs. 3 BGB).",
+            _ => null,
+        };
+        if (Error is not null || new Period(from!.Value, to) == Period)
+        {
+            return false;
+        }
+
+        Period = new Period(from.Value, to);
+        return true;
+    }
+}
 
 /// <summary>Form of the last wizard step.</summary>
 public sealed class ReleaseInput
@@ -47,6 +108,32 @@ public static class StatementWizardView
             Step(WizardStep.Calculation, "Berechnung und Vorschau"),
             Step(WizardStep.Release, "Freigabe"),
         ];
+    }
+
+    /// <summary>What the statement relies on besides receipts and meters: supply contracts, allocation keys, heating settings.</summary>
+    public static IReadOnlyList<WizardSetupItem> SetupItems(Guid propertyId, SupplyOverview? supply, CostAllocationOverview? keys, HeatingSettingsView? heating)
+    {
+        var items = new List<WizardSetupItem>();
+        var contracts = supply?.Contracts.Count ?? 0;
+        items.Add(new("Versorgungsverträge", contracts > 0 ? $"{contracts} angelegt" : "keine", contracts > 0 ? StatusLevel.Success : StatusLevel.Neutral,
+            contracts > 0 ? "Wasser, Strom oder Gas werden aus Zählerstand und Tarif berechnet." : "Nur nötig, wenn Kosten aus Verbrauch und Tarif entstehen; Rechnungen als Belege genügen sonst.",
+            $"/verwaltung/objekte/{propertyId}/versorgung"));
+        if (keys is not null)
+        {
+            var own = keys.Rows.Count(r => r.Current is not null);
+            items.Add(new("Umlageschlüssel", own > 0 ? $"{own} festgelegt" : "Standard", own > 0 ? StatusLevel.Success : StatusLevel.Warning,
+                own > 0 ? "Kostenarten ohne eigenen Schlüssel werden nach Wohnfläche umgelegt." : "Alle Kostenarten werden nach Wohnfläche umgelegt. Prüfen Sie, ob Ihr Mietvertrag etwas anderes vorsieht.",
+                $"/verwaltung/objekte/{propertyId}/umlageschluessel"));
+        }
+
+        if (heating is not null)
+        {
+            items.Add(new("Heizkosten", heating.Saved ? "gespeichert" : "Standard", heating.Saved ? StatusLevel.Success : StatusLevel.Warning,
+                heating.Saved ? "Energieträger und Verteilung sind bestätigt." : "Es gelten Standardwerte (70 % Verbrauch, Gas). Bestätigen Sie sie, bevor Sie die Heizkosten abrechnen.",
+                $"/verwaltung/objekte/{propertyId}/heizung"));
+        }
+
+        return items;
     }
 
     /// <summary>Number of months of a billing period (at least one).</summary>

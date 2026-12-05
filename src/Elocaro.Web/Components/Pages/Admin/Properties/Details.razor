@@ -1,5 +1,6 @@
 @page "/verwaltung/objekte/{Id:guid}"
 @rendermode InteractiveServer
+@using Elocaro.Domain.Statements
 @using MudBlazor
 @using Elocaro.Application.Files
 @using Elocaro.Application.Admin
@@ -75,7 +76,7 @@ else
         <KpiTile Label="Belegung" Value="@($"{Rented} von {Rentable} vermietet")" Note="@(Rentable == Rented ? null : $"{Rentable - Rented} leer")" Href="@($"/verwaltung/objekte/{Id}/belegung")" Level="@(Rentable > Rented ? NoticeLevel.Info : null)" />
         @if (figures is not null && ModuleState.IsEnabled(AppModule.OperatingCosts))
         {
-            <KpiTile Label="@($"Abrechnung {NextStatementYear}")" Value="@($"bis {Format.Date(new DateOnly(NextStatementYear + 1, 12, 31))}")" Note="@(LastStatementYear is { } last ? $"letzte: {last}" : "noch keine")" Href="@($"/verwaltung/objekte/{Id}/abrechnungen")" />
+            <KpiTile Label="@($"Abrechnung {BillingCycle.Label(NextStatement)}")" Value="@($"bis {Format.Date(StatementDeadline.Of(NextStatement))}")" Note="@(billed.Count > 0 ? $"letzte: {BillingCycle.Label(billed.MaxBy(p => p.To))}" : "noch keine")" Href="@($"/verwaltung/objekte/{Id}/abrechnungen")" />
         }
     </div>
     <HouseOverview @key="version" PropertyId="Id" HideFigures="true" />
@@ -254,7 +255,7 @@ else
 
     private PropertyFigures? figures;
     private int version;
-    private int? LastStatementYear;
+    private List<Domain.Common.Period> billed = [];
 
     [CascadingParameter]
     private Task<Microsoft.AspNetCore.Components.Authorization.AuthenticationState>? AuthenticationState { get; set; }
@@ -263,15 +264,7 @@ else
 
     private int Rented => property!.Units.Sum(u => u.RentalUnits.Count(r => r.Occupancy is not null));
 
-    /// <summary>The oldest year due for a statement: last year, or this year once last year's statement is released.</summary>
-    private int NextStatementYear
-    {
-        get
-        {
-            var year = GermanTime.Today(Clock.GetUtcNow()).Year - 1;
-            return LastStatementYear >= year ? LastStatementYear.Value + 1 : year;
-        }
-    }
+    private Domain.Common.Period NextStatement => BillingCycle.NextDue(billed, GermanTime.Today(Clock.GetUtcNow()));
 
     private async Task LoadAsync()
     {
@@ -280,7 +273,7 @@ else
         if (AuthenticationState is not null && property is not null)
         {
             figures = await Portfolio.PropertyFiguresAsync((await AuthenticationState).User, Id);
-            LastStatementYear = figures is null ? null : (await Statements.ListAsync(Id)).Where(s => s.Current).Select(s => (int?)s.BillingPeriod.From.Year).Max();
+            billed = figures is null ? [] : [.. (await Statements.ListAsync(Id)).Where(s => s.Current).Select(s => s.BillingPeriod)];
         }
 
         version++;

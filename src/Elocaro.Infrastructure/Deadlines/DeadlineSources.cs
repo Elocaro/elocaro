@@ -2,6 +2,7 @@ using System.Globalization;
 using Elocaro.Application.Accounts;
 using Elocaro.Application.Common;
 using Elocaro.Application.Deadlines;
+using Elocaro.Application.Statements;
 using Elocaro.Domain.Common;
 using Elocaro.Domain.Deadlines;
 using Elocaro.Domain.Documents;
@@ -25,34 +26,36 @@ internal sealed class StatementDeadlineSource(ElocaroDbContext db, TimeProvider 
         var properties = await db.Set<Property>().AsNoTracking().Select(p => new { p.Id, p.Name }).ToListAsync(cancellationToken);
         var released = (await db.Set<BillingStatement>().AsNoTracking()
             .Select(s => new { s.PropertyId, s.BillingPeriod.From, s.BillingPeriod.To }).ToListAsync(cancellationToken))
-            .Select(s => (s.PropertyId, Period: new Period(s.From, s.To))).ToHashSet();
-
+            .ToLookup(s => s.PropertyId, s => new Period(s.From, s.To));
         var dismissed = (await db.Set<StatementReminderDismissal>().AsNoTracking().Select(d => new { d.PropertyId, d.Year }).ToListAsync(cancellationToken))
             .Select(d => (d.PropertyId, d.Year)).ToHashSet();
+        var billed = (await db.Set<Lease>().AsNoTracking()
+            .Where(v => v.BillingType == BillingType.Prepayment)
+            .Join(db.Set<Unit>(), v => v.UnitId, u => u.Id, (v, u) => new { u.PropertyId, v.Term.From, v.Term.To })
+            .ToListAsync(cancellationToken))
+            .ToLookup(v => v.PropertyId, v => new Period(v.From, v.To));
 
         var entries = new List<DeadlineEntry>();
-        foreach (var year in new[] { today.Year - 1, today.Year })
+        foreach (var property in properties)
         {
-            var period = Period.CalendarYear(year);
-            var deadline = StatementDeadline.Of(period);
-            if (deadline > until)
+            var periods = released[property.Id].ToList();
+            foreach (var endYear in new[] { today.Year - 1, today.Year })
             {
-                continue;
-            }
+                var period = BillingCycle.EndingIn(periods, endYear);
+                var deadline = StatementDeadline.Of(period);
+                if (deadline > until || BillingCycle.IsBilled(periods, period)
+                    || dismissed.Contains((property.Id, period.From.Year)) || !billed[property.Id].Any(term => term.Overlaps(period)))
+                {
+                    continue;
+                }
 
-            var billed = await db.Set<Lease>().AsNoTracking()
-                .Where(v => v.BillingType == BillingType.Prepayment && v.Term.From <= period.To && (v.Term.To == null || v.Term.To >= period.From))
-                .Join(db.Set<Unit>(), v => v.UnitId, u => u.Id, (v, u) => u.PropertyId)
-                .Distinct().ToListAsync(cancellationToken);
-            foreach (var property in properties.Where(p => billed.Contains(p.Id) && !released.Contains((p.Id, period)) && !dismissed.Contains((p.Id, year))))
-            {
                 entries.Add(new DeadlineEntry(
-                    $"statement:{property.Id}:{year}",
+                    $"statement:{property.Id}:{period.From.Year}",
                     DeadlineOrigin.Derived,
                     "Abrechnung",
-                    $"Abrechnung {year} erstellen: {property.Name}",
+                    $"Abrechnung {BillingCycle.Label(period)} erstellen: {property.Name}",
                     deadline,
-                    $"/verwaltung/objekte/{property.Id}/abrechnung?jahr={year}",
+                    StatementLinks.Wizard(property.Id, period),
                     AccessRight.Finance,
                     "Letzter Tag für Nachforderungen nach § 556 Abs. 3 BGB.",
                     LeadDays: 90));

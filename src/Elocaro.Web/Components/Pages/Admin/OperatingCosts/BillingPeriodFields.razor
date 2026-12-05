@@ -1,0 +1,16 @@
+@* Start and end of a billing period (at most twelve months); a new start proposes the end. What is wrong with the dates is shown by the page. *@
+<AppDateField Value="Selection.From" ValueChanged="OnFromAsync" Label="Zeitraum von" Clearable="false" />
+<AppDateField Value="Selection.To" ValueChanged="OnToAsync" Label="Zeitraum bis" Clearable="false" />
+
+@code {
+    [Parameter, EditorRequired]
+    public PeriodSelection Selection { get; set; } = default!;
+
+    /// <summary>Raised when there is a new valid period.</summary>
+    [Parameter]
+    public EventCallback OnChanged { get; set; }
+
+    private Task OnFromAsync(DateOnly? value) => Selection.SetFrom(value) ? OnChanged.InvokeAsync() : Task.CompletedTask;
+
+    private Task OnToAsync(DateOnly? value) => Selection.SetTo(value) ? OnChanged.InvokeAsync() : Task.CompletedTask;
+}

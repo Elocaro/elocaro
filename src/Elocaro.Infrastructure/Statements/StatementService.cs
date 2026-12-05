@@ -50,7 +50,9 @@ internal sealed class StatementService(ElocaroDbContext db, IOperatingCosts oper
         findings.AddRange(await ObjectionFindingsAsync(preview.Result, cancellationToken));
 
         var today = GermanTime.Today(clock.GetUtcNow());
-        var released = (await ListAsync(propertyId, cancellationToken)).FirstOrDefault(s => s.BillingPeriod == billingPeriod && s.Current);
+        var current = (await ListAsync(propertyId, cancellationToken)).Where(s => s.Current).ToList();
+        var released = current.FirstOrDefault(s => s.BillingPeriod == billingPeriod);
+        findings.AddRange(ContinuityFindings(billingPeriod, [.. current.Select(s => s.BillingPeriod).Where(p => p != billingPeriod)]));
         return new StatementWizard(
             preview,
             previous,
@@ -215,6 +217,23 @@ internal sealed class StatementService(ElocaroDbContext db, IOperatingCosts oper
 
     private static StatementSummary ToSummary(Domain.Statements.BillingStatement s, string? releasedBy, int newestRevision) =>
         new(s.Id, s.PropertyId, s.BillingPeriod, s.Revision, s.ReleasedAt, releasedBy, s.TotalCosts, s.LandlordTotal, s.Note, s.Revision == newestRevision);
+
+    /// <summary>The periods of a property should follow each other without overlap (costs billed twice) and without a gap (costs never billed).</summary>
+    private static List<PlausibilityFinding> ContinuityFindings(Period period, List<Period> others)
+    {
+        var findings = others.Where(o => o.Overlaps(period)).OrderBy(o => o.From)
+            .Select(o => new PlausibilityFinding(WizardStep.PeriodAndProperty, FindingSeverity.Warning,
+                $"Der Zeitraum überschneidet sich mit der freigegebenen Abrechnung {BillingCycle.Label(o)}: Kosten und Vorauszahlungen der gemeinsamen Tage würden doppelt abgerechnet."))
+            .ToList();
+        if (others.Where(o => o.To < period.From).Max(o => o.To) is { } previousEnd && previousEnd.AddDays(1) < period.From)
+        {
+            var gap = new Period(previousEnd.AddDays(1), period.From.AddDays(-1));
+            findings.Add(new PlausibilityFinding(WizardStep.PeriodAndProperty, FindingSeverity.Warning,
+                $"Der Zeitraum schließt nicht an die vorige Abrechnung an: Für den {gap.From:dd.MM.yyyy} bis {gap.To:dd.MM.yyyy} ({gap.Days} Tage) gibt es keine Abrechnung."));
+        }
+
+        return findings;
+    }
 
     /// <summary>Notes on typical objections: cost items without a receipt file, items marked as not allocable.</summary>
     private async Task<IReadOnlyList<PlausibilityFinding>> ObjectionFindingsAsync(BillingResult result, CancellationToken cancellationToken)

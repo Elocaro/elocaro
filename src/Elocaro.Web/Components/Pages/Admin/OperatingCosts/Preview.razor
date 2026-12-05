@@ -1,20 +1,28 @@
 @page "/verwaltung/objekte/{PropertyId:guid}/nebenkosten"
 @rendermode InteractiveServer
+@using Elocaro.Application.Statements
 @using Elocaro.Domain.Receipts
+@using Elocaro.Domain.Statements
 @using MudBlazor
 @inject IOperatingCosts OperatingCosts
+@inject IStatements Statements
 @inject TimeProvider Clock
 
 <InteractiveShell>
 <PageHeader Title="Nebenkosten-Vorschau" Subtitle="Voraussichtliche Verteilung der Kosten auf die Mieter, bevor die Abrechnung erstellt wird." Back="@($"/verwaltung/objekte/{PropertyId}")" BackText="Zum Objekt">
     <Actions>
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" Href="@($"/verwaltung/objekte/{PropertyId}/abrechnung?jahr={year}")">Abrechnungs-Assistent</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Href="@($"/verwaltung/objekte/{PropertyId}/abrechnung?{StatementLinks.PeriodQuery(selection.Period)}")">Abrechnungs-Assistent</MudButton>
     </Actions>
 </PageHeader>
 
 <div class="form-row search-bar" role="search">
-    <AppYearSelect T="int" Value="year" ValueChanged="OnYearChanged" Label="Abrechnungsjahr" />
+    <BillingPeriodFields Selection="selection" OnChanged="LoadAsync" />
 </div>
+
+@if (selection.Error is not null)
+{
+    <Notice Level="NoticeLevel.Error">@selection.Error Angezeigt wird noch der Zeitraum @Format.Period(selection.Period).</Notice>
+}
 
 @if (!loaded)
 {
@@ -341,7 +349,7 @@ var result = preview.Result;
     private OperatingCostPreview? preview;
     private IReadOnlyDictionary<string, decimal>? previousTotals;
     private string? errorText;
-    private int year;
+    private PeriodSelection selection = new(Domain.Common.Period.CalendarYear(2000));
     private bool loaded;
 
     [Parameter]
@@ -350,18 +358,19 @@ var result = preview.Result;
     [SupplyParameterFromQuery(Name = "jahr")]
     private int? Year { get; set; }
 
+    [SupplyParameterFromQuery(Name = "von")]
+    private DateOnly? From { get; set; }
+
+    [SupplyParameterFromQuery(Name = "bis")]
+    private DateOnly? To { get; set; }
+
     // The query string only provides the start value (see ADR 0005).
     protected override async Task OnInitializedAsync()
     {
-        year = Year ?? GermanTime.Today(Clock.GetUtcNow()).Year - 1;
+        var released = (await Statements.ListAsync(PropertyId)).Where(s => s.Current).Select(s => s.BillingPeriod).ToList();
+        selection = PeriodSelection.Start(From, To, Year, BillingCycle.EndingIn(released, GermanTime.Today(Clock.GetUtcNow()).Year - 1));
         await LoadAsync();
         loaded = true;
-    }
-
-    private async Task OnYearChanged(int value)
-    {
-        year = value;
-        await LoadAsync();
     }
 
     private Task LoadAsync() => loadLock.RunAsync(LoadCoreAsync);
@@ -370,14 +379,9 @@ var result = preview.Result;
     {
         errorText = null;
         preview = null;
-        if (year is < 2000 or > 2100)
-        {
-            errorText = "Bitte ein Abrechnungsjahr zwischen 2000 und 2100 angeben.";
-            return;
-        }
-
-        preview = await OperatingCosts.PreviewAsync(PropertyId, year);
-        var before = preview is null ? null : await OperatingCosts.PreviewAsync(PropertyId, year - 1);
+        var period = selection.Period;
+        preview = await OperatingCosts.PreviewAsync(PropertyId, period);
+        var before = preview is null ? null : await OperatingCosts.PreviewAsync(PropertyId, new Domain.Common.Period(period.From.AddYears(-1), period.To!.Value.AddYears(-1)));
         previousTotals = before is { Result.CostTypes.Count: > 0 } ? before.Result.CostTypes.ToDictionary(t => t.CostType, t => t.Total) : null;
     }
 
