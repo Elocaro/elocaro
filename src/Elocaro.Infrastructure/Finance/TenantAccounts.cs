@@ -4,6 +4,7 @@ using Elocaro.Application.Accounts;
 using Elocaro.Application.Admin;
 using Elocaro.Application.Common;
 using Elocaro.Application.Finance;
+using Elocaro.Application.Leases;
 using Elocaro.Application.People;
 using Elocaro.Application.Todos;
 using Elocaro.Domain.Common;
@@ -17,7 +18,7 @@ using Quartz;
 
 namespace Elocaro.Infrastructure.Finance;
 
-internal sealed class TenantAccounts(ElocaroDbContext db, TimeProvider clock) : ITenantAccounts
+internal sealed class TenantAccounts(ElocaroDbContext db, TimeProvider clock, IDepositBooking deposits) : ITenantAccounts
 {
     public async Task<TenantAccount?> GetAsync(Guid leaseId, CancellationToken cancellationToken = default)
     {
@@ -232,8 +233,18 @@ internal sealed class TenantAccounts(ElocaroDbContext db, TimeProvider clock) : 
                 throw new RuleViolationException("Monatsmieten ergeben sich aus dem Vertrag und Minderungen aus dem Minderungsvorgang; sie lassen sich nicht löschen. Bei Bedarf eine Gutschrift (Erstattung) anlegen oder die Minderung ändern.");
             }
 
+            // Payments of the deposit account never move on to other claims: a set-off has to be changed there first, a received deposit
+            // stays in the deposit account.
+            var fromDeposit = await db.Set<Payment>().Where(z => z.ChargeId == chargeId && z.DepositEntryId != null).ToListAsync(cancellationToken);
+            if (fromDeposit.Count > 0 && charge.Kind != ChargeType.Deposit)
+            {
+                throw new RuleViolationException("Die Forderung ist mit der Kaution verrechnet. Ändern oder löschen Sie zuerst die Verrechnung im Mietvertrag unter „Kaution“.");
+            }
+
+            db.RemoveRange(fromDeposit);
+
             // Payment allocations to this receivable are dropped (FK ON DELETE SET NULL does not apply to soft deletion).
-            await db.Set<Payment>().Where(z => z.ChargeId == chargeId).ExecuteUpdateAsync(u => u.SetProperty(z => z.ChargeId, (Guid?)null), cancellationToken);
+            await db.Set<Payment>().Where(z => z.ChargeId == chargeId && z.DepositEntryId == null).ExecuteUpdateAsync(u => u.SetProperty(z => z.ChargeId, (Guid?)null), cancellationToken);
             db.Remove(charge);
             await db.SaveChangesAsync(cancellationToken);
             return charge.Id;
@@ -270,6 +281,14 @@ internal sealed class TenantAccounts(ElocaroDbContext db, TimeProvider clock) : 
                 throw new RuleViolationException("Die gewählte Forderung gehört nicht zu diesem Mietverhältnis.");
             }
 
+            if (!input.Payout && await IsDepositClaimAsync(input.ChargeId, cancellationToken))
+            {
+                // Money for the deposit claim is deposit: it is recorded in the deposit account, which settles the claim.
+                var entry = await deposits.BookAsync(leaseId, new DepositEntryInput { Date = input.Date, Amount = input.Amount, Note = input.Purpose, ChargeId = input.ChargeId }, null, cancellationToken);
+                await db.SaveChangesAsync(cancellationToken);
+                return entry.Id;
+            }
+
             var amount = input.Amount ?? 0m;
             var payment = new Payment(leaseId, input.Date ?? throw new RuleViolationException("Bitte das Zahlungsdatum angeben."), input.Payout ? -amount : amount)
             {
@@ -286,15 +305,17 @@ internal sealed class TenantAccounts(ElocaroDbContext db, TimeProvider clock) : 
         {
             ArgumentNullException.ThrowIfNull(input);
             var payment = await db.Set<Payment>().SingleOrDefaultAsync(z => z.Id == paymentId, cancellationToken) ?? throw new NotFoundException();
-            if (payment.Origin != PaymentOrigin.Manual)
-            {
-                throw new RuleViolationException("Zahlungen aus dem Bankimport werden über die Zuordnung des Umsatzes geändert.");
-            }
+            EnsureManual(payment);
 
             await EnsureNotReversedAsync(payment.Id, cancellationToken);
             if (input.ChargeId is { } specific && !await db.Set<Charge>().AnyAsync(s => s.Id == specific && s.LeaseId == payment.LeaseId, cancellationToken))
             {
                 throw new RuleViolationException("Die gewählte Forderung gehört nicht zu diesem Mietverhältnis.");
+            }
+
+            if (!input.Payout && await IsDepositClaimAsync(input.ChargeId, cancellationToken))
+            {
+                throw new RuleViolationException("Eine bestehende Zahlung lässt sich nicht auf die Kaution umbuchen. Löschen Sie sie und buchen Sie den Eingang im Mietvertrag unter „Kaution“.");
             }
 
             var amount = input.Amount ?? 0m;
@@ -309,16 +330,29 @@ internal sealed class TenantAccounts(ElocaroDbContext db, TimeProvider clock) : 
         Command.ExecuteAsync(async () =>
         {
             var payment = await db.Set<Payment>().SingleOrDefaultAsync(z => z.Id == paymentId, cancellationToken) ?? throw new NotFoundException();
-            if (payment.Origin != PaymentOrigin.Manual)
-            {
-                throw new RuleViolationException("Zahlungen aus dem Bankimport werden über die Zuordnung des Umsatzes geändert.");
-            }
+            EnsureManual(payment);
 
             await EnsureNotReversedAsync(payment.Id, cancellationToken);
             db.Remove(payment);
             await db.SaveChangesAsync(cancellationToken);
             return payment.Id;
         });
+
+    private Task<bool> IsDepositClaimAsync(Guid? chargeId, CancellationToken cancellationToken) =>
+        db.Set<Charge>().AnyAsync(c => c.Id == chargeId && c.Kind == ChargeType.Deposit, cancellationToken);
+
+    private static void EnsureManual(Payment payment)
+    {
+        if (payment.Origin == PaymentOrigin.Deposit)
+        {
+            throw new RuleViolationException("Zahlungen aus der Kaution werden im Mietvertrag unter „Kaution“ geändert.");
+        }
+
+        if (payment.Origin != PaymentOrigin.Manual)
+        {
+            throw new RuleViolationException("Zahlungen aus dem Bankimport werden über die Zuordnung des Umsatzes geändert.");
+        }
+    }
 
     private async Task EnsureNotReversedAsync(Guid paymentId, CancellationToken cancellationToken)
     {

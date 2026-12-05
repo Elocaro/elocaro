@@ -240,6 +240,9 @@ public enum PaymentOrigin
 {
     Manual = 0,
     Bank = 1,
+
+    /// <summary>Booked by the deposit account: a received deposit settling the deposit claim, or a set-off of the deposit against a claim.</summary>
+    Deposit = 2,
 }
 
 /// <summary>
@@ -285,6 +288,9 @@ public sealed class Payment : Entity
     public Guid? ReversesPaymentId { get; private set; }
 
     public bool IsReversal => ReversesPaymentId is not null;
+
+    /// <summary>The entry of the deposit account this payment belongs to (<see cref="PaymentOrigin.Deposit"/>); it changes and disappears with it.</summary>
+    public Guid? DepositEntryId { get; set; }
 
     /// <summary>The booking of a returned direct debit (<c>Rücklastschrift</c>) for <paramref name="original"/>, dated with the day the bank booked the return.</summary>
     public static Payment ReversalOf(Payment original, DateOnly date)

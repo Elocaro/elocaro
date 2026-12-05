@@ -284,7 +284,7 @@ public class BankBrowserTests(PostgresFixture postgres) : BrowserTestBasis(postg
                     await dialog.GetByLabel("Betrag", new() { Exact = true }).FillAsync(amount);
                 }
 
-                await dialog.Locator(".mud-select", new() { Has = page.Locator("[aria-label='Mietverhältnis oder Forderung']") }).Locator(".mud-input").First.ClickAsync();
+                await dialog.Locator(".mud-select", new() { Has = page.Locator("[aria-label='Mietverhältnis, Forderung oder Kaution']") }).Locator(".mud-input").First.ClickAsync();
                 await page.Locator(".mud-popover-open .mud-list-item", new() { HasText = "Forderung" }).Nth(index).ClickAsync();
                 await dialog.GetByRole(AriaRole.Button, new() { Name = "Übernehmen" }).ClickAsync();
             }

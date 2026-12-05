@@ -3,7 +3,7 @@ using Elocaro.Application.Bank;
 namespace Elocaro.Web.Components.Pages.Admin.Bank;
 
 /// <summary>
-/// Form row of an assignment part; <see cref="Target"/> carries "L:&lt;lease&gt;" or "C:&lt;charge&gt;".
+/// Form row of an assignment part; <see cref="Target"/> carries "L:&lt;lease&gt;", "C:&lt;charge&gt;" or "D:&lt;lease&gt;" (deposit).
 /// </summary>
 public sealed class AssignmentPartForm
 {
@@ -39,6 +39,34 @@ public sealed class AssignmentPartForm
 
     public string? Note { get; set; }
 
+    /// <summary>The selectable targets: leases, for income also open charges, and the deposits (for a payout only if something is held).</summary>
+    public static IReadOnlyList<string> TargetKeys(AssignmentOptions options, bool income)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        return options.Leases.Select(l => $"L:{l.Id}")
+            .Concat(income ? options.Charges.Select(c => $"C:{c.Id}") : [])
+            .Concat(options.Deposits.Where(d => income || d.Held > 0).Select(d => $"D:{d.LeaseId}"))
+            .ToList();
+    }
+
+    public static string TargetText(AssignmentOptions options, string? key)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        if (key is null)
+        {
+            return "";
+        }
+
+        if (key.StartsWith("D:", StringComparison.Ordinal))
+        {
+            return options.Deposits.FirstOrDefault(d => $"D:{d.LeaseId}" == key)?.Text ?? "";
+        }
+
+        return key.StartsWith("L:", StringComparison.Ordinal)
+            ? options.Leases.FirstOrDefault(l => $"L:{l.Id}" == key)?.Text ?? ""
+            : "Forderung: " + (options.Charges.FirstOrDefault(c => $"C:{c.Id}" == key)?.Text ?? "");
+    }
+
     public AssignmentPartForm Copy() => (AssignmentPartForm)MemberwiseClone();
 
     /// <summary>Checks the required target of a part before it is added (the service checks again).</summary>
@@ -58,6 +86,7 @@ public sealed class AssignmentPartForm
     {
         Guid? lease = null;
         Guid? charge = null;
+        Guid? deposit = null;
         if (Target is { Length: > 2 } && Guid.TryParse(Target.AsSpan(2), out var id))
         {
             if (Target.StartsWith("L:", StringComparison.Ordinal))
@@ -68,6 +97,10 @@ public sealed class AssignmentPartForm
             {
                 charge = id;
             }
+            else if (Target.StartsWith("D:", StringComparison.Ordinal))
+            {
+                deposit = id;
+            }
         }
 
         return new AssignmentPartInput
@@ -75,13 +108,15 @@ public sealed class AssignmentPartForm
             Amount = Amount,
             LeaseId = lease,
             ChargeId = charge,
-            CostType = string.IsNullOrWhiteSpace(CostType) ? null : CostType,
-            PropertyId = PropertyId,
-            UnitId = UnitId,
-            From = From,
-            To = To,
-            Allocable = Allocable,
-            ReceiptId = ReceiptId,
+            DepositLeaseId = deposit,
+            // Cost fields filled in before the target was set to a deposit must not travel along.
+            CostType = deposit is not null || string.IsNullOrWhiteSpace(CostType) ? null : CostType,
+            PropertyId = deposit is null ? PropertyId : null,
+            UnitId = deposit is null ? UnitId : null,
+            From = deposit is null ? From : null,
+            To = deposit is null ? To : null,
+            Allocable = deposit is null ? Allocable : null,
+            ReceiptId = deposit is null ? ReceiptId : null,
             LoanId = LoanId,
             LoanInterest = LoanId is null ? null : LoanInterest,
             ReversedPaymentId = ReversedPaymentId,

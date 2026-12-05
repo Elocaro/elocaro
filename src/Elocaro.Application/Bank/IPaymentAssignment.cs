@@ -71,6 +71,9 @@ public sealed class AssignmentPartInput
     /// <summary>Income: settle this charge first (designation of payment); the lease follows from the charge.</summary>
     public Guid? ChargeId { get; set; }
 
+    /// <summary>The part is the deposit of this lease: received (inflow) or paid back (outflow).</summary>
+    public Guid? DepositLeaseId { get; set; }
+
     /// <summary>Expense: key of the cost type.</summary>
     public string? CostType { get; set; }
 
@@ -112,7 +115,7 @@ public sealed class AssignmentPartInput
 
     public bool IsCost => !string.IsNullOrWhiteSpace(CostType) || PropertyId is not null || ReceiptId is not null;
 
-    public bool IsEmpty => Amount is null && ReversedPaymentId is null && ReturnFee is null && LeaseId is null && ChargeId is null && !IsCost && !IsLoan && LoanInterest is null && From is null && To is null && UnitId is null && Allocable is null && string.IsNullOrWhiteSpace(Note);
+    public bool IsEmpty => Amount is null && ReversedPaymentId is null && ReturnFee is null && LeaseId is null && ChargeId is null && DepositLeaseId is null && !IsCost && !IsLoan && LoanInterest is null && From is null && To is null && UnitId is null && Allocable is null && string.IsNullOrWhiteSpace(Note);
 }
 
 public sealed record InboxRow(TransactionRow Transaction, SuggestionView? Suggestion, int Alternatives);
@@ -143,6 +146,9 @@ public sealed record AssignmentOptions(
     /// <summary>Loans an outflow can be booked to as an instalment.</summary>
     public IReadOnlyList<LoanOption> Loans { get; init; } = [];
 
+    /// <summary>Leases with an agreed or recorded deposit; empty if the deposit option is switched off.</summary>
+    public IReadOnlyList<DepositOption> Deposits { get; init; } = [];
+
     /// <summary>Recent payments a returned direct debit can take back (newest first).</summary>
     public IReadOnlyList<ReversiblePaymentOption> ReversiblePayments { get; init; } = [];
 }
@@ -150,6 +156,9 @@ public sealed record AssignmentOptions(
 public sealed record LeaseOption(Guid Id, string Text);
 
 public sealed record LoanOption(Guid Id, string Text);
+
+/// <param name="Held">The deposit currently held (can be paid back).</param>
+public sealed record DepositOption(Guid LeaseId, string Text, decimal Held);
 
 public sealed record ReversiblePaymentOption(Guid Id, Guid LeaseId, string Text, decimal Amount);
 

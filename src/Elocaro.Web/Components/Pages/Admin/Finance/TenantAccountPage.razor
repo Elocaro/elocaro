@@ -120,6 +120,10 @@ else
                                 {
                                     <span class="small">Bankumsatz. Die Zuordnung ändern Sie unter <a href="/verwaltung/bank/zuordnung">Bank → Zuordnung</a>.</span>
                                 }
+                                else if (!context.IsPart && e.Origin is PaymentOrigin.Deposit)
+                                {
+                                    <span class="small">Aus der Kaution. Die Buchung ändern Sie im <a href="@($"/verwaltung/vertraege/{Id}#deposit")">Mietvertrag unter „Kaution“</a>.</span>
+                                }
                                 else if (!context.IsPart && !e.Automatic && e.Origin is null or PaymentOrigin.Manual)
                                 {
                                     <MudButton Variant="Variant.Text" OnClick="@(() => gate.RunAsync(() => EditAsync(e)))" aria-label="@($"{e.Text} bearbeiten")" Disabled="@gate.Busy">Bearbeiten</MudButton>

@@ -1,10 +1,13 @@
 using System.Security.Claims;
 using Elocaro.Application.Accounts;
 using Elocaro.Application.Common;
+using Elocaro.Application.Datev;
+using Elocaro.Application.Finance;
 using Elocaro.Application.Leases;
 using Elocaro.Application.People;
 using Elocaro.Application.Properties;
 using Elocaro.Application.Todos;
+using Elocaro.Domain.Finance;
 using Elocaro.Domain.Leases;
 using Elocaro.Integration.Tests.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
@@ -52,7 +55,7 @@ public class DepositTests(PostgresFixture postgres) : IAsyncLifetime
 
         var tooMuch = await AddAsync(DepositEntryKind.Refund, 1311m);
         Assert.False(tooMuch.Succeeded);
-        Assert.Contains("nur 1310,00 € Kaution", tooMuch.Errors.Single(), StringComparison.Ordinal);
+        Assert.Contains("nur 1.310,00 € Kaution", tooMuch.Errors.Single(), StringComparison.Ordinal);
 
         Validate(await AddAsync(DepositEntryKind.Deduction, 300m, "Nachzahlung 2025"));
         Validate(await AddAsync(DepositEntryKind.Refund, 1010m));
@@ -113,6 +116,86 @@ public class DepositTests(PostgresFixture postgres) : IAsyncLifetime
 
         Validate(await AddAsync(DepositEntryKind.Refund, 1950m));
         Assert.Empty(await TodosAsync());
+    }
+
+    [Fact]
+    public async Task A_received_deposit_settles_the_deposit_claim_of_the_tenant_account_and_follows_corrections()
+    {
+        var claim = await ChargeAsync(ChargeType.Deposit, 1000m);
+
+        var received = Validate(await AddAsync(DepositEntryKind.Received, 650m, "Rate 1"));
+        Assert.Equal(350m, await OpenAsync(claim));
+
+        Validate(await WithAsync(d => d.UpdateAsync(received, new DepositEntryInput { Kind = DepositEntryKind.Received, Date = new DateOnly(2026, 2, 1), Amount = 1200m }, Ct)));
+        Assert.Equal(0m, await OpenAsync(claim));
+        var payment = Assert.Single((await AccountAsync()).Entries, e => e.EntryType == EntryType.Payment);
+        Assert.Equal((1000m, PaymentOrigin.Deposit), (payment.Credit, payment.Origin)); // the excess stays in the deposit account
+        Assert.False((await TenantAsync(k => k.DeletePaymentAsync(payment.Id, Ct))).Succeeded);
+
+        Validate(await WithAsync(d => d.DeleteAsync(received, Ct)));
+        Assert.Equal(1000m, await OpenAsync(claim));
+    }
+
+    [Fact]
+    public async Task A_payment_recorded_on_the_deposit_claim_becomes_a_deposit_entry()
+    {
+        var claim = await ChargeAsync(ChargeType.Deposit, 650m);
+
+        Validate(await TenantAsync(k => k.RecordPaymentAsync(lease, new PaymentInput { Date = new DateOnly(2026, 2, 1), Amount = 650m, ChargeId = claim }, Ct)));
+
+        Assert.Equal(650m, (await WithAsync(d => d.GetAsync(lease, Ct)))!.Account.Received);
+        Assert.Equal(0m, await OpenAsync(claim));
+
+        // Without the claim the money stays in the deposit account.
+        Validate(await TenantAsync(k => k.DeleteChargeAsync(claim, Ct)));
+        Assert.Equal(650m, (await WithAsync(d => d.GetAsync(lease, Ct)))!.Account.Balance);
+        Assert.DoesNotContain((await AccountAsync()).Entries, e => e.EntryType == EntryType.Payment);
+    }
+
+    [Fact]
+    public async Task A_set_off_settles_the_chosen_claim_and_is_left_out_of_the_datev_export()
+    {
+        Validate(await AddAsync(DepositEntryKind.Received, 650m));
+        var damage = await ChargeAsync(ChargeType.Damages, 200m);
+        Assert.Equal(damage, Assert.Single((await WithAsync(d => d.GetAsync(lease, Ct)))!.OpenClaims, c => c.ChargeId == damage).ChargeId);
+
+        var tooMuch = await SetOffAsync(damage, 201m);
+        Assert.Contains("nur 200,00 € offen", tooMuch.Errors.Single(), StringComparison.Ordinal);
+
+        var entry = Validate(await SetOffAsync(damage, 150m));
+
+        Assert.Equal(50m, await OpenAsync(damage));
+        var row = (await WithAsync(d => d.GetAsync(lease, Ct)))!.Entries.Single(e => e.Id == entry);
+        Assert.Equal((damage, 150m), (row.Settled!.ChargeId, row.Settled.Open));
+        Assert.StartsWith("Verrechnet mit", row.Note, StringComparison.Ordinal);
+        var refused = await TenantAsync(k => k.DeleteChargeAsync(damage, Ct));
+        Assert.Contains("mit der Kaution verrechnet", refused.Errors.Single(), StringComparison.Ordinal);
+        await using (var scope = environment.Services.CreateAsyncScope())
+        {
+            var preview = await scope.ServiceProvider.GetRequiredService<IDatevExport>().PreviewAsync(new DateOnly(2026, 1, 1), new DateOnly(2026, 12, 31), false, Ct);
+            Assert.Contains(preview.Warnings, w => w.Contains("Verrechnung(en) mit der Kaution", StringComparison.Ordinal));
+            Assert.Empty(preview.Bookings);
+        }
+
+        // Correcting the entry books the claim anew.
+        Validate(await WithAsync(d => d.UpdateAsync(entry, new DepositEntryInput { Kind = DepositEntryKind.Deduction, Date = new DateOnly(2026, 2, 1), Amount = 200m, Note = "Schaden", ChargeId = damage }, Ct)));
+        Assert.Equal(0m, await OpenAsync(damage));
+    }
+
+    private Task<Result> SetOffAsync(Guid claim, decimal amount) =>
+        WithAsync(d => d.AddAsync(lease, new DepositEntryInput { Kind = DepositEntryKind.Deduction, Date = new DateOnly(2026, 2, 1), Amount = amount, ChargeId = claim }, Ct));
+
+    private async Task<Guid> ChargeAsync(ChargeType kind, decimal amount) =>
+        Validate(await TenantAsync(k => k.CreateChargeAsync(lease, new ChargeInput { Kind = kind, Due = new DateOnly(2026, 1, 15), Amount = amount }, Ct)));
+
+    private async Task<TenantAccount> AccountAsync() => (await TenantAsync(k => k.GetAsync(lease, Ct)))!;
+
+    private async Task<decimal?> OpenAsync(Guid claim) => (await AccountAsync()).Entries.Single(e => e.Id == claim).Open;
+
+    private async Task<T> TenantAsync<T>(Func<ITenantAccounts, Task<T>> action)
+    {
+        await using var scope = environment.Services.CreateAsyncScope();
+        return await action(scope.ServiceProvider.GetRequiredService<ITenantAccounts>());
     }
 
     private Task<Result> AddAsync(DepositEntryKind kind, decimal amount, string? note = null) =>

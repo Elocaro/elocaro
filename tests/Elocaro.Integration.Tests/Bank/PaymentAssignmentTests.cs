@@ -13,6 +13,7 @@ using Elocaro.Domain.Bank.Matching;
 using Elocaro.Domain.Common;
 using Elocaro.Domain.Datev;
 using Elocaro.Domain.Finance;
+using Elocaro.Domain.Leases;
 using Elocaro.Domain.Receipts;
 using Elocaro.Domain.Tax;
 using Elocaro.Infrastructure.Persistence;
@@ -440,6 +441,43 @@ public class PaymentAssignmentTests(PostgresFixture postgres) : IAsyncLifetime
         var receiptId = Guid.Parse(link[(link.LastIndexOf('/') + 1)..]);
         var receipt = (await WithAsync<IReceiptService, ReceiptDetails?>(b => b.GetAsync(receiptId, Ct)))!;
         Assert.Equal((-45m, -45m), (receipt.Data.Gross, receipt.Allocated));
+    }
+
+    [Fact]
+    public async Task A_transaction_can_be_assigned_as_deposit_received_and_paid_back_and_undone()
+    {
+        Validate(await WithAsync<ITenantAccounts, Result>(k => k.CreateChargeAsync(lease, new ChargeInput { Kind = ChargeType.Deposit, Due = new DateOnly(2026, 1, 1), Amount = 1860m }, Ct)));
+        var incoming = await TransactionAsync(new DateOnly(2026, 1, 3), 620m, "Anna Schmidt", TenantIban, "Kaution Rate 1");
+        var claim = (await WithAsync<IPaymentAssignment, AssignmentOptions>(a => a.OptionsAsync(Ct))).Charges.Single(c => c.Text.Contains("Kaution", StringComparison.Ordinal));
+
+        // Choosing the deposit claim is the same as choosing the deposit.
+        Validate(await WithAsync<IPaymentAssignment, Result>(a => a.AssignAsync(incoming, [new AssignmentPartInput { ChargeId = claim.Id }], Ct)));
+
+        var view = (await WithAsync<IDeposits, DepositView?>(d => d.GetAsync(lease, Ct)))!;
+        var received = Assert.Single(view.Entries);
+        Assert.Equal((DepositEntryKind.Received, 620m, (Guid?)incoming), (received.Kind, received.Amount, received.TransactionId));
+        Assert.False((await WithAsync<IDeposits, Result>(d => d.DeleteAsync(received.Id, Ct))).Succeeded);
+        var assignment = Assert.Single(await WithAsync<IPaymentAssignment, IReadOnlyList<AssignmentView>>(a => a.AssignmentsAsync(incoming, Ct)));
+        Assert.Equal(("Kaution", 620m), (assignment.Kind, assignment.Amount));
+        Assert.Equal(1240m, (await WithAsync<ITenantAccounts, IReadOnlyList<OpenItem>>(k => k.OpenItemsAsync(Ct))).Single(p => p.Kind == ChargeType.Deposit).Open);
+
+        var tooMuch = await TransactionAsync(new DateOnly(2026, 3, 1), -700m, "Anna Schmidt", TenantIban, "Kaution zurück");
+        var option = Assert.Single((await WithAsync<IPaymentAssignment, AssignmentOptions>(a => a.OptionsAsync(Ct))).Deposits);
+        Assert.Equal(620m, option.Held);
+        Assert.False((await WithAsync<IPaymentAssignment, Result>(a => a.AssignAsync(tooMuch, [new AssignmentPartInput { DepositLeaseId = lease }], Ct))).Succeeded);
+
+        var back = await TransactionAsync(new DateOnly(2026, 3, 2), -620m, "Anna Schmidt", TenantIban, "Kaution zurück");
+        Validate(await WithAsync<IPaymentAssignment, Result>(a => a.AssignAsync(back, [new AssignmentPartInput { DepositLeaseId = lease }], Ct)));
+        Assert.Equal(0m, (await WithAsync<IDeposits, DepositView?>(d => d.GetAsync(lease, Ct)))!.Account.Balance);
+
+        // The receipt cannot be taken back while the repayment depends on it.
+        Assert.False((await WithAsync<IPaymentAssignment, Result>(a => a.UnassignAsync(incoming, Ct))).Succeeded);
+        Validate(await WithAsync<IPaymentAssignment, Result>(a => a.UnassignAsync(back, Ct)));
+        Validate(await WithAsync<IPaymentAssignment, Result>(a => a.UnassignAsync(incoming, Ct)));
+
+        Assert.Empty((await WithAsync<IDeposits, DepositView?>(d => d.GetAsync(lease, Ct)))!.Entries);
+        Assert.Equal(1860m, (await WithAsync<ITenantAccounts, IReadOnlyList<OpenItem>>(k => k.OpenItemsAsync(Ct))).Single(p => p.Kind == ChargeType.Deposit).Open);
+        Assert.Equal(TransactionStatus.Open, await StatusAsync(incoming));
     }
 
     [Fact]

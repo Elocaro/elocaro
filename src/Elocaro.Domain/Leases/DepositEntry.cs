@@ -54,6 +54,9 @@ public sealed class DepositEntry : Entity
 
     public string? Note { get; private set; }
 
+    /// <summary>The bank transaction the entry was booked from; such an entry is changed only through the assignment of the transaction.</summary>
+    public Guid? TransactionId { get; set; }
+
     /// <summary>Corrects the entry (typing errors) with the same rules as when creating it.</summary>
     public void Correct(DepositEntryKind kind, DateOnly date, decimal amount, string? note)
     {

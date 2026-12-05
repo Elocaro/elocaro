@@ -59,11 +59,19 @@
                             <tr>
                                 <td>@Format.Date(row.Date)</td>
                                 <td>@Labels.From(row.Kind)</td>
-                                <td>@row.Note</td>
+                                <td>@row.Note@if (row.Settled is { } settled) {<br /><span class="small">Tilgt im Mieterkonto: @settled.Name (fällig @Format.Date(settled.Due))</span>}</td>
                                 <td class="number">@(row.Kind is DepositEntryKind.Refund or DepositEntryKind.Deduction ? "−" : "")@Format.Money(row.Amount)</td>
                                 <td>
-                                    <MudIconButton Icon="@Icons.Material.Outlined.Edit" OnClick="@(() => gate.RunAsync(() => EditAsync(row)))" aria-label="@($"{Labels.From(row.Kind)} vom {Format.Date(row.Date)} bearbeiten")" title="Bearbeiten" Disabled="@gate.Busy" />
-                                    <MudButton Variant="Variant.Text" Size="Size.Small" OnClick="@(() => gate.RunAsync(() => DeleteAsync(row)))" aria-label="@($"{Labels.From(row.Kind)} vom {Format.Date(row.Date)} löschen")" Disabled="@gate.Busy">Löschen</MudButton></td>
+                                    @if (row.TransactionId is { } transaction)
+                                    {
+                                        <a href="@($"/verwaltung/bank/umsaetze/{transaction}/zuordnen")">Bankumsatz</a>
+                                    }
+                                    else
+                                    {
+                                        <MudIconButton Icon="@Icons.Material.Outlined.Edit" OnClick="@(() => gate.RunAsync(() => EditAsync(row)))" aria-label="@($"{Labels.From(row.Kind)} vom {Format.Date(row.Date)} bearbeiten")" title="Bearbeiten" Disabled="@gate.Busy" />
+                                        <MudButton Variant="Variant.Text" Size="Size.Small" OnClick="@(() => gate.RunAsync(() => DeleteAsync(row)))" aria-label="@($"{Labels.From(row.Kind)} vom {Format.Date(row.Date)} löschen")" Disabled="@gate.Busy">Löschen</MudButton>
+                                    }
+                                </td>
                             </tr>
                         }
                     </tbody>
@@ -90,12 +98,7 @@
     private async Task AddAsync()
     {
         input = new DepositEntryInput { Kind = input.Kind };
-        RenderFragment fields = @<text>
-            <AppSelect @bind-Value="input.Kind" Label="Art" Items="Enum.GetValues<DepositEntryKind>()" Text="@(v => Labels.From(v))" />
-            <AppDateField @bind-Value="input.Date" Label="Datum" Required="true" />
-            <AppNumberField T="decimal?" @bind-Value="input.Amount" Label="Betrag" Suffix="€" Required="true" />
-            <AppTextField @bind-Value="input.Note" Label="Hinweis" Hint="@(input.Kind == DepositEntryKind.Deduction ? "Wogegen wird verrechnet? (Pflicht)" : "z. B. „Rate 1“, „Sparbuch“")" />
-        </text>;
+        RenderFragment fields = @<DepositEntryFields Input="input" Claims="view!.OpenClaims" />;
         if (await Dialogs.ShowFormAsync("Kautionsbuchung hinzufügen", input, fields, () => Deposits.AddAsync(LeaseId, input), "Buchen"))
         {
             errors = null;
@@ -108,7 +111,7 @@
     {
         var dialog = await Dialogs.ShowAsync<DepositEntryDialog>(
             "Kautionsbuchung bearbeiten",
-            new DialogParameters { ["Row"] = row },
+            new DialogParameters { ["Row"] = row, ["OpenClaims"] = view!.OpenClaims },
             new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true, BackdropClick = false });
         if (!(await dialog.Result)!.Canceled)
         {

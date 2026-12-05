@@ -16,6 +16,7 @@ internal static class FinanceRegistration
         services.AddScoped<IOptionUsageSource, Finance.FinanceOptionUsage>();
         services.AddScoped<IRentReductions, Finance.RentReductions>();
         services.AddScoped<ITenantAccounts, TenantAccounts>();
+        services.AddScoped<Elocaro.Application.Leases.IDepositAccounting, DepositAccounting>();
         services.AddScoped<IFinanceSettings, FinanceSettingsService>();
         services.AddScoped<ITodoSource, FinanceTodos>();
         services.AddScoped<IDunning, DunningService>();

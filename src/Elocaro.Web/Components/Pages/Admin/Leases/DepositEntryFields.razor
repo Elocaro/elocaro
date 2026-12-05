@@ -1,0 +1,23 @@
+@using Elocaro.Domain.Leases
+@* Fields of a deposit entry, used when adding and editing. *@
+<AppSelect @bind-Value="Input.Kind" Label="Art" Items="Enum.GetValues<DepositEntryKind>()" Text="@(v => Labels.From(v))" />
+<AppDateField @bind-Value="Input.Date" Label="Datum" Required="true" />
+<AppNumberField T="decimal?" @bind-Value="Input.Amount" Label="Betrag" Suffix="€" Required="true" />
+@if (Input.Kind == DepositEntryKind.Deduction && Claims.Count > 0)
+{
+    <OptionSelect @bind-Value="Input.ChargeId" Label="Forderung im Mieterkonto tilgen" Options="Claims.Select(c => (c.ChargeId, Text(c))).ToList()" />
+}
+<AppTextField @bind-Value="Input.Note" Label="Hinweis" Hint="@Hint" />
+
+@code {
+    [Parameter, EditorRequired]
+    public DepositEntryInput Input { get; set; } = default!;
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<DepositClaim> Claims { get; set; } = [];
+
+    private string Hint => Input.Kind != DepositEntryKind.Deduction ? "z. B. „Rate 1“, „Sparbuch“"
+        : Input.ChargeId is null ? "Wogegen wird verrechnet? (Pflicht)" : "Leer = Name der Forderung";
+
+    private static string Text(DepositClaim claim) => $"{claim.Name} · fällig {Format.Date(claim.Due)} · offen {Format.Money(claim.Open)}";
+}

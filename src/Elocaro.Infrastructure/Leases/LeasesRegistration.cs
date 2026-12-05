@@ -16,6 +16,7 @@ internal static class LeasesRegistration
     {
         services.AddScoped<IOptionUsageSource, Leases.LeaseOptionUsage>();
         services.AddScoped<IDeposits, Leases.Deposits>();
+        services.AddScoped<IDepositBooking, Leases.Deposits>();
         services.AddScoped<ITodoSource, Leases.DepositTodos>();
         services.AddScoped<IOccupancyLookup, LeaseOccupancy>();
         services.AddScoped<IOccupancyPlan, OccupancyPlanService>();

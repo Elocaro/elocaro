@@ -17,7 +17,7 @@ partial class ElocaroDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261205122930_LocalRentForecast";
+    public override string LastMigrationId => "20261205125559_DepositBankAndAccount";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -936,6 +936,10 @@ partial class ElocaroDbContextModelSnapshot : ModelSnapshot
                 b.Property<bool>("Deleted")
                     .HasColumnType("boolean")
                     .HasColumnName("deleted");
+
+                b.Property<Guid?>("DepositEntryId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("deposit_entry_id");
 
                 b.Property<Guid?>("LoanId")
                     .HasColumnType("uuid")
@@ -2490,6 +2494,10 @@ partial class ElocaroDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("boolean")
                     .HasColumnName("deleted");
 
+                b.Property<Guid?>("DepositEntryId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("deposit_entry_id");
+
                 b.Property<Guid>("LeaseId")
                     .HasColumnType("uuid")
                     .HasColumnName("lease_id");
@@ -2534,6 +2542,9 @@ partial class ElocaroDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("ChargeId")
                     .HasDatabaseName("ix_payments_charge_id");
+
+                b.HasIndex("DepositEntryId")
+                    .HasDatabaseName("ix_payments_deposit_entry_id");
 
                 b.HasIndex("ReversesPaymentId")
                     .HasDatabaseName("ix_payments_reverses_payment_id");
@@ -2973,6 +2984,10 @@ partial class ElocaroDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(500)
                     .HasColumnType("character varying(500)")
                     .HasColumnName("note");
+
+                b.Property<Guid?>("TransactionId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("transaction_id");
 
                 b.Property<uint>("Version")
                     .IsConcurrencyToken()

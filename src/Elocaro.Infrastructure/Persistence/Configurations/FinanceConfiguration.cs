@@ -44,6 +44,7 @@ internal sealed class PaymentConfiguration : IEntityTypeConfiguration<Payment>
         builder.HasOne<Charge>().WithMany().HasForeignKey(z => z.ChargeId).OnDelete(DeleteBehavior.SetNull);
         builder.HasIndex(z => new { z.LeaseId, z.Date });
         builder.HasIndex(z => z.ReversesPaymentId);
+        builder.HasIndex(z => z.DepositEntryId);
     }
 }
 

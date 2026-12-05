@@ -30,6 +30,9 @@ public sealed class TransactionAssignment : Entity
 
     public Guid? CostItemId { get; set; }
 
+    /// <summary>The part is a payment of the deposit (inflow) or its repayment (outflow).</summary>
+    public Guid? DepositEntryId { get; set; }
+
     /// <summary>The part is an instalment of this loan (outflow); <see cref="LoanInterest"/> is the interest share of it.</summary>
     public Guid? LoanId { get; set; }
 

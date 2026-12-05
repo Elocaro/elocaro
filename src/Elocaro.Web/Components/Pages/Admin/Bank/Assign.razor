@@ -204,8 +204,7 @@ else if (options is not null)
             if (proposal.Transaction.Status == TransactionStatus.Open)
             {
                 options = await Assignment.OptionsAsync();
-                var income = proposal.Transaction.Amount > 0;
-                targetKeys = options.Leases.Select(l => $"L:{l.Id}").Concat(income ? options.Charges.Select(c => $"C:{c.Id}") : []).ToList();
+                targetKeys = AssignmentPartForm.TargetKeys(options, proposal.Transaction.Amount > 0);
                 receiptIds = options.Receipts.Select(r => (Guid?)r.Id).ToList();
             }
         }
@@ -213,10 +212,7 @@ else if (options is not null)
         loaded = true;
     }
 
-    private string TargetText(string? key) =>
-        key is null ? "" :
-        key.StartsWith("L:", StringComparison.Ordinal) ? options!.Leases.FirstOrDefault(l => $"L:{l.Id}" == key)?.Text ?? "" :
-        "Forderung: " + (options!.Charges.FirstOrDefault(c => $"C:{c.Id}" == key)?.Text ?? "");
+    private string TargetText(string? key) => AssignmentPartForm.TargetText(options!, key);
 
     private string ReceiptText(Guid? id) => options?.Receipts.FirstOrDefault(r => r.Id == id)?.Text ?? "";
 
@@ -277,7 +273,7 @@ else if (options is not null)
     {
         RenderFragment fields = @<text>
             <AppNumberField T="decimal?" @bind-Value="part.Amount" Label="Betrag" Suffix="€" Hint="Leer = Rest" />
-            <AppSelect T="string" @bind-Value="part.Target" Label="@(Income ? "Mietverhältnis oder Forderung" : "Auszahlung an Mieter (optional)")" Items="targetKeys" Text="TargetText" EmptyText="@(Income ? "– keines, Kostenerstattung –" : "– keine, Kostenposition –")" />
+            <AppSelect T="string" @bind-Value="part.Target" Label="@(Income ? "Mietverhältnis, Forderung oder Kaution" : "Auszahlung an Mieter oder Kaution (optional)")" Items="targetKeys" Text="TargetText" EmptyText="@(Income ? "– keines, Kostenerstattung –" : "– keine, Kostenposition –")" />
             @if (Income && string.IsNullOrEmpty(part.Target))
             {
                 <p class="small">Ohne Mietverhältnis lässt sich ein Eingang, der keine Miete ist (z. B. Erstattung eines Versicherers oder Versorgers), als Kostenerstattung (Gutschrift) auf eine Kostenart buchen.</p>

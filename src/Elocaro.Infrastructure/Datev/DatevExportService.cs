@@ -215,6 +215,7 @@ internal sealed class DatevExportService(ElocaroDbContext db, TimeProvider clock
         var charges = (await db.Set<Charge>().AsNoTracking().ToListAsync(cancellationToken)).ToLookup(c => c.LeaseId);
         var payments = (await db.Set<Payment>().AsNoTracking().ToListAsync(cancellationToken)).ToLookup(p => p.LeaseId);
         var withoutClaim = 0;
+        var setOffs = 0;
         foreach (var leaseId in payments.Select(g => g.Key))
         {
             var leaseCharges = charges[leaseId].ToList();
@@ -222,12 +223,19 @@ internal sealed class DatevExportService(ElocaroDbContext db, TimeProvider clock
             var chargeById = leaseCharges.ToDictionary(c => c.Id);
             var result = TenantAccounts.Allocate(leaseCharges, leasePayments, financeSettings.Allocation);
             var positive = leasePayments.Where(p => p.Amount > 0).Select(p => p.Id).ToHashSet();
+            var fromDeposit = leasePayments.Where(p => p.Origin == PaymentOrigin.Deposit).Select(p => p.Id).ToHashSet();
             foreach (var share in result.Shares.Where(a => positive.Contains(a.CreditId) && chargeById.ContainsKey(a.ClaimId) && a.Date >= from && a.Date <= to))
             {
                 var charge = chargeById[share.ClaimId];
                 if (AnlageVCategories.ForCharge(charge.Kind, charge.Component) is not { } category)
                 {
                     continue; // deposits and balances brought forward are no income
+                }
+
+                if (fromDeposit.Contains(share.CreditId))
+                {
+                    setOffs++; // no money moved on the bank account
+                    continue;
                 }
 
                 bookings.Add(new DatevBooking(share.Date, share.Amount, true, bank, accounts[DatevAccountKeys.Income(category)], "", charge.Name, $"payment:{share.CreditId}:{share.ClaimId}"));
@@ -242,6 +250,11 @@ internal sealed class DatevExportService(ElocaroDbContext db, TimeProvider clock
             {
                 withoutClaim++;
             }
+        }
+
+        if (setOffs > 0)
+        {
+            warnings.Add($"{setOffs} Verrechnung(en) mit der Kaution fehlen im Export, weil dabei kein Geld über das Bankkonto läuft. Bitte vom Steuerberater von der Kaution auf die Erlöse umbuchen lassen.");
         }
 
         if (withoutClaim > 0)

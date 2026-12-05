@@ -59,6 +59,7 @@ internal sealed class PaymentCompensation(ElocaroDbContext db, TimeProvider cloc
         {
             null => "Die Zahlung gibt es nicht mehr.",
             { Deleted: true } => "Die Zahlung ist schon gelöscht.",
+            { Origin: PaymentOrigin.Deposit } => "Zahlungen aus der Kaution werden im Mietvertrag unter „Kaution“ geändert.",
             { Origin: not PaymentOrigin.Manual } => "Zahlungen aus dem Bankimport werden über die Zuordnung des Umsatzes geändert.",
             _ => null,
         };

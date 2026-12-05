@@ -210,11 +210,11 @@ public class TenantAccountsTests(PostgresFixture postgres) : IAsyncLifetime
         Assert.False(rejected.Succeeded);
         Assert.Contains("ergeben sich aus dem Vertrag", rejected.Errors.Single(), StringComparison.Ordinal);
 
-        var deposit = Validate(await WithAsync(k => k.CreateChargeAsync(lease, new ChargeInput { Kind = ChargeType.Deposit, Due = new DateOnly(2026, 3, 15), Amount = 1860m }, Ct)));
-        var payment = Validate(await WithAsync(k => k.RecordPaymentAsync(lease, new PaymentInput { Date = new DateOnly(2026, 4, 1), Amount = 1860m, ChargeId = deposit }, Ct)));
-        Assert.Equal(0m, (await WithAsync(k => k.GetAsync(lease, Ct)))!.Entries.Single(b => b.Id == deposit).Open);
+        var damage = Validate(await WithAsync(k => k.CreateChargeAsync(lease, new ChargeInput { Kind = ChargeType.Damages, Due = new DateOnly(2026, 3, 15), Amount = 1860m }, Ct)));
+        var payment = Validate(await WithAsync(k => k.RecordPaymentAsync(lease, new PaymentInput { Date = new DateOnly(2026, 4, 1), Amount = 1860m, ChargeId = damage }, Ct)));
+        Assert.Equal(0m, (await WithAsync(k => k.GetAsync(lease, Ct)))!.Entries.Single(b => b.Id == damage).Open);
 
-        Validate(await WithAsync(k => k.DeleteChargeAsync(deposit, Ct)));
+        Validate(await WithAsync(k => k.DeleteChargeAsync(damage, Ct)));
         await using (var scope = environment.Services.CreateAsyncScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ElocaroDbContext>();

@@ -31,10 +31,19 @@ public sealed class DepositEntryInput
 
     [StringLength(500)]
     public string? Note { get; set; }
+
+    /// <summary>Set-off only: the claim of the tenant account the amount settles; empty = nothing is booked in the account.</summary>
+    public Guid? ChargeId { get; set; }
 }
 
-public sealed record DepositRow(Guid Id, DepositEntryKind Kind, DateOnly Date, decimal Amount, string? Note);
+/// <param name="Settled">The claim of the tenant account a set-off settles.</param>
+/// <param name="TransactionId">The bank transaction the entry was booked from.</param>
+public sealed record DepositRow(Guid Id, DepositEntryKind Kind, DateOnly Date, decimal Amount, string? Note, DepositClaim? Settled = null, Guid? TransactionId = null);
 
 /// <param name="Note">The note of the lease about the form of the deposit (e.g. savings account, guarantee).</param>
 /// <param name="LeaseEnd">End of the lease, if known.</param>
-public sealed record DepositView(Guid LeaseId, string RentalUnit, string Tenant, DepositAccount Account, string? Note, DateOnly? LeaseEnd, IReadOnlyList<DepositRow> Entries);
+public sealed record DepositView(Guid LeaseId, string RentalUnit, string Tenant, DepositAccount Account, string? Note, DateOnly? LeaseEnd, IReadOnlyList<DepositRow> Entries)
+{
+    /// <summary>Open claims of the tenant account a set-off can settle (without the deposit claims themselves).</summary>
+    public IReadOnlyList<DepositClaim> OpenClaims { get; init; } = [];
+}
