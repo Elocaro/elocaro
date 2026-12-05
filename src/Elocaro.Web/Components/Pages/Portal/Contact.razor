@@ -3,54 +3,53 @@
 @inject ITenantPortal Portal
 @inject Redirector Redirector
 
-<PageHeader Title="Meine Kontaktdaten" Subtitle="Änderungen gelten erst, wenn Ihr Vermieter sie bestätigt hat." />
+<PageHeader Title="@L["Meine Kontaktdaten"]" Subtitle="@L["Änderungen gelten erst, wenn Ihr Vermieter sie bestätigt hat."]" />
 
 <StatusMessage />
 <ErrorList Errors="errors" />
 
 @if (contacts is null)
 {
-    <EmptyState Text="Ihrem Konto ist noch keine Person zugeordnet. Bitte wenden Sie sich an Ihren Vermieter." />
+    <EmptyState Text="@L["Ihrem Konto ist noch keine Person zugeordnet. Bitte wenden Sie sich an Ihren Vermieter."]" />
 }
 else
 {
     @if (contacts.Pending is { } pending)
     {
         <Notice Level="NoticeLevel.Info">
-            Ihr Änderungsantrag wartet auf Bestätigung: E-Mail @(pending.Email ?? "–"), Telefon @(pending.Phone ?? "–"), Mobil @(pending.Mobile ?? "–").
-            Mit einem neuen Antrag ersetzen Sie ihn.
+            @L["Ihr Änderungsantrag wartet auf Bestätigung: E-Mail {0}, Telefon {1}, Mobil {2}. Mit einem neuen Antrag ersetzen Sie ihn.", pending.Email ?? "–", pending.Phone ?? "–", pending.Mobile ?? "–"]
         </Notice>
     }
 
     @if (contacts.Rejected is { } rejected)
     {
         <Notice Level="NoticeLevel.Warning">
-            Ihr letzter Änderungsantrag wurde am @Format.Timestamp(rejected.DecidedAt) abgelehnt@(string.IsNullOrWhiteSpace(rejected.Reason) ? "." : ": " + rejected.Reason)
+            @L["Ihr letzter Änderungsantrag wurde am {0} abgelehnt", Format.Timestamp(rejected.DecidedAt)]@(string.IsNullOrWhiteSpace(rejected.Reason) ? "." : ": " + rejected.Reason)
         </Notice>
     }
 
     <EditForm Model="Input" FormName="contact-change" OnValidSubmit="SubmitAsync">
         <DataAnnotationsValidator />
         <div class="field">
-            <label for="email">E-Mail-Adresse</label>
+            <label for="email">@L["E-Mail-Adresse"]</label>
             <InputText id="email" type="email" @bind-Value="Input!.Email" autocomplete="email" />
             <ValidationMessage For="() => Input!.Email" />
-            <p class="help" id="email-hint">Ohne E-Mail-Adresse erhalten Sie keine Nachrichten und Abrechnungen per Mail.</p>
+            <p class="help" id="email-hint">@L["Ohne E-Mail-Adresse erhalten Sie keine Nachrichten und Abrechnungen per Mail."]</p>
         </div>
         <div class="field">
-            <label for="phone">Telefon</label>
+            <label for="phone">@L["Telefon"]</label>
             <InputText id="phone" type="tel" @bind-Value="Input!.Phone" autocomplete="tel" />
             <ValidationMessage For="() => Input!.Phone" />
         </div>
         <div class="field">
-            <label for="mobile">Mobil</label>
+            <label for="mobile">@L["Mobil"]</label>
             <InputText id="mobile" type="tel" @bind-Value="Input!.Mobile" autocomplete="tel" />
             <ValidationMessage For="() => Input!.Mobile" />
         </div>
-        <button type="submit" class="button button-primary">Änderung beantragen</button>
+        <button type="submit" class="button button-primary">@L["Änderung beantragen"]</button>
     </EditForm>
 
-    <p class="small">Die E-Mail-Adresse, mit der Sie sich anmelden, ändert sich dadurch nicht.</p>
+    <p class="small">@L["Die E-Mail-Adresse, mit der Sie sich anmelden, ändert sich dadurch nicht."]</p>
 }
 
 @code {
@@ -81,6 +80,6 @@ else
             return;
         }
 
-        Redirector.RedirectWithMessage("/portal/kontakt", "Ihr Änderungsantrag wurde übermittelt. Ihr Vermieter prüft ihn.", HttpContext);
+        Redirector.RedirectWithMessage("/portal/kontakt", L["Ihr Änderungsantrag wurde übermittelt. Ihr Vermieter prüft ihn."].Value, HttpContext);
     }
 }

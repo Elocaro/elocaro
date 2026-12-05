@@ -1,3 +1,5 @@
+@using Elocaro.Web.Localization
+@inject Microsoft.Extensions.Localization.IStringLocalizer<PortalTexts> L
 @using Elocaro.Application.Metering
 @using Elocaro.Domain.Metering
 @* One column per month (oldest left): consumption as a bar, the same month of the year before as a marker. For the heating the weather-adjusted change stands under the month, with an arrow so it does not rely on colour. Months without a value stay empty. *@
@@ -5,13 +7,13 @@
 {
     <figure class="consumption-chart" data-meter-type="@Type">
         <figcaption class="small">
-            <strong>@Label</strong> in @UnitText, letzte @Columns.Count Monate
+            <strong>@L[Label]</strong> @L["in {0}, letzte {1} Monate", UnitText, Columns.Count]
             <ul class="chart-legend">
-                <li><span class="swatch tenant"></span> Verbrauch</li>
-                <li><span class="swatch-marker"></span> Vorjahresmonat</li>
+                <li><span class="swatch tenant"></span> @L["Verbrauch"]</li>
+                <li><span class="swatch-marker"></span> @L["Vorjahresmonat"]</li>
                 @if (Columns.Any(c => c.Adjusted is not null))
                 {
-                    <li><span class="consumption-adjusted up">▲ +5</span> <span class="consumption-adjusted down">▼ −5</span> witterungsbereinigt gegenüber dem Vorjahresmonat, in %</li>
+                    <li><span class="consumption-adjusted up">▲ +5</span> <span class="consumption-adjusted down">▼ −5</span> @L["witterungsbereinigt gegenüber dem Vorjahresmonat, in %"]</li>
                 }
             </ul>
         </figcaption>
@@ -75,13 +77,13 @@
 
     private decimal Scale => ChartScale.Max(Columns.SelectMany(c => new[] { c.Current ?? 0m, c.LastYear ?? 0m }));
 
-    private string Summary => $"{Label} in {UnitText}: {string.Join("; ", Columns.Select(Describe))}";
+    private string Summary => $"{L["{0} in {1}", L[Label].Value, UnitText]}: {string.Join("; ", Columns.Select(Describe))}";
 
     private string Describe(Column column) =>
-        $"{Format.Month(column.Month)} {(column.Current is { } now ? Number(now) : "kein Wert")}{(column.LastYear is { } before ? $", Vorjahresmonat {Number(before)}" : "")}";
+        $"{Format.Month(column.Month)} {(column.Current is { } now ? Number(now) : L["kein Wert"])}{(column.LastYear is { } before ? ", " + L["Vorjahresmonat {0}", Number(before)] : "")}";
 
     private string Tooltip(Column column) =>
-        Describe(column) + (column.Adjusted is { } adjusted ? $", witterungsbereinigt {Arrow(adjusted)} %" : "");
+        Describe(column) + (column.Adjusted is { } adjusted ? ", " + L["witterungsbereinigt {0} %", Arrow(adjusted)] : "");
 
     private static string Number(decimal value) => value.ToString("#,##0.##", German);
 

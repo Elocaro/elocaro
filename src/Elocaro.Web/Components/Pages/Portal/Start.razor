@@ -13,26 +13,26 @@
 @inject IMessages Messages
 @inject Elocaro.Application.Statements.ITenantStatements Statements
 
-<PageHeader Title="Willkommen" Subtitle="Hier finden Sie Ihr Konto, Dokumente, Abrechnungen und Vertragsdaten und können Meldungen und Zählerstände senden." />
+<PageHeader Title="@L["Willkommen"]" Subtitle="@L["Hier finden Sie Ihr Konto, Dokumente, Abrechnungen und Vertragsdaten und können Meldungen und Zählerstände senden."]" />
 
 @if (leases is null)
 {
-    <p class="loading" role="status">Wird geladen …</p>
+    <p class="loading" role="status">@L["Wird geladen …"]</p>
 }
 else
 {
     <div class="dashboard">
         <section class="panel">
             <header>
-                <h2>Neue Dokumente</h2>
+                <h2>@L["Neue Dokumente"]</h2>
                 @if (unread.Count > 0)
                 {
-                    <span class="count-badge" aria-label="@unread.Count ungelesen">@unread.Count</span>
+                    <span class="count-badge" aria-label="@L["{0} ungelesen", unread.Count]">@unread.Count</span>
                 }
             </header>
             @if (unread.Count == 0)
             {
-                <p class="small">Keine ungelesenen Dokumente.</p>
+                <p class="small">@L["Keine ungelesenen Dokumente."]</p>
             }
             else
             {
@@ -41,28 +41,28 @@ else
                     {
                         <li class="todo">
                             <a href="/dateien/@document.FileId">@document.Title</a>
-                            <span class="small">@Labels.From(document.Category) · @Format.Date(document.Date)</span>
+                            <span class="small">@L[Labels.From(document.Category)] · @Format.Date(document.Date)</span>
                         </li>
                     }
                 </ul>
             }
-            <p><a href="/portal/dokumente">Alle Dokumente</a></p>
+            <p><a href="/portal/dokumente">@L["Alle Dokumente"]</a></p>
         </section>
 
         @if (statements.Count > 0)
         {
             <section class="panel" id="statements">
-                <header><h2>Abrechnungen</h2></header>
+                <header><h2>@L["Abrechnungen"]</h2></header>
                 <ul class="todos">
                     @foreach (var statement in statements.Take(3))
                     {
                         <li class="todo">
-                            <a href="/portal/abrechnungen/@statement.DispatchId">Abrechnung @Format.Period(statement.BillingPeriod)</a>
-                            <span class="small">@statement.RentalUnit · @Labels.StatementResult(statement.Balance)@(statement.Superseded ? " · ersetzt" : "")</span>
+                            <a href="/portal/abrechnungen/@statement.DispatchId">@L["Abrechnung {0}", Format.Period(statement.BillingPeriod)]</a>
+                            <span class="small">@statement.RentalUnit · @L.StatementResult(statement.Balance)@(statement.Superseded ? " · " + L["ersetzt"] : "")</span>
                         </li>
                     }
                 </ul>
-                <p><a href="/portal/abrechnungen">Alle Abrechnungen mit Erläuterung</a></p>
+                <p><a href="/portal/abrechnungen">@L["Alle Abrechnungen mit Erläuterung"]</a></p>
             </section>
         }
 
@@ -70,10 +70,10 @@ else
         {
             <section class="panel">
                 <header>
-                    <h2>Aushänge</h2>
+                    <h2>@L["Aushänge"]</h2>
                     @if (notices.Any(n => !n.Read && n.RequiresAcknowledgement))
                     {
-                        <span class="count-badge" aria-label="Bitte bestätigen">!</span>
+                        <span class="count-badge" aria-label="@L["Bitte bestätigen"]">!</span>
                     }
                 </header>
                 <ul class="todos">
@@ -81,40 +81,40 @@ else
                     {
                         <li class="todo">
                             <a href="/portal/aushaenge">@notice.Title</a>
-                            <span class="small">@notice.Property · @Format.Date(notice.ValidFrom)@(notice.ValidUntil is { } until ? $" bis {Format.Date(until)}" : "")@(notice.RequiresAcknowledgement && !notice.Read ? " · bitte bestätigen" : "")</span>
+                            <span class="small">@notice.Property · @Format.Date(notice.ValidFrom)@(notice.ValidUntil is { } until ? " " + L["bis {0}", Format.Date(until)] : "")@(notice.RequiresAcknowledgement && !notice.Read ? " · " + L["bitte bestätigen|Hinweis"] : "")</span>
                         </li>
                     }
                 </ul>
-                <p><a href="/portal/aushaenge">Alle Aushänge</a></p>
+                <p><a href="/portal/aushaenge">@L["Alle Aushänge"]</a></p>
             </section>
         }
 
         <section class="panel">
             <header>
-                <h2>Nachrichten</h2>
+                <h2>@L["Nachrichten"]</h2>
                 @if (unreadMessages > 0)
                 {
-                    <span class="count-badge" aria-label="@unreadMessages ungelesen">@unreadMessages</span>
+                    <span class="count-badge" aria-label="@L["{0} ungelesen", unreadMessages]">@unreadMessages</span>
                 }
             </header>
-            <p><a class="button" href="/portal/nachrichten/neu">Nachricht schreiben</a></p>
-            <p><a href="/portal/nachrichten">Alle Nachrichten (@unreadMessages neu)</a></p>
+            <p><a class="button" href="/portal/nachrichten/neu">@L["Nachricht schreiben"]</a></p>
+            <p><a href="/portal/nachrichten">@L["Alle Nachrichten ({0} neu)", unreadMessages]</a></p>
         </section>
 
         <section class="panel">
-            <header><h2>Meldungen</h2></header>
-            <p><a class="button button-primary" href="/portal/tickets/neu">Problem melden</a></p>
-            <p><a href="/portal/tickets">Meine Meldungen (@openTickets offen)</a></p>
+            <header><h2>@L["Meldungen"]</h2></header>
+            <p><a class="button button-primary" href="/portal/tickets/neu">@L["Problem melden"]</a></p>
+            <p><a href="/portal/tickets">@L["Meine Meldungen ({0} offen)", openTickets]</a></p>
             @if (emergency is not null)
             {
-                <div class="emergency"><strong>Notdienst</strong><p>@emergency</p></div>
+                <div class="emergency"><strong>@L["Notdienst"]</strong><p>@emergency</p></div>
             }
         </section>
 
         @if (accounts.Count > 0)
         {
             <section class="panel" id="my-account">
-                <header><h2>Mein Konto</h2></header>
+                <header><h2>@L["Mein Konto"]</h2></header>
                 <ul class="todos">
                     @foreach (var account in accounts)
                     {
@@ -127,15 +127,15 @@ else
                         </li>
                     }
                 </ul>
-                <p><a href="/portal/konto">Zum Konto</a></p>
+                <p><a href="/portal/konto">@L["Zum Konto"]</a></p>
             </section>
         }
 
         <section class="panel">
-            <header><h2>Mein Mietverhältnis</h2></header>
+            <header><h2>@L["Mein Mietverhältnis"]</h2></header>
             @if (leases.Count == 0)
             {
-                <p class="small">Ihrem Konto ist noch kein Mietverhältnis zugeordnet. Bitte wenden Sie sich an Ihren Vermieter.</p>
+                <p class="small">@L["Ihrem Konto ist noch kein Mietverhältnis zugeordnet. Bitte wenden Sie sich an Ihren Vermieter."]</p>
             }
             else
             {
@@ -144,7 +144,7 @@ else
                     {
                         <li class="todo">
                             <a href="/portal/vertrag/@lease.Id">@lease.RentalUnit</a>
-                            <span class="small">@lease.Property · @Labels.ForTenant(lease.Status, lease.End) · @RentText(lease)</span>
+                            <span class="small">@lease.Property · @L.LeaseStatus(lease.Status, lease.End) · @RentText(lease)</span>
                         </li>
                     }
                 </ul>
@@ -154,10 +154,10 @@ else
         @if (contacts is not null)
         {
             <section class="panel">
-                <header><h2>Ansprechpartner</h2></header>
+                <header><h2>@L["Ansprechpartner"]</h2></header>
                 @if (contacts.Responsible.Count == 0)
                 {
-                    <p class="small">Es sind noch keine Ansprechpartner hinterlegt.</p>
+                    <p class="small">@L["Es sind noch keine Ansprechpartner hinterlegt."]</p>
                 }
                 else
                 {
@@ -165,7 +165,7 @@ else
                         @foreach (var contact in contacts.Responsible)
                         {
                             <li class="todo">
-                                <strong>@contact.Role</strong>: @contact.Name
+                                <strong>@L[contact.Role]</strong>: @contact.Name
                                 @if (contact.Phone is not null)
                                 {
                                     <span class="small"><a href="tel:@contact.Phone.Replace(" ", "")">@contact.Phone</a></span>
@@ -195,18 +195,18 @@ else
 
     private IReadOnlyList<PortalAccount> accounts = [];
 
-    private static string AccountText(PortalAccount account) => account.Balance switch
+    private string AccountText(PortalAccount account) => account.Balance switch
     {
-        > 0 => account.Due > 0 ? $"Offen: {Format.Money(account.Balance)}, davon fällig: {Format.Money(account.Due)}" : $"Offen: {Format.Money(account.Balance)}, noch nichts fällig",
-        < 0 => $"Sie haben ein Guthaben von {Format.Money(-account.Balance)}",
-        _ => "Ihr Konto ist ausgeglichen",
+        > 0 => account.Due > 0 ? L["Offen: {0}, davon fällig: {1}", Format.Money(account.Balance), Format.Money(account.Due)] : L["Offen: {0}, noch nichts fällig", Format.Money(account.Balance)],
+        < 0 => L["Sie haben ein Guthaben von {0}", Format.Money(-account.Balance)],
+        _ => L["Ihr Konto ist ausgeglichen"],
     };
 
-    private static string RentText(PortalLeaseRow lease) => lease.Status switch
+    private string RentText(PortalLeaseRow lease) => lease.Status switch
     {
-        Elocaro.Domain.Leases.LeaseStatus.Future => $"Miete ab {Format.Date(lease.RentDate)}: {Format.Money(lease.MonthlyRent)} im Monat",
-        Elocaro.Domain.Leases.LeaseStatus.Ended => $"Mietverhältnis beendet am {Format.Date(lease.RentDate)}, zuletzt {Format.Money(lease.MonthlyRent)} im Monat",
-        _ => $"Miete {Format.Money(lease.MonthlyRent)} im Monat",
+        Elocaro.Domain.Leases.LeaseStatus.Future => L["Miete ab {0}: {1} im Monat", Format.Date(lease.RentDate), Format.Money(lease.MonthlyRent)],
+        Elocaro.Domain.Leases.LeaseStatus.Ended => L["Mietverhältnis beendet am {0}, zuletzt {1} im Monat", Format.Date(lease.RentDate), Format.Money(lease.MonthlyRent)],
+        _ => L["Miete {0} im Monat", Format.Money(lease.MonthlyRent)],
     };
 
     [CascadingParameter]

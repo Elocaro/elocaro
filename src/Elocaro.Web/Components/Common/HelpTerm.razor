@@ -1,5 +1,7 @@
+@using Elocaro.Web.Localization
+@inject Microsoft.Extensions.Localization.IStringLocalizer<PortalTexts> L
 @* A technical term with its explanation behind a click or tap. Popover: no JavaScript, works in running text, closes with Esc or a click beside it. *@
-<button type="button" class="help-term" popovertarget="@id" aria-label="@($"{Display}: Erklärung anzeigen")">@Display</button><span id="@id" class="help-term-text" popover="auto" role="note"><strong>@Term</strong> @Explanation</span>
+<button type="button" class="help-term" popovertarget="@id" aria-label="@L["{0}: Erklärung anzeigen", Display]">@Display</button><span id="@id" class="help-term-text" popover="auto" role="note"><strong>@Term</strong> @Explanation</span>
 
 @code {
     private readonly string id = $"term-{Guid.NewGuid():N}";

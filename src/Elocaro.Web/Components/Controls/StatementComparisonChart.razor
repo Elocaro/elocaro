@@ -1,3 +1,5 @@
+@using Elocaro.Web.Localization
+@inject Microsoft.Extensions.Localization.IStringLocalizer<PortalTexts> L
 @using Elocaro.Domain.Common
 @using Elocaro.Domain.Statements
 @* Current share per cost type as a bar, the previous year as a marker line, all amounts as visible text. A side without a value draws nothing and is named as missing. *@
@@ -5,11 +7,11 @@
 {
     <figure class="cost-chart statement-chart" id="comparison-chart">
         <figcaption class="small">
-            Ihr Anteil je Kostenart, rechts der Unterschied zum Vorjahr
+            @L["Ihr Anteil je Kostenart, rechts der Unterschied zum Vorjahr"]
             <ul class="chart-legend">
-                <li><span class="swatch tenant"></span> Aktuell</li>
-                <li><span class="swatch-marker"></span> Vorjahr (@Format.Period(PreviousPeriod))</li>
-                <li>Kein Strich: kein Vorjahreswert.</li>
+                <li><span class="swatch tenant"></span> @L["Aktuell"]</li>
+                <li><span class="swatch-marker"></span> @L["Vorjahr"] (@Format.Period(PreviousPeriod))</li>
+                <li>@L["Kein Strich: kein Vorjahreswert."]</li>
             </ul>
         </figcaption>
         @foreach (var row in Rows)
@@ -19,7 +21,7 @@
                     @($"{row.Name} ")
                     @if (row.Current is not null)
                     {
-                        <span class="small cost-chart-detail"><span>Aktuell @Format.Money(row.Current)</span>@if (row.Previous is not null) { <text> · </text><span>Vorjahr @Format.Money(row.Previous)</span> }</span>
+                        <span class="small cost-chart-detail"><span>@L["Aktuell"] @Format.Money(row.Current)</span>@if (row.Previous is not null) { <text> · </text><span>@L["Vorjahr"] @Format.Money(row.Previous)</span> }</span>
                     }
                 </span>
                 <span class="cost-chart-track">
@@ -52,10 +54,10 @@
         .OrderByDescending(l => Math.Max(l.Current ?? 0m, l.Previous ?? 0m))
         .ThenBy(l => l.Name, StringComparer.CurrentCulture);
 
-    private static string Outcome(LineComparison row) => (row.Current, row.Previous) switch
+    private string Outcome(LineComparison row) => (row.Current, row.Previous) switch
     {
-        (null, { } before) => $"entfallen (Vorjahr {Format.Money(before)})",
-        (not null, null) => "neu",
+        (null, { } before) => L["entfallen (Vorjahr {0})", Format.Money(before)],
+        (not null, null) => L["neu"],
         _ => Format.SignedMoney(row.Difference),
     };
 }

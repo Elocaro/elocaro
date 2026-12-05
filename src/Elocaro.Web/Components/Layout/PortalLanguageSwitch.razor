@@ -1,0 +1,12 @@
+@using Elocaro.Web.Localization
+@inject Microsoft.Extensions.Localization.IStringLocalizer<PortalTexts> L
+@inject NavigationManager Navigation
+
+@* Language of the tenant portal: a plain link (full page load, so that the cookie applies to the whole page and the live connection). *@
+<a class="language-switch" href="@Href" hreflang="@Other" lang="@Other" data-enhance-nav="false">@(Other == "en" ? "English" : "Deutsch")</a>
+
+@code {
+    private static string Other => System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "en" ? "de" : "en";
+
+    private string Href => $"/portal/sprache/{Other}?zurueck={Uri.EscapeDataString("/" + Navigation.ToBaseRelativePath(Navigation.Uri))}";
+}

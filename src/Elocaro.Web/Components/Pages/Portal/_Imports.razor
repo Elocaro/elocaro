@@ -2,3 +2,5 @@
 @using Elocaro.Application.Accounts
 @using Elocaro.Application.Common
 @attribute [Authorize(Policy = Policies.Portal)]
+@using Elocaro.Web.Localization
+@inject Microsoft.Extensions.Localization.IStringLocalizer<PortalTexts> L

@@ -6,14 +6,14 @@
 
 @if (!loaded)
 {
-    <p class="loading" role="status">Wird geladen …</p>
+    <p class="loading" role="status">@L["Wird geladen …"]</p>
 }
 else if (Id is null)
 {
-    <PageHeader Title="Vertragsdaten" Subtitle="Die wichtigsten Angaben Ihres Mietvertrags im Überblick." />
+    <PageHeader Title="@L["Vertragsdaten"]" Subtitle="@L["Die wichtigsten Angaben Ihres Mietvertrags im Überblick."]" />
     @if (leases is { Count: 0 })
     {
-        <EmptyState Text="Ihrem Konto ist noch kein Mietverhältnis zugeordnet. Bitte wenden Sie sich an Ihren Vermieter." />
+        <EmptyState Text="@L["Ihrem Konto ist noch kein Mietverhältnis zugeordnet. Bitte wenden Sie sich an Ihren Vermieter."]" />
     }
     else
     {
@@ -22,7 +22,7 @@ else if (Id is null)
             {
                 <li class="todo">
                     <a href="/portal/vertrag/@row.Id">@row.RentalUnit</a>
-                    <span class="small">@row.Property · @Labels.ForTenant(row.Status, row.End) · seit @Format.Date(row.Start)</span>
+                    <span class="small">@row.Property · @L.LeaseStatus(row.Status, row.End) · @L["seit {0}", Format.Date(row.Start)]</span>
                 </li>
             }
         </ul>
@@ -30,45 +30,45 @@ else if (Id is null)
 }
 else if (lease is null)
 {
-    <PageHeader Title="Vertrag nicht gefunden" Back="/portal/vertrag" BackText="Meine Verträge" />
+    <PageHeader Title="@L["Vertrag nicht gefunden"]" Back="/portal/vertrag" BackText="@L["Meine Verträge"]" />
 }
 else
 {
-    <PageHeader Title="@lease.RentalUnit" Subtitle="@lease.Property" Back="@(leases!.Count > 1 ? "/portal/vertrag" : null)" BackText="Meine Verträge" />
-    <p class="small">Diese Angaben sind nur zur Ansicht. Änderungen am Vertrag nimmt Ihr Vermieter vor.</p>
+    <PageHeader Title="@lease.RentalUnit" Subtitle="@lease.Property" Back="@(leases!.Count > 1 ? "/portal/vertrag" : null)" BackText="@L["Meine Verträge"]" />
+    <p class="small">@L["Diese Angaben sind nur zur Ansicht. Änderungen am Vertrag nimmt Ihr Vermieter vor."]</p>
 
     <dl class="details">
-        <dt>Mieter</dt><dd>@string.Join(", ", lease.Tenants)</dd>
-        <dt>Status</dt><dd>@Labels.ForTenant(lease.Status, lease.End)</dd>
-        <dt>Mietbeginn</dt><dd>@Format.Date(lease.Start)</dd>
+        <dt>@L["Mieter"]</dt><dd>@string.Join(", ", lease.Tenants)</dd>
+        <dt>@L["Status"]</dt><dd>@L.LeaseStatus(lease.Status, lease.End)</dd>
+        <dt>@L["Mietbeginn"]</dt><dd>@Format.Date(lease.Start)</dd>
         @if (lease.FixedTermUntil is { } fixedTerm)
         {
-            <dt>Befristet bis</dt><dd>@Format.Date(fixedTerm)</dd>
+            <dt>@L["Befristet bis"]</dt><dd>@Format.Date(fixedTerm)</dd>
         }
         @if (lease.End is { } end)
         {
-            <dt>Mietende</dt><dd>@Format.Date(end)</dd>
+            <dt>@L["Mietende"]</dt><dd>@Format.Date(end)</dd>
         }
-        <dt>Abrechnung der Nebenkosten</dt><dd>@Labels.From(lease.BillingType)</dd>
-        <dt>Miete fällig</dt><dd>bis zum @lease.DueOnWorkingDay. Werktag des Monats (@Labels.From(lease.PaymentMethod))</dd>
+        <dt>@L["Abrechnung der Nebenkosten"]</dt><dd>@L[Labels.From(lease.BillingType)]</dd>
+        <dt>@L["Miete fällig"]</dt><dd>@L["bis zum {0}. Werktag des Monats", lease.DueOnWorkingDay] (@L[Labels.From(lease.PaymentMethod)])</dd>
         @if (lease.Deposit is { } deposit)
         {
-            <dt>Kaution</dt><dd>@Format.Money(deposit)</dd>
+            <dt>@L["Kaution"]</dt><dd>@Format.Money(deposit)</dd>
         }
     </dl>
 
     <section>
-        <h2>Monatliche Miete@(lease.Status == Elocaro.Domain.Leases.LeaseStatus.Future ? $" ab {Format.Date(lease.RentDate)}" : lease.Status == Elocaro.Domain.Leases.LeaseStatus.Ended ? $" zuletzt (Mietverhältnis beendet am {Format.Date(lease.RentDate)})" : "")</h2>
+        <h2>@(lease.Status == Elocaro.Domain.Leases.LeaseStatus.Future ? L["Monatliche Miete ab {0}", Format.Date(lease.RentDate)] : lease.Status == Elocaro.Domain.Leases.LeaseStatus.Ended ? L["Monatliche Miete zuletzt (Mietverhältnis beendet am {0})", Format.Date(lease.RentDate)] : L["Monatliche Miete"])</h2>
         <div class="table-wrapper">
             <table class="data-table" data-nostack>
                 <tbody>
                     @foreach (var component in lease.Components)
                     {
-                        <tr><td>@(component.Name ?? Labels.From(component.Kind))</td><td class="number">@Format.Money(component.Amount)</td></tr>
+                        <tr><td>@(component.Name ?? L[Labels.From(component.Kind)])</td><td class="number">@Format.Money(component.Amount)</td></tr>
                     }
                 </tbody>
                 <tfoot>
-                    <tr><th>Gesamt</th><th class="number">@Format.Money(lease.MonthlyRent)</th></tr>
+                    <tr><th>@L["Gesamt"]</th><th class="number">@Format.Money(lease.MonthlyRent)</th></tr>
                 </tfoot>
             </table>
         </div>

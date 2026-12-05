@@ -12,16 +12,16 @@
 @inject NavigationManager Navigation
 
 <InteractiveShell>
-    <PageHeader Title="Neue Nachricht" Subtitle="Ihre Nachricht geht direkt an die Hausverwaltung." Back="/portal/nachrichten" BackText="Nachrichten" />
+    <PageHeader Title="@L["Neue Nachricht"]" Subtitle="@L["Ihre Nachricht geht direkt an die Hausverwaltung."]" Back="/portal/nachrichten" BackText="@L["Nachrichten"]" />
     <ErrorList Errors="errors" />
     @if (aboutStatement)
     {
-        <p class="help" id="statement-question-hint">Eine Rückfrage ersetzt keinen förmlichen Einwand. Die Frist für Einwendungen gegen die Abrechnung läuft weiter.</p>
+        <p class="help" id="statement-question-hint">@L["Eine Rückfrage ersetzt keinen förmlichen Einwand. Die Frist für Einwendungen gegen die Abrechnung läuft weiter."]</p>
     }
 
     @if (targets is { Count: 0 })
     {
-        <EmptyState Text="Ihrem Konto ist kein Mietverhältnis zugeordnet, zu dem Sie schreiben können. Bitte wenden Sie sich an Ihren Vermieter." />
+        <EmptyState Text="@L["Ihrem Konto ist kein Mietverhältnis zugeordnet, zu dem Sie schreiben können. Bitte wenden Sie sich an Ihren Vermieter."]" />
     }
     else if (targets is not null)
     {
@@ -30,15 +30,15 @@
             <div class="form-grid">
                 @if (targets.Count > 1)
                 {
-                    <AppSelect T="Guid?" @bind-Value="input.LeaseId" Label="Wohnung" Items="targets.Select(t => (Guid?)t.LeaseId).ToList()" Text="@(id => targets.FirstOrDefault(t => t.LeaseId == id) is { } t ? $"{t.Unit} ({t.Property})" : "")" />
+                    <AppSelect T="Guid?" @bind-Value="input.LeaseId" Label="@L["Wohnung"]" Items="targets.Select(t => (Guid?)t.LeaseId).ToList()" Text="@(id => targets.FirstOrDefault(t => t.LeaseId == id) is { } t ? $"{t.Unit} ({t.Property})" : "")" />
                 }
-                <AppTextField @bind-Value="input.Subject" Label="Betreff" Required="true" />
-                <AppTextField @bind-Value="input.Text" Label="Nachricht" Required="true" Lines="6" />
+                <AppTextField @bind-Value="input.Subject" Label="@L["Betreff"]" Required="true" />
+                <AppTextField @bind-Value="input.Text" Label="@L["Nachricht"]" Required="true" Lines="6" />
             </div>
             <div class="form-row">
-                <AppFileUpload Text="Anhang hinzufügen" Multiple="true" OnSelectedMany="files => selected = files" />
+                <AppFileUpload Text="@L["Anhang hinzufügen"]" Multiple="true" OnSelectedMany="files => selected = files" />
             </div>
-            <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" Disabled="busy">Senden</MudButton>
+            <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" Disabled="busy">@L["Senden"]</MudButton>
         </EditForm>
     }
 </InteractiveShell>

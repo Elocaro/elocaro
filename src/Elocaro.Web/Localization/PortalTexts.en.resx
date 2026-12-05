@@ -1,0 +1,364 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Hauptnavigation" xml:space="preserve"><value>Main navigation</value></data>
+  <data name="Übersicht" xml:space="preserve"><value>Overview</value></data>
+  <data name="Meldungen" xml:space="preserve"><value>Reports</value></data>
+  <data name="Nachrichten" xml:space="preserve"><value>Messages</value></data>
+  <data name="Konto" xml:space="preserve"><value>Account</value></data>
+  <data name="Abrechnungen" xml:space="preserve"><value>Statements</value></data>
+  <data name="Dokumente" xml:space="preserve"><value>Documents</value></data>
+  <data name="Verbrauch" xml:space="preserve"><value>Consumption</value></data>
+  <data name="Zählerstände" xml:space="preserve"><value>Meter readings</value></data>
+  <data name="Vertrag" xml:space="preserve"><value>Lease</value></data>
+  <data name="Kontakt" xml:space="preserve"><value>Contact</value></data>
+  <data name="Darstellung" xml:space="preserve"><value>Appearance</value></data>
+  <data name="System" xml:space="preserve"><value>System</value></data>
+  <data name="Hell" xml:space="preserve"><value>Light</value></data>
+  <data name="Dunkel" xml:space="preserve"><value>Dark</value></data>
+  <data name="Abmelden" xml:space="preserve"><value>Sign out</value></data>
+  <data name="Wirklich abmelden?" xml:space="preserve"><value>Really sign out?</value></data>
+  <data name="Ja, abmelden" xml:space="preserve"><value>Yes, sign out</value></data>
+  <data name="Konto &amp; Sicherheit" xml:space="preserve"><value>Account &amp; security</value></data>
+  <data name="Hilfe" xml:space="preserve"><value>Help</value></data>
+  <data name="Über Elocaro" xml:space="preserve"><value>About Elocaro</value></data>
+  <data name="{0}, Benutzermenü" xml:space="preserve"><value>{0}, user menu</value></data>
+  <data name="Zum Inhalt springen" xml:space="preserve"><value>Skip to content</value></data>
+  <data name="Zurück" xml:space="preserve"><value>Back</value></data>
+  <data name="{0}: Erklärung anzeigen" xml:space="preserve"><value>{0}: show explanation</value></data>
+  <data name="Foto zur Meldung" xml:space="preserve"><value>Photo of the report</value></data>
+  <data name="Willkommen" xml:space="preserve"><value>Welcome</value></data>
+  <data name="Hier finden Sie Ihr Konto, Dokumente, Abrechnungen und Vertragsdaten und können Meldungen und Zählerstände senden." xml:space="preserve"><value>Your account, documents, statements and lease details, and a place to report problems and meter readings.</value></data>
+  <data name="Wird geladen …" xml:space="preserve"><value>Loading …</value></data>
+  <data name="Neue Dokumente" xml:space="preserve"><value>New documents</value></data>
+  <data name="Keine ungelesenen Dokumente." xml:space="preserve"><value>No unread documents.</value></data>
+  <data name="Alle Dokumente" xml:space="preserve"><value>All documents</value></data>
+  <data name="{0} ungelesen" xml:space="preserve"><value>{0} unread</value></data>
+  <data name="Alle Abrechnungen mit Erläuterung" xml:space="preserve"><value>All statements with explanations</value></data>
+  <data name="Abrechnung {0}" xml:space="preserve"><value>Statement {0}</value></data>
+  <data name="ersetzt" xml:space="preserve"><value>replaced</value></data>
+  <data name="Aushänge" xml:space="preserve"><value>Notices</value></data>
+  <data name="Alle Aushänge" xml:space="preserve"><value>All notices</value></data>
+  <data name="Bitte bestätigen" xml:space="preserve"><value>Please confirm</value></data>
+  <data name="bis {0}" xml:space="preserve"><value>until {0}</value></data>
+  <data name="Nachricht schreiben" xml:space="preserve"><value>Write a message</value></data>
+  <data name="Alle Nachrichten ({0} neu)" xml:space="preserve"><value>All messages ({0} new)</value></data>
+  <data name="Problem melden" xml:space="preserve"><value>Report a problem</value></data>
+  <data name="Meine Meldungen ({0} offen)" xml:space="preserve"><value>My reports ({0} open)</value></data>
+  <data name="Notdienst" xml:space="preserve"><value>Emergency service</value></data>
+  <data name="Mein Konto" xml:space="preserve"><value>My account</value></data>
+  <data name="Zum Konto" xml:space="preserve"><value>Go to account</value></data>
+  <data name="Mein Mietverhältnis" xml:space="preserve"><value>My tenancy</value></data>
+  <data name="Ihrem Konto ist noch kein Mietverhältnis zugeordnet. Bitte wenden Sie sich an Ihren Vermieter." xml:space="preserve"><value>No tenancy is linked to your login yet. Please contact your landlord.</value></data>
+  <data name="Ansprechpartner" xml:space="preserve"><value>Contacts</value></data>
+  <data name="Es sind noch keine Ansprechpartner hinterlegt." xml:space="preserve"><value>No contacts have been entered yet.</value></data>
+  <data name="Offen: {0}, davon fällig: {1}" xml:space="preserve"><value>Outstanding: {0}, of which due: {1}</value></data>
+  <data name="Offen: {0}, noch nichts fällig" xml:space="preserve"><value>Outstanding: {0}, nothing due yet</value></data>
+  <data name="Sie haben ein Guthaben von {0}" xml:space="preserve"><value>You are in credit by {0}</value></data>
+  <data name="Ihr Konto ist ausgeglichen" xml:space="preserve"><value>Your account is balanced</value></data>
+  <data name="Miete ab {0}: {1} im Monat" xml:space="preserve"><value>Rent from {0}: {1} per month</value></data>
+  <data name="Mietverhältnis beendet am {0}, zuletzt {1} im Monat" xml:space="preserve"><value>Tenancy ended on {0}, last rent {1} per month</value></data>
+  <data name="Miete {0} im Monat" xml:space="preserve"><value>Rent {0} per month</value></data>
+  <data name="Was Sie zu zahlen haben und was bei Ihrem Vermieter eingegangen ist." xml:space="preserve"><value>What you have to pay and what your landlord has received.</value></data>
+  <data name="Für Sie gibt es noch kein Mietverhältnis." xml:space="preserve"><value>There is no tenancy for you yet.</value></data>
+  <data name="Noch keine Buchungen." xml:space="preserve"><value>No entries yet.</value></data>
+  <data name="Ihr Mieterkonto wird noch nicht geführt. Sobald Ihr Vermieter die Buchhaltung gestartet hat, sehen Sie hier Forderungen und Zahlungen." xml:space="preserve"><value>Your tenant account is not kept yet. Once your landlord has started the bookkeeping, charges and payments appear here.</value></data>
+  <data name="Stand" xml:space="preserve"><value>Balance</value></data>
+  <data name="Davon fällig" xml:space="preserve"><value>Of which due</value></data>
+  <data name="Datum" xml:space="preserve"><value>Date</value></data>
+  <data name="Buchung" xml:space="preserve"><value>Entry</value></data>
+  <data name="Zu zahlen" xml:space="preserve"><value>To pay</value></data>
+  <data name="Bezahlt oder gutgeschrieben" xml:space="preserve"><value>Paid or credited</value></data>
+  <data name="Saldo danach" xml:space="preserve"><value>Balance after</value></data>
+  <data name="noch nichts: die offenen Beträge werden erst später fällig" xml:space="preserve"><value>nothing yet: the outstanding amounts fall due later</value></data>
+  <data name="Guthaben" xml:space="preserve"><value>credit</value></data>
+  <data name="Eine weitere Buchung liegt mehr als 31 Tage in der Zukunft und steht erst später in der Liste. Sie ist im Stand oben schon enthalten, deshalb kann er vom Saldo der obersten Zeile abweichen." xml:space="preserve"><value>One further entry is more than 31 days ahead and appears in the list later. It is already included in the balance above, which may therefore differ from the balance in the top row.</value></data>
+  <data name="{0} weitere Buchungen liegen mehr als 31 Tage in der Zukunft und stehen erst später in der Liste. Sie sind im Stand oben schon enthalten, deshalb kann er vom Saldo der obersten Zeile abweichen." xml:space="preserve"><value>{0} further entries are more than 31 days ahead and appear in the list later. They are already included in the balance above, which may therefore differ from the balance in the top row.</value></data>
+  <data name="Zahlungen erscheinen, sobald Ihr Vermieter sie gebucht hat; das kann einige Tage dauern. Bei Fragen zu einer Buchung schreiben Sie ihm eine Nachricht." xml:space="preserve"><value>Payments appear once your landlord has booked them; this can take a few days. If you have a question about an entry, send a message.</value></data>
+  <data name="{0} offen" xml:space="preserve"><value>{0} outstanding</value></data>
+  <data name="{0} Guthaben" xml:space="preserve"><value>{0} credit</value></data>
+  <data name="Ausgeglichen" xml:space="preserve"><value>Balanced</value></data>
+  <data name="Meine Kontaktdaten" xml:space="preserve"><value>My contact details</value></data>
+  <data name="Änderungen gelten erst, wenn Ihr Vermieter sie bestätigt hat." xml:space="preserve"><value>Changes only apply once your landlord has confirmed them.</value></data>
+  <data name="Ihrem Konto ist noch keine Person zugeordnet. Bitte wenden Sie sich an Ihren Vermieter." xml:space="preserve"><value>No person is linked to your login yet. Please contact your landlord.</value></data>
+  <data name="E-Mail-Adresse" xml:space="preserve"><value>Email address</value></data>
+  <data name="Ohne E-Mail-Adresse erhalten Sie keine Nachrichten und Abrechnungen per Mail." xml:space="preserve"><value>Without an email address you receive no messages or statements by email.</value></data>
+  <data name="Telefon" xml:space="preserve"><value>Phone</value></data>
+  <data name="Mobil" xml:space="preserve"><value>Mobile</value></data>
+  <data name="Änderung beantragen" xml:space="preserve"><value>Request change</value></data>
+  <data name="Die E-Mail-Adresse, mit der Sie sich anmelden, ändert sich dadurch nicht." xml:space="preserve"><value>This does not change the email address you sign in with.</value></data>
+  <data name="Ihr Änderungsantrag wartet auf Bestätigung: E-Mail {0}, Telefon {1}, Mobil {2}. Mit einem neuen Antrag ersetzen Sie ihn." xml:space="preserve"><value>Your change request awaits confirmation: email {0}, phone {1}, mobile {2}. A new request replaces it.</value></data>
+  <data name="Ihr letzter Änderungsantrag wurde am {0} abgelehnt" xml:space="preserve"><value>Your last change request was declined on {0}</value></data>
+  <data name="Ihr Änderungsantrag wurde übermittelt. Ihr Vermieter prüft ihn." xml:space="preserve"><value>Your change request has been sent. Your landlord will check it.</value></data>
+  <data name="Vertragsdaten" xml:space="preserve"><value>Lease details</value></data>
+  <data name="Vertrag nicht gefunden" xml:space="preserve"><value>Lease not found</value></data>
+  <data name="Die wichtigsten Angaben Ihres Mietvertrags im Überblick." xml:space="preserve"><value>The key facts of your lease at a glance.</value></data>
+  <data name="Meine Verträge" xml:space="preserve"><value>My leases</value></data>
+  <data name="Diese Angaben sind nur zur Ansicht. Änderungen am Vertrag nimmt Ihr Vermieter vor." xml:space="preserve"><value>These details are for viewing only. Changes to the lease are made by your landlord.</value></data>
+  <data name="Mieter" xml:space="preserve"><value>Tenants</value></data>
+  <data name="Status" xml:space="preserve"><value>Status</value></data>
+  <data name="Mietbeginn" xml:space="preserve"><value>Start of tenancy</value></data>
+  <data name="Befristet bis" xml:space="preserve"><value>Fixed term until</value></data>
+  <data name="Mietende" xml:space="preserve"><value>End of tenancy</value></data>
+  <data name="Abrechnung der Nebenkosten" xml:space="preserve"><value>Service charge billing</value></data>
+  <data name="Miete fällig" xml:space="preserve"><value>Rent due</value></data>
+  <data name="Kaution" xml:space="preserve"><value>Deposit</value></data>
+  <data name="Gesamt" xml:space="preserve"><value>Total</value></data>
+  <data name="seit {0}" xml:space="preserve"><value>since {0}</value></data>
+  <data name="bis zum {0}. Werktag des Monats" xml:space="preserve"><value>by working day {0} of the month</value></data>
+  <data name="Monatliche Miete" xml:space="preserve"><value>Monthly rent</value></data>
+  <data name="Monatliche Miete ab {0}" xml:space="preserve"><value>Monthly rent from {0}</value></data>
+  <data name="Monatliche Miete zuletzt (Mietverhältnis beendet am {0})" xml:space="preserve"><value>Last monthly rent (tenancy ended on {0})</value></data>
+  <data name="endet am {0}" xml:space="preserve"><value>ends on {0}</value></data>
+  <data name="läuft aus" xml:space="preserve"><value>ending</value></data>
+  <data name="Monatliche Verbrauchsinformation für Heizung und Warmwasser." xml:space="preserve"><value>Monthly consumption information for heating and hot water.</value></data>
+  <data name="Für Ihre Wohnung liegen noch keine Verbrauchsdaten vor." xml:space="preserve"><value>There is no consumption data for your flat yet.</value></data>
+  <data name="Monat" xml:space="preserve"><value>Month</value></data>
+  <data name="Art" xml:space="preserve"><value>Type</value></data>
+  <data name="Vormonat" xml:space="preserve"><value>Previous month</value></data>
+  <data name="Vorjahresmonat" xml:space="preserve"><value>Same month last year</value></data>
+  <data name="Ihre Wohnung" xml:space="preserve"><value>Your flat</value></data>
+  <data name="Durchschnitt im Haus" xml:space="preserve"><value>Average in the building</value></data>
+  <data name="witterungsbereinigt" xml:space="preserve"><value>weather-adjusted</value></data>
+  <data name="Der Verbrauch kann noch nicht berechnet werden, da Ablesewerte fehlen." xml:space="preserve"><value>The consumption cannot be calculated yet because readings are missing.</value></data>
+  <data name="Was bedeutet „witterungsbereinigt“?" xml:space="preserve"><value>What does “weather-adjusted” mean?</value></data>
+  <data name="Wie entsteht der Durchschnitt?" xml:space="preserve"><value>How is the average calculated?</value></data>
+  <data name="in {0}, letzte {1} Monate" xml:space="preserve"><value>in {0}, last {1} months</value></data>
+  <data name="witterungsbereinigt gegenüber dem Vorjahresmonat, in %" xml:space="preserve"><value>weather-adjusted compared with the same month last year, in %</value></data>
+  <data name="{0} in {1}" xml:space="preserve"><value>{0} in {1}</value></data>
+  <data name="kein Wert" xml:space="preserve"><value>no value</value></data>
+  <data name="Vorjahresmonat {0}" xml:space="preserve"><value>same month last year {0}</value></data>
+  <data name="witterungsbereinigt {0} %" xml:space="preserve"><value>weather-adjusted {0} %</value></data>
+  <data name="Für Sie freigegebene Dokumente: Vertrag, Abrechnungen, Protokolle und Schreiben." xml:space="preserve"><value>Documents shared with you: lease, statements, handover reports and letters.</value></data>
+  <data name="Für Sie sind noch keine Dokumente freigegeben." xml:space="preserve"><value>No documents have been shared with you yet.</value></data>
+  <data name="Ihre Nebenkostenabrechnungen können Sie unter" xml:space="preserve"><value>You find your service charge statements under</value></data>
+  <data name="mit Erläuterung der einzelnen Positionen ansehen." xml:space="preserve"><value>with an explanation of every item.</value></data>
+  <data name="Dokument" xml:space="preserve"><value>Document</value></data>
+  <data name="Gelesen" xml:space="preserve"><value>Read</value></data>
+  <data name="neu" xml:space="preserve"><value>new</value></data>
+  <data name="Öffnen" xml:space="preserve"><value>Open</value></data>
+  <data name="Herunterladen" xml:space="preserve"><value>Download</value></data>
+  <data name="So nutzen Sie das Mieterportal." xml:space="preserve"><value>How to use the tenant portal.</value></data>
+  <data name="Was Sie hier tun können" xml:space="preserve"><value>What you can do here</value></data>
+  <data name="Die folgenden Fragen und Begriffe gibt es nur auf Deutsch." xml:space="preserve"><value>The following questions and terms are only available in German.</value></data>
+  <data name="Nachricht" xml:space="preserve"><value>Message</value></data>
+  <data name="Schreiben Sie Ihrer Verwaltung. Per Mail erhalten Sie nur einen Hinweis, den Text lesen Sie hier." xml:space="preserve"><value>Write to your property management. Email only notifies you; you read the text here.</value></data>
+  <data name="Neue Nachricht" xml:space="preserve"><value>New message</value></data>
+  <data name="Sie haben noch keine Nachrichten geschrieben oder erhalten." xml:space="preserve"><value>You have not written or received any messages yet.</value></data>
+  <data name="Ihre Nachricht geht direkt an die Hausverwaltung." xml:space="preserve"><value>Your message goes straight to the property management.</value></data>
+  <data name="Eine Rückfrage ersetzt keinen förmlichen Einwand. Die Frist für Einwendungen gegen die Abrechnung läuft weiter." xml:space="preserve"><value>A question does not replace a formal objection. The deadline for objections to the statement keeps running.</value></data>
+  <data name="Senden" xml:space="preserve"><value>Send</value></data>
+  <data name="Ihrem Konto ist kein Mietverhältnis zugeordnet, zu dem Sie schreiben können. Bitte wenden Sie sich an Ihren Vermieter." xml:space="preserve"><value>No tenancy you could write about is linked to your login. Please contact your landlord.</value></data>
+  <data name="Anhang hinzufügen" xml:space="preserve"><value>Add attachment</value></data>
+  <data name="Wohnung" xml:space="preserve"><value>Flat</value></data>
+  <data name="Betreff" xml:space="preserve"><value>Subject</value></data>
+  <data name="Mietverhältnis" xml:space="preserve"><value>Tenancy</value></data>
+  <data name="Letzte Nachricht" xml:space="preserve"><value>Last message</value></data>
+  <data name="Die Unterhaltung wurde nicht gefunden." xml:space="preserve"><value>The conversation was not found.</value></data>
+  <data name="Anhang öffnen" xml:space="preserve"><value>Open attachment</value></data>
+  <data name="Antworten" xml:space="preserve"><value>Reply</value></data>
+  <data name="Bitte eine Nachricht schreiben." xml:space="preserve"><value>Please write a message.</value></data>
+  <data name="Zählerstände melden" xml:space="preserve"><value>Report meter readings</value></data>
+  <data name="Lesen Sie Ihre Zähler ab und tragen Sie den Stand ein. Ihr Vermieter prüft und übernimmt ihn." xml:space="preserve"><value>Read your meters and enter the reading. Your landlord checks and accepts it.</value></data>
+  <data name="Danke, der Stand wurde gemeldet. Ihr Vermieter prüft ihn und übernimmt ihn." xml:space="preserve"><value>Thank you, the reading has been reported. Your landlord will check and accept it.</value></data>
+  <data name="Es liegt noch kein Stand vor." xml:space="preserve"><value>There is no reading yet.</value></data>
+  <data name="Für Ihre Wohnung sind keine Zähler hinterlegt, die Sie ablesen müssten." xml:space="preserve"><value>There are no meters for you to read in your flat.</value></data>
+  <data name="Nr. {0}" xml:space="preserve"><value>No. {0}</value></data>
+  <data name="Letzter Stand: {0} {1} am {2}." xml:space="preserve"><value>Last reading: {0} {1} on {2}.</value></data>
+  <data name="Gemeldet: {0} {1} am {2}. Der Vermieter hat ihn noch nicht geprüft. Eine neue Meldung ersetzt diese." xml:space="preserve"><value>Reported: {0} {1} on {2}. The landlord has not checked it yet. A new report replaces it.</value></data>
+  <data name="Bitte prüfen Sie den Stand noch einmal (Angaben in {0}). Stimmt er, wählen Sie „Trotzdem melden“; sonst korrigieren Sie ihn." xml:space="preserve"><value>Please check the reading again (in {0}). If it is correct, choose “Report anyway”; otherwise correct it.</value></data>
+  <data name="Ablesedatum" xml:space="preserve"><value>Date of reading</value></data>
+  <data name="Anmerkung" xml:space="preserve"><value>Note</value></data>
+  <data name="Zählerstand ({0})" xml:space="preserve"><value>Meter reading ({0})</value></data>
+  <data name="Anderes Foto wählen" xml:space="preserve"><value>Choose another photo</value></data>
+  <data name="Foto des Zählers (freiwillig)" xml:space="preserve"><value>Photo of the meter (optional)</value></data>
+  <data name="Gewählt: {0}" xml:space="preserve"><value>Selected: {0}</value></data>
+  <data name="Trotzdem melden" xml:space="preserve"><value>Report anyway</value></data>
+  <data name="Stand melden" xml:space="preserve"><value>Report reading</value></data>
+  <data name="Mitteilungen der Verwaltung für Ihr Haus." xml:space="preserve"><value>Announcements of the property management for your building.</value></data>
+  <data name="Zurzeit gibt es keine Aushänge." xml:space="preserve"><value>There are no notices at the moment.</value></data>
+  <data name="Als gelesen bestätigt." xml:space="preserve"><value>Confirmed as read.</value></data>
+  <data name="ab {0}" xml:space="preserve"><value>from {0}</value></data>
+  <data name="Gelesen bestätigen (erforderlich)" xml:space="preserve"><value>Confirm as read (required)</value></data>
+  <data name="Danke, das Lesen ist vermerkt." xml:space="preserve"><value>Thank you, your confirmation has been recorded.</value></data>
+  <data name="Ihre Nebenkostenabrechnungen, jeweils mit Erklärung, wie sich der Betrag zusammensetzt." xml:space="preserve"><value>Your service charge statements, each with an explanation of how the amount is made up.</value></data>
+  <data name="Ihnen wurde noch keine Abrechnung zugesendet." xml:space="preserve"><value>No statement has been sent to you yet.</value></data>
+  <data name="Abrechnungszeitraum" xml:space="preserve"><value>Billing period</value></data>
+  <data name="Fassung" xml:space="preserve"><value>version</value></data>
+  <data name="Versendet" xml:space="preserve"><value>Sent</value></data>
+  <data name="Ergebnis" xml:space="preserve"><value>Result</value></data>
+  <data name="Erklärung ansehen" xml:space="preserve"><value>View explanation</value></data>
+  <data name="Schreiben (PDF)" xml:space="preserve"><value>Letter (PDF)</value></data>
+  <data name="fällig am {0}" xml:space="preserve"><value>due on {0}</value></data>
+  <data name="wird bis {0} ausgezahlt" xml:space="preserve"><value>paid out by {0}</value></data>
+  <data name="Nachzahlung" xml:space="preserve"><value>Additional payment</value></data>
+  <data name="{0} Nachzahlung" xml:space="preserve"><value>{0} to pay</value></data>
+  <data name="Abrechnung nicht gefunden" xml:space="preserve"><value>Statement not found</value></data>
+  <data name="{0}. Fassung" xml:space="preserve"><value>version {0}</value></data>
+  <data name="Diese Fassung wurde durch eine neuere ersetzt. Es gilt die neuere Fassung; Sie finden sie in der" xml:space="preserve"><value>This version has been replaced. The newer version applies; you find it in the</value></data>
+  <data name="Liste Ihrer Abrechnungen" xml:space="preserve"><value>list of your statements</value></data>
+  <data name="Dies ist die {0}." xml:space="preserve"><value>This is version {0}.</value></data>
+  <data name="sie ersetzt die vorherige. Grund der Korrektur:" xml:space="preserve"><value>it replaces the previous one. Reason for the correction:</value></data>
+  <data name="Unter dem Strich" xml:space="preserve"><value>Bottom line</value></data>
+  <data name="Was bedeutet das?" xml:space="preserve"><value>What does this mean?</value></data>
+  <data name="Die Nachzahlung ist fällig am {0} und steht in Ihrem" xml:space="preserve"><value>The additional payment is due on {0} and is shown in your</value></data>
+  <data name="Die Nachzahlung ist fällig und steht in Ihrem" xml:space="preserve"><value>The additional payment is due and is shown in your</value></data>
+  <data name="Zahlungsziel und Bankverbindung nennt das Schreiben (PDF). Ob Ihr Vermieter sie per Lastschrift einzieht, klären Sie bitte vorab mit ihm: Sie können ihm eine" xml:space="preserve"><value>the letter (PDF) states the payment date and bank details. If you want to know whether it is collected by direct debit, please ask first: you can</value></data>
+  <data name="Das Guthaben wird bis {0} ausgezahlt und steht in Ihrem" xml:space="preserve"><value>The credit is paid out by {0} and is shown in your</value></data>
+  <data name="Das Guthaben steht in Ihrem" xml:space="preserve"><value>The credit is shown in your</value></data>
+  <data name="Wie es Ihnen erstattet wird, nennt das Schreiben (PDF); bei Fragen schreiben Sie Ihrem Vermieter eine" xml:space="preserve"><value>The letter (PDF) says how it is refunded; if you have questions, send your landlord a</value></data>
+  <data name="Ihre Mietzeit im Zeitraum" xml:space="preserve"><value>Your tenancy within the period</value></data>
+  <data name="{0} Tage" xml:space="preserve"><value>{0} days</value></data>
+  <data name="Versendet am" xml:space="preserve"><value>Sent on</value></data>
+  <data name="So setzt sich Ihr Betrag zusammen" xml:space="preserve"><value>How your amount is made up</value></data>
+  <data name="Die Angaben stammen aus der Abrechnung, die Ihnen zugesendet wurde. Jede Zeile zeigt, wie die Kosten auf die Wohnungen" xml:space="preserve"><value>The figures come from the statement sent to you. Each row shows how the costs were</value></data>
+  <data name="verteilt" xml:space="preserve"><value>distributed</value></data>
+  <data name="wurden und was auf Sie entfällt. Zu jeder Position können Sie eine Frage stellen." xml:space="preserve"><value>among the flats and what falls to you. You can ask a question about every item.</value></data>
+  <data name="Wie wird mein Anteil berechnet?" xml:space="preserve"><value>How is my share calculated?</value></data>
+  <data name="Kostenart" xml:space="preserve"><value>Cost type</value></data>
+  <data name="So wurde gerechnet" xml:space="preserve"><value>Calculation</value></data>
+  <data name="Ihr Anteil" xml:space="preserve"><value>Your share</value></data>
+  <data name="Frage zu dieser Position" xml:space="preserve"><value>Ask about this item</value></data>
+  <data name="Frage zur Position {0}" xml:space="preserve"><value>Question about the item {0}</value></data>
+  <data name="Abschnitt" xml:space="preserve"><value>Section</value></data>
+  <data name="Vorauszahlungen" xml:space="preserve"><value>Advance payments</value></data>
+  <data name="Vergleich mit dem Vorjahr" xml:space="preserve"><value>Comparison with the previous year</value></data>
+  <data name="Vorjahr" xml:space="preserve"><value>Previous year</value></data>
+  <data name="Aktuell" xml:space="preserve"><value>Current</value></data>
+  <data name="Unterschied" xml:space="preserve"><value>Difference</value></data>
+  <data name="Summe" xml:space="preserve"><value>Total</value></data>
+  <data name="Rechnungen und Belege" xml:space="preserve"><value>Invoices and receipts</value></data>
+  <data name="Fragen zur Abrechnung" xml:space="preserve"><value>Questions about the statement</value></data>
+  <data name="Frage zur Abrechnung stellen" xml:space="preserve"><value>Ask about the statement</value></data>
+  <data name="Für das Vorjahr liegt keine an Sie versendete Abrechnung vor." xml:space="preserve"><value>There is no statement for the previous year that was sent to you.</value></data>
+  <data name="Zu dieser Abrechnung hat Ihr Vermieter noch keine Belege freigegeben. Sie können die Belege nach Terminabsprache einsehen." xml:space="preserve"><value>Your landlord has not shared receipts for this statement yet. You can inspect them by appointment.</value></data>
+  <data name="Verglichen wird Ihr Anteil je Kostenart mit der letzten Abrechnung für {0}, die Ihnen zugesendet wurde. Gründe für Unterschiede nennt der Vergleich nicht." xml:space="preserve"><value>Your share per cost type is compared with the last statement sent to you, for {0}. The comparison does not give reasons for differences.</value></data>
+  <data name="Ihre Mietzeit im Abrechnungszeitraum war nicht gleich lang ({0} Tage im Vorjahr, {1} Tage in diesem Zeitraum). Die Beträge sind deshalb nur eingeschränkt vergleichbar." xml:space="preserve"><value>Your tenancy within the billing periods differs in length ({0} days in the previous year, {1} days in this period), so the amounts are only comparable to a limited extent.</value></data>
+  <data name="entfallen" xml:space="preserve"><value>no longer charged</value></data>
+  <data name="Diese Belege hat Ihr Vermieter für Sie freigegeben. Sie sind nur für Sie bestimmt; bitte geben Sie sie nicht weiter." xml:space="preserve"><value>Your landlord shared these receipts with you. They are for you only; please do not pass them on.</value></data>
+  <data name="Beleg" xml:space="preserve"><value>receipt</value></data>
+  <data name="Belege" xml:space="preserve"><value>receipts</value></data>
+  <data name="Rechnung" xml:space="preserve"><value>Invoice</value></data>
+  <data name="Rechnung {0}" xml:space="preserve"><value>Invoice {0}</value></data>
+  <data name="vom {0}" xml:space="preserve"><value>dated {0}</value></data>
+  <data name="{0} in dieser Abrechnung" xml:space="preserve"><value>{0} in this statement</value></data>
+  <data name="Seite {0}: {1}" xml:space="preserve"><value>Page {0}: {1}</value></data>
+  <data name="Eine Rückfrage ersetzt keinen förmlichen Einwand. Einwände müssen Sie Ihrem Vermieter innerhalb von zwölf Monaten nach Zugang der Abrechnung mitteilen (§ 556 Abs. 3 BGB); diese" xml:space="preserve"><value>A question does not replace a formal objection. You must raise objections with your landlord within twelve months of receiving the statement (section 556 (3) German Civil Code); this</value></data>
+  <data name="Frist" xml:space="preserve"><value>deadline</value></data>
+  <data name="läuft auch während einer Rückfrage weiter." xml:space="preserve"><value>keeps running while a question is open.</value></data>
+  <data name="Die Rechenwege und das Schreiben sind auf Deutsch; maßgeblich ist die deutsche Abrechnung." xml:space="preserve"><value>Calculations and the letter are in German; the German statement is authoritative.</value></data>
+  <data name="Ihr Anteil je Kostenart, größter zuerst. Der volle Balken entspricht der Summe von {0}." xml:space="preserve"><value>Your share per cost type, largest first. A full bar equals the total of {0}.</value></data>
+  <data name="unter 1 %" xml:space="preserve"><value>under 1 %</value></data>
+  <data name="Ihr Anteil minus Ihre Vorauszahlungen ergibt die Nachzahlung." xml:space="preserve"><value>Your share minus your advance payments gives the additional payment.</value></data>
+  <data name="Ihre Vorauszahlungen minus Ihr Anteil ergeben das Guthaben." xml:space="preserve"><value>Your advance payments minus your share give the credit.</value></data>
+  <data name="Ihr Anteil und Ihre Vorauszahlungen sind gleich hoch." xml:space="preserve"><value>Your share and your advance payments are equal.</value></data>
+  <data name="Ihr Anteil je Kostenart, rechts der Unterschied zum Vorjahr" xml:space="preserve"><value>Your share per cost type; on the right the difference to the previous year</value></data>
+  <data name="Kein Strich: kein Vorjahreswert." xml:space="preserve"><value>No marker: no value for the previous year.</value></data>
+  <data name="entfallen (Vorjahr {0})" xml:space="preserve"><value>no longer charged (previous year {0})</value></data>
+  <data name="Meldung" xml:space="preserve"><value>Report</value></data>
+  <data name="Meine Meldungen" xml:space="preserve"><value>My reports</value></data>
+  <data name="Schäden und Anliegen, die Sie gemeldet haben." xml:space="preserve"><value>Damage and requests you have reported.</value></data>
+  <data name="Sie haben noch nichts gemeldet." xml:space="preserve"><value>You have not reported anything yet.</value></data>
+  <data name="Beschreiben Sie das Problem möglichst genau, am besten mit einem Foto. Die Hausverwaltung kümmert sich darum und Sie sehen hier den Stand." xml:space="preserve"><value>Describe the problem as precisely as you can, ideally with a photo. The property management takes care of it and you can follow the progress here.</value></data>
+  <data name="Notfall? Wasserrohrbruch, Gasgeruch, Brand?" xml:space="preserve"><value>Emergency? Burst pipe, smell of gas, fire?</value></data>
+  <data name="Bitte nicht hier melden, sondern sofort anrufen (bei Gefahr 112):" xml:space="preserve"><value>Do not report it here, call immediately (112 if in danger):</value></data>
+  <data name="Bitte nicht hier melden, sondern sofort den Notruf 112 und Ihren Vermieter anrufen." xml:space="preserve"><value>Do not report it here; call the emergency number 112 and your landlord immediately.</value></data>
+  <data name="Meldung absenden" xml:space="preserve"><value>Send report</value></data>
+  <data name="Ihrem Konto ist kein laufendes Mietverhältnis zugeordnet. Bitte wenden Sie sich an Ihren Vermieter." xml:space="preserve"><value>No current tenancy is linked to your login. Please contact your landlord.</value></data>
+  <data name="Fotos aufnehmen oder wählen" xml:space="preserve"><value>Take or choose photos</value></data>
+  <data name="Worum geht es?" xml:space="preserve"><value>What is it about?</value></data>
+  <data name="Kategorie" xml:space="preserve"><value>Category</value></data>
+  <data name="Dringlichkeit" xml:space="preserve"><value>Urgency</value></data>
+  <data name="Das Problem ist in den Allgemeinflächen (Treppenhaus, Keller, Garten), nicht in meiner Wohnung" xml:space="preserve"><value>The problem is in a common area (stairwell, cellar, garden), not in my flat</value></data>
+  <data name="Wo genau?" xml:space="preserve"><value>Where exactly?</value></data>
+  <data name="Beschreibung" xml:space="preserve"><value>Description</value></data>
+  <data name="Wann sind Sie erreichbar?" xml:space="preserve"><value>When can you be reached?</value></data>
+  <data name="z. B. „Heizkörper im Bad bleibt kalt“" xml:space="preserve"><value>e.g. “radiator in the bathroom stays cold”</value></data>
+  <data name="z. B. „Bad“, „Küche“, „Treppenhaus 2. OG“" xml:space="preserve"><value>e.g. “bathroom”, “kitchen”, “stairwell 2nd floor”</value></data>
+  <data name="Zeiten, zu denen jemand zu Ihnen kommen kann" xml:space="preserve"><value>Times at which someone can come to you</value></data>
+  <data name="Bis zu {0} Fotos" xml:space="preserve"><value>Up to {0} photos</value></data>
+  <data name="(gewählt: {0})" xml:space="preserve"><value>(selected: {0})</value></data>
+  <data name="Bitte höchstens {0} Fotos wählen." xml:space="preserve"><value>Please choose at most {0} photos.</value></data>
+  <data name="Ort" xml:space="preserve"><value>Location</value></data>
+  <data name="Zuständig" xml:space="preserve"><value>Assigned to</value></data>
+  <data name="Gemeldet" xml:space="preserve"><value>Reported</value></data>
+  <data name="dringend" xml:space="preserve"><value>urgent</value></data>
+  <data name="Zugang möglich" xml:space="preserve"><value>Access possible</value></data>
+  <data name="Verlauf" xml:space="preserve"><value>History</value></data>
+  <data name="Kommentar schreiben" xml:space="preserve"><value>Write a comment</value></data>
+  <data name="Absenden" xml:space="preserve"><value>Send</value></data>
+  <data name="Diese Meldung wurde nicht gefunden." xml:space="preserve"><value>This report was not found.</value></data>
+  <data name="Noch keine Kommentare." xml:space="preserve"><value>No comments yet.</value></data>
+  <data name="Fotos hinzufügen" xml:space="preserve"><value>Add photos</value></data>
+  <data name="Status ändern" xml:space="preserve"><value>Change status</value></data>
+  <data name="Kommentar" xml:space="preserve"><value>Comment</value></data>
+  <data name="Intern (für Mieter und Handwerker unsichtbar)" xml:space="preserve"><value>Internal (hidden from tenants and tradespeople)</value></data>
+  <data name="Allgemeinflächen" xml:space="preserve"><value>common areas</value></data>
+  <data name="von der Verwaltung" xml:space="preserve"><value>by the property management</value></data>
+  <data name="von {0}" xml:space="preserve"><value>by {0}</value></data>
+  <data name="Termin {0}" xml:space="preserve"><value>appointment {0}</value></data>
+  <data name="intern" xml:space="preserve"><value>internal</value></data>
+  <data name="Diese Meldung ist abgeschlossen. Tritt das Problem erneut auf," xml:space="preserve"><value>This report is closed. If the problem occurs again,</value></data>
+  <data name="melden Sie es bitte neu" xml:space="preserve"><value>please report it again</value></data>
+  <data name="Ticket schließen" xml:space="preserve"><value>Close ticket</value></data>
+  <data name="Ja, schließen" xml:space="preserve"><value>Yes, close</value></data>
+  <data name="Das Ticket „{0}“ wird geschlossen. Das lässt sich nicht rückgängig machen: Kommentare und Arbeitseinträge sind danach gesperrt, und alle Handwerker-Links zu diesem Ticket enden." xml:space="preserve"><value>The ticket “{0}” will be closed. This cannot be undone: comments and work entries are locked afterwards, and all tradesperson links to this ticket end.</value></data>
+  <data name="Der Status ist jetzt „{0}“." xml:space="preserve"><value>The status is now “{0}”.</value></data>
+  <data name="Bitte einen Kommentar schreiben." xml:space="preserve"><value>Please write a comment.</value></data>
+  <data name="Ein kalter Monat verbraucht mehr Wärme als ein milder. „Witterungsbereinigt“ rechnet den Verbrauch je Gradtag des Deutschen Wetterdienstes und vergleicht ihn mit dem Vorjahresmonat: Steigt der Wert, ist der Verbrauch unabhängig vom Wetter gestiegen. Die Angabe erscheint nur für die Heizung und nur, wenn der Vermieter eine Wetterstation eingestellt hat; in Sommermonaten mit kaum Heizbedarf entfällt sie." xml:space="preserve"><value>A cold month uses more heat than a mild one. “Weather-adjusted” relates the consumption to the degree days of the German weather service and compares it with the same month last year: if the value rises, consumption has risen independently of the weather. It is shown for heating only and only if the landlord has chosen a weather station; it is omitted in summer months with hardly any heating demand.</value></data>
+  <data name="Der Durchschnitt zeigt den Verbrauch der Wohnungen im Haus je Quadratmeter (Heizung) bzw. je Person (Warmwasser) und erscheint erst, wenn mindestens drei Wohnungen verglichen werden können. Die Werte stammen aus der Fernablesung der Zähler." xml:space="preserve"><value>The average shows the consumption of the flats in the building per square metre (heating) or per person (hot water) and only appears once at least three flats can be compared. The values come from remote meter reading.</value></data>
+  <data name="Neuigkeiten, Aushänge und offene Punkte auf einen Blick." xml:space="preserve"><value>News, notices and open items at a glance.</value></data>
+  <data name="Schäden und Anliegen melden und den Stand verfolgen." xml:space="preserve"><value>Report damage and requests and follow their progress.</value></data>
+  <data name="Schreiben Sie Ihrem Vermieter, ohne eine E-Mail zu suchen." xml:space="preserve"><value>Write to your landlord without searching for an email address.</value></data>
+  <data name="Ihre Miete, Zahlungen und der aktuelle Saldo." xml:space="preserve"><value>Your rent, payments and the current balance.</value></data>
+  <data name="Mietvertrag, Abrechnungen und Protokolle." xml:space="preserve"><value>Lease, statements and handover reports.</value></data>
+  <data name="Verbrauch und Zählerstände" xml:space="preserve"><value>Consumption and meter readings</value></data>
+  <data name="Ihr Verbrauch und die Meldung der Zählerstände." xml:space="preserve"><value>Your consumption and reporting meter readings.</value></data>
+  <data name="Ihre Daten ändern." xml:space="preserve"><value>Change your details.</value></data>
+  <data name="bitte bestätigen|Hinweis" xml:space="preserve"><value>please confirm</value></data>
+  <data name="gelesen|Status" xml:space="preserve"><value>read</value></data>
+  <data name="ausgeglichen|Konto" xml:space="preserve"><value>balanced</value></data>
+  <data name="Protokoll" xml:space="preserve"><value>Minutes</value></data>
+  <data name="Abrechnung" xml:space="preserve"><value>Statement</value></data>
+  <data name="Korrespondenz" xml:space="preserve"><value>Correspondence</value></data>
+  <data name="Versicherung" xml:space="preserve"><value>Insurance</value></data>
+  <data name="Energieausweis" xml:space="preserve"><value>Energy certificate</value></data>
+  <data name="Grundriss" xml:space="preserve"><value>Floor plan</value></data>
+  <data name="Foto" xml:space="preserve"><value>Photo</value></data>
+  <data name="Hausordnung" xml:space="preserve"><value>House rules</value></data>
+  <data name="Sonstiges" xml:space="preserve"><value>Other</value></data>
+  <data name="Pauschale (keine Abrechnung)" xml:space="preserve"><value>Flat rate (no statement)</value></data>
+  <data name="Inklusivmiete" xml:space="preserve"><value>Rent including charges</value></data>
+  <data name="Vorauszahlung mit Abrechnung" xml:space="preserve"><value>Advance payments with statement</value></data>
+  <data name="Lastschrift" xml:space="preserve"><value>direct debit</value></data>
+  <data name="Überweisung" xml:space="preserve"><value>bank transfer</value></data>
+  <data name="Kaltmiete" xml:space="preserve"><value>Base rent</value></data>
+  <data name="Nebenkosten-Vorauszahlung" xml:space="preserve"><value>Service charge advance</value></data>
+  <data name="Heizkosten-Vorauszahlung" xml:space="preserve"><value>Heating cost advance</value></data>
+  <data name="Betriebskostenpauschale" xml:space="preserve"><value>Service charge flat rate</value></data>
+  <data name="Stellplatz" xml:space="preserve"><value>Parking space</value></data>
+  <data name="Möblierungszuschlag" xml:space="preserve"><value>Furnishing surcharge</value></data>
+  <data name="beginnt künftig" xml:space="preserve"><value>starts later</value></data>
+  <data name="gekündigt/befristet" xml:space="preserve"><value>terminated or fixed term</value></data>
+  <data name="beendet" xml:space="preserve"><value>ended</value></data>
+  <data name="läuft" xml:space="preserve"><value>active</value></data>
+  <data name="Heizung" xml:space="preserve"><value>Heating</value></data>
+  <data name="Wasser" xml:space="preserve"><value>Water</value></data>
+  <data name="Elektrik" xml:space="preserve"><value>Electrics</value></data>
+  <data name="Fenster / Türen" xml:space="preserve"><value>Windows / doors</value></data>
+  <data name="normal" xml:space="preserve"><value>normal</value></data>
+  <data name="in Prüfung" xml:space="preserve"><value>under review</value></data>
+  <data name="beauftragt" xml:space="preserve"><value>commissioned</value></data>
+  <data name="in Arbeit" xml:space="preserve"><value>in progress</value></data>
+  <data name="erledigt" xml:space="preserve"><value>done</value></data>
+  <data name="geschlossen" xml:space="preserve"><value>closed</value></data>
+  <data name="Vermieter" xml:space="preserve"><value>Landlord</value></data>
+  <data name="Hausmeister" xml:space="preserve"><value>Caretaker</value></data>
+  <data name="Heizung (Wärme)" xml:space="preserve"><value>Heating</value></data>
+  <data name="Warmwasser" xml:space="preserve"><value>Hot water</value></data>
+  <data name="je m²" xml:space="preserve"><value>per m²</value></data>
+  <data name="je Person" xml:space="preserve"><value>per person</value></data>
+</root>

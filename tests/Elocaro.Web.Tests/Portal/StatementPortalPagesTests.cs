@@ -15,6 +15,7 @@ using Elocaro.Domain.People;
 using Elocaro.Domain.Statements;
 using Elocaro.Infrastructure.Persistence;
 using Elocaro.Web.Components.Controls;
+using Elocaro.Web.Localization;
 using Elocaro.Web.Tests.Account;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
@@ -343,7 +344,7 @@ public class StatementPortalPagesTests(PostgresFixture postgres) : AccountTestBa
     private static async Task<string> RenderAsync<TComponent>(Dictionary<string, object?> parameters)
         where TComponent : IComponent
     {
-        await using var services = new ServiceCollection().BuildServiceProvider();
+        await using var services = new ServiceCollection().AddLogging().AddPortalLanguage().BuildServiceProvider();
         await using var renderer = new HtmlRenderer(services, NullLoggerFactory.Instance);
         return await renderer.Dispatcher.InvokeAsync(async () => (await renderer.RenderComponentAsync<TComponent>(ParameterView.FromDictionary(parameters))).ToHtmlString());
     }

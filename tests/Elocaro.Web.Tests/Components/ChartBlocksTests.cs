@@ -2,11 +2,14 @@ using Bunit;
 using Elocaro.Application.Portfolio;
 using Elocaro.Web.Components.Common;
 using Elocaro.Web.Components.Controls;
+using Elocaro.Web.Localization;
 
 namespace Elocaro.Web.Tests.Components;
 
 public class ChartBlocksTests : BunitContext
 {
+    public ChartBlocksTests() => Services.AddPortalLanguage();
+
     private static readonly string[] Words = ["erledigt", "aktueller Schritt"];
 
     [Fact]

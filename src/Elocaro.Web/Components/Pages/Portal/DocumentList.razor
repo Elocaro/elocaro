@@ -6,48 +6,48 @@
 @inject IDocumentLibrary Documents
 @inject Elocaro.Application.Statements.ITenantStatements Statements
 
-<PageHeader Title="Dokumente" Subtitle="Für Sie freigegebene Dokumente: Vertrag, Abrechnungen, Protokolle und Schreiben." />
+<PageHeader Title="@L["Dokumente"]" Subtitle="@L["Für Sie freigegebene Dokumente: Vertrag, Abrechnungen, Protokolle und Schreiben."]" />
 
 @if (hasStatements)
 {
-    <Notice Level="NoticeLevel.Info" id="statements-hint">Ihre Nebenkostenabrechnungen können Sie unter <a href="/portal/abrechnungen">Abrechnungen</a> mit Erläuterung der einzelnen Positionen ansehen.</Notice>
+    <Notice Level="NoticeLevel.Info" id="statements-hint">@L["Ihre Nebenkostenabrechnungen können Sie unter"] <a href="/portal/abrechnungen">@L["Abrechnungen"]</a> @L["mit Erläuterung der einzelnen Positionen ansehen."]</Notice>
 }
 
 @if (documents is null)
 {
-    <p class="loading" role="status">Wird geladen …</p>
+    <p class="loading" role="status">@L["Wird geladen …"]</p>
 }
 else if (documents.Count == 0)
 {
-    <EmptyState Text="Für Sie sind noch keine Dokumente freigegeben." />
+    <EmptyState Text="@L["Für Sie sind noch keine Dokumente freigegeben."]" />
 }
 else
 {
     <div class="table-wrapper">
         <table class="data-table">
             <thead>
-                <tr><th>Dokument</th><th>Art</th><th>Datum</th><th>Status</th><th></th></tr>
+                <tr><th>@L["Dokument"]</th><th>@L["Art"]</th><th>@L["Datum"]</th><th>@L["Status"]</th><th></th></tr>
             </thead>
             <tbody>
                 @foreach (var document in documents)
                 {
                     <tr>
                         <td>@document.Title</td>
-                        <td>@Labels.From(document.Category)</td>
+                        <td>@L[Labels.From(document.Category)]</td>
                         <td>@Format.Date(document.Date)</td>
                         <td>
                             @if (read!.Contains(document.Id))
                             {
-                                <StatusChip>gelesen</StatusChip>
+                                <StatusChip>@L["gelesen|Status"]</StatusChip>
                             }
                             else
                             {
-                                <StatusChip Level="StatusLevel.Warning">neu</StatusChip>
+                                <StatusChip Level="StatusLevel.Warning">@L["neu"]</StatusChip>
                             }
                         </td>
                         <td>
-                            <a href="/dateien/@document.FileId" target="_blank" rel="noopener">Öffnen</a>
-                            · <a href="/dateien/@document.FileId?download=true">Herunterladen</a>
+                            <a href="/dateien/@document.FileId" target="_blank" rel="noopener">@L["Öffnen"]</a>
+                            · <a href="/dateien/@document.FileId?download=true">@L["Herunterladen"]</a>
                         </td>
                     </tr>
                 }

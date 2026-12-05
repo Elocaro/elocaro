@@ -3,46 +3,46 @@
 @using Elocaro.Application.Statements
 @inject ITenantStatements Statements
 
-<PageHeader Title="Abrechnungen" Subtitle="Ihre Nebenkostenabrechnungen, jeweils mit Erklärung, wie sich der Betrag zusammensetzt." />
+<PageHeader Title="@L["Abrechnungen"]" Subtitle="@L["Ihre Nebenkostenabrechnungen, jeweils mit Erklärung, wie sich der Betrag zusammensetzt."]" />
 
 @if (rows is null)
 {
-    <p class="loading" role="status">Wird geladen …</p>
+    <p class="loading" role="status">@L["Wird geladen …"]</p>
 }
 else if (rows.Count == 0)
 {
-    <EmptyState Text="Ihnen wurde noch keine Abrechnung zugesendet." />
+    <EmptyState Text="@L["Ihnen wurde noch keine Abrechnung zugesendet."]" />
 }
 else
 {
     <div class="table-wrapper">
         <table class="data-table" id="statements">
             <thead>
-                <tr><th>Abrechnungszeitraum</th><th>Wohnung</th><th>Fassung</th><th>Versendet</th><th class="number">Ergebnis</th><th></th></tr>
+                <tr><th>@L["Abrechnungszeitraum"]</th><th>@L["Wohnung"]</th><th>@L["Fassung"]</th><th>@L["Versendet"]</th><th class="number">@L["Ergebnis"]</th><th></th></tr>
             </thead>
             <tbody>
                 @foreach (var row in rows)
                 {
                     <tr>
-                        <td data-label="Abrechnungszeitraum">@Format.Period(row.BillingPeriod)</td>
-                        <td data-label="Wohnung">@row.RentalUnit<br /><span class="small">@row.Property</span></td>
-                        <td data-label="Fassung">
+                        <td data-label="@L["Abrechnungszeitraum"]">@Format.Period(row.BillingPeriod)</td>
+                        <td data-label="@L["Wohnung"]">@row.RentalUnit<br /><span class="small">@row.Property</span></td>
+                        <td data-label="@L["Fassung"]">
                             @row.Revision
                             @if (row.Superseded)
                             {
-                                <StatusChip Level="StatusLevel.Warning">ersetzt</StatusChip>
+                                <StatusChip Level="StatusLevel.Warning">@L["ersetzt"]</StatusChip>
                             }
                         </td>
-                        <td data-label="Versendet">@Format.Date(row.SentOn)</td>
-                        <td class="number" data-label="Ergebnis">@Labels.StatementResult(row.Balance)
+                        <td data-label="@L["Versendet"]">@Format.Date(row.SentOn)</td>
+                        <td class="number" data-label="@L["Ergebnis"]">@L.StatementResult(row.Balance)
                             @if (row.DueOn is { } dueOn)
                             {
-                                <br /><span class="small">@(row.Balance > 0m ? $"fällig am {Format.Date(dueOn)}" : $"wird bis {Format.Date(dueOn)} ausgezahlt")</span>
+                                <br /><span class="small">@(row.Balance > 0m ? L["fällig am {0}", Format.Date(dueOn)] : L["wird bis {0} ausgezahlt", Format.Date(dueOn)])</span>
                             }
                         </td>
                         <td>
-                            <a href="/portal/abrechnungen/@row.DispatchId">Erklärung ansehen</a>
-                            · <a href="/dateien/@row.LetterFileId" target="_blank" rel="noopener">Schreiben (PDF)</a>
+                            <a href="/portal/abrechnungen/@row.DispatchId">@L["Erklärung ansehen"]</a>
+                            · <a href="/dateien/@row.LetterFileId" target="_blank" rel="noopener">@L["Schreiben (PDF)"]</a>
                         </td>
                     </tr>
                 }

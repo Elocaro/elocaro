@@ -1,3 +1,5 @@
+@using Elocaro.Web.Localization
+@inject Microsoft.Extensions.Localization.IStringLocalizer<PortalTexts> L
 @using Elocaro.Application.Tickets
 @if (Rows.Count == 0)
 {
@@ -8,7 +10,7 @@ else
     <div class="table-wrapper">
         <table class="data-table">
             <thead>
-                <tr><th>Meldung</th><th>Ort</th><th>Status</th>@if (WithPeople){<th>Mieter</th><th>Zuständig</th>}<th>Gemeldet</th></tr>
+                <tr><th>@L["Meldung"]</th><th>@L["Ort"]</th><th>@L["Status"]</th>@if (WithPeople){<th>@L["Mieter"]</th><th>@L["Zuständig"]</th>}<th>@L["Gemeldet"]</th></tr>
             </thead>
             <tbody>
                 @foreach (var row in Rows)
@@ -16,10 +18,10 @@ else
                     <tr>
                         <td>
                             <a href="@BasePath/@row.Id">@row.Title</a>
-                            <span class="small">&#32;@Labels.From(row.Category)@(row.Urgency == Elocaro.Domain.Tickets.TicketUrgency.High ? " · dringend" : "")</span>
+                            <span class="small">&#32;@L[Labels.From(row.Category)]@(row.Urgency == Elocaro.Domain.Tickets.TicketUrgency.High ? " · " + L["dringend"] : "")</span>
                         </td>
                         <td>@row.Property@(row.Unit is null ? "" : $", {row.Unit}")</td>
-                        <td><StatusChip Level="Labels.Level(row.Status)">@Labels.From(row.Status)</StatusChip></td>
+                        <td><StatusChip Level="Labels.Level(row.Status)">@L[Labels.From(row.Status)]</StatusChip></td>
                         @if (WithPeople)
                         {
                             <td>@(row.Reporter ?? "–")</td>

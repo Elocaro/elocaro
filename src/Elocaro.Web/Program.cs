@@ -10,6 +10,7 @@ using Elocaro.Web.Components;
 using Elocaro.Web.Deadlines;
 using Elocaro.Web.Documents;
 using Elocaro.Web.Finance;
+using Elocaro.Web.Localization;
 using Elocaro.Web.Mcp;
 using Elocaro.Web.Notices;
 using Elocaro.Web.Operations;
@@ -45,6 +46,8 @@ builder.Services.AddSingleton<Elocaro.Web.Operations.IAppRestart, Elocaro.Web.Op
 builder.Services.AddScoped<Elocaro.Web.Components.Shell.Notifier>();
 builder.Services.AddScoped<Elocaro.Web.Components.Shell.Confirmations>();
 
+builder.Services.AddPortalLanguage();
+
 var app = builder.Build();
 
 app.UseForwardedHeaders();
@@ -63,6 +66,7 @@ if (app.Configuration.GetValue("Hosting:HttpsRedirection", true))
 }
 
 app.UseAuthentication();
+app.UsePortalLanguage(); // after authentication: only tenants get another language
 app.UseAuthorization();
 app.UseRateLimiter();
 app.UseTwoFactorRequirement();
@@ -74,6 +78,7 @@ app.MapStaticAssets().AllowAnonymous().WithMetadata(new AccountExtensions.Static
 app.MapRazorComponents<App>().AddInteractiveServerRenderMode(o => o.ContentSecurityFrameAncestorsPolicy = null);
 app.MapAccountEndpoints();
 app.MapFileEndpoints();
+app.MapPortalLanguageEndpoint();
 app.MapHealthEndpoints();
 app.MapExportEndpoint();
 app.MapBackupFileEndpoints();

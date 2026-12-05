@@ -1,3 +1,5 @@
+@using Elocaro.Web.Localization
+@inject Microsoft.Extensions.Localization.IStringLocalizer<PortalTexts> L
 @using System.Security.Claims
 @using Elocaro.Application.Accounts
 @using Elocaro.Application.Common
@@ -12,10 +14,10 @@
         {
             <div class="account-menu">
                 <p class="account-menu-name">@(context.User.FindFirstValue(AccountClaims.DisplayName) ?? context.User.Identity?.Name)</p>
-                <a href="/konto/sicherheit">Konto &amp; Sicherheit</a>
+                <a href="/konto/sicherheit">@L["Konto & Sicherheit"]</a>
                 @if (HelpLink(context.User) is { } help)
                 {
-                    <a href="@help">Hilfe</a>
+                    <a href="@help">@L["Hilfe"]</a>
                 }
 <AuthorizeView Policy="@Policies.System" Context="system">
                     <a href="/verwaltung/system/neuigkeiten" id="news-link">
@@ -26,7 +28,7 @@
                         }
                     </a>
                 </AuthorizeView>
-                <a href="/ueber">Über Elocaro</a>
+                <a href="/ueber">@L["Über Elocaro"]</a>
                 <ThemeSwitch />
                 <LogoutConfirm />
             </div>
@@ -34,14 +36,14 @@
         else
         {
         <details class="user-menu">
-            <summary aria-label="@($"{context.User.FindFirstValue(AccountClaims.DisplayName) ?? context.User.Identity?.Name}, Benutzermenü")">
+            <summary aria-label="@L["{0}, Benutzermenü", context.User.FindFirstValue(AccountClaims.DisplayName) ?? context.User.Identity?.Name ?? ""]">
                 <span class="user-name">@(context.User.FindFirstValue(AccountClaims.DisplayName) ?? context.User.Identity?.Name)</span>
             </summary>
             <div class="user-menu-content">
-                <a href="/konto/sicherheit">Konto &amp; Sicherheit</a>
+                <a href="/konto/sicherheit">@L["Konto & Sicherheit"]</a>
                 @if (HelpLink(context.User) is { } help)
                 {
-                    <a href="@help">Hilfe</a>
+                    <a href="@help">@L["Hilfe"]</a>
                 }
 <AuthorizeView Policy="@Policies.System" Context="system">
                     <a href="/verwaltung/system/neuigkeiten" id="news-link">
@@ -52,7 +54,7 @@
                         }
                     </a>
                 </AuthorizeView>
-                <a href="/ueber">Über Elocaro</a>
+                <a href="/ueber">@L["Über Elocaro"]</a>
                 <ThemeSwitch />
                 <LogoutConfirm />
             </div>

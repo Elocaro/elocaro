@@ -6,14 +6,14 @@
 @inject Notifier Notify
 
 <InteractiveShell>
-    <PageHeader Title="Aushänge" Subtitle="Mitteilungen der Verwaltung für Ihr Haus." Back="/portal" BackText="Übersicht" />
+    <PageHeader Title="@L["Aushänge"]" Subtitle="@L["Mitteilungen der Verwaltung für Ihr Haus."]" Back="/portal" BackText="@L["Übersicht"]" />
     <ErrorList Errors="errors" />
 
     @if (items is not null)
     {
         @if (items.Count == 0)
         {
-            <EmptyState Text="Zurzeit gibt es keine Aushänge." />
+            <EmptyState Text="@L["Zurzeit gibt es keine Aushänge."]" />
         }
 
         @foreach (var item in items)
@@ -21,21 +21,21 @@
             <section class="panel">
                 <header>
                     <h2>@item.Title</h2>
-                    <span class="small">@item.Property · ab @Format.Date(item.ValidFrom)@(item.ValidUntil is { } until ? $" bis {Format.Date(until)}" : "")</span>
+                    <span class="small">@item.Property · @L["ab {0}", Format.Date(item.ValidFrom)]@(item.ValidUntil is { } until ? " " + L["bis {0}", Format.Date(until)] : "")</span>
                 </header>
                 <p class="ticket-description">@item.Body</p>
                 @foreach (var fileId in item.FileIds)
                 {
-                    <p><a href="/dateien/@fileId" target="_blank" rel="noopener">Anhang öffnen</a></p>
+                    <p><a href="/dateien/@fileId" target="_blank" rel="noopener">@L["Anhang öffnen"]</a></p>
                 }
                 @if (item.Read)
                 {
-                    <p class="small">Als gelesen bestätigt.</p>
+                    <p class="small">@L["Als gelesen bestätigt."]</p>
                 }
                 else
                 {
                     <MudButton Variant="@(item.RequiresAcknowledgement ? Variant.Filled : Variant.Outlined)" Color="Color.Primary" OnClick="@(() => gate.RunAsync(() => AcknowledgeAsync(item.Id)))" Disabled="@gate.Busy">
-                        @(item.RequiresAcknowledgement ? "Gelesen bestätigen (erforderlich)" : "Gelesen")
+                        @(item.RequiresAcknowledgement ? L["Gelesen bestätigen (erforderlich)"] : L["Gelesen"])
                     </MudButton>
                 }
             </section>
@@ -64,7 +64,7 @@
         errors = result.Succeeded ? null : result.Errors;
         if (result.Succeeded)
         {
-            Notify.Success("Danke, das Lesen ist vermerkt.");
+            Notify.Success(L["Danke, das Lesen ist vermerkt."].Value);
         }
 
         await LoadAsync();

@@ -1,3 +1,5 @@
+@using Elocaro.Web.Localization
+@inject Microsoft.Extensions.Localization.IStringLocalizer<PortalTexts> L
 @using MudBlazor
 @using Elocaro.Application.Files
 @using Elocaro.Application.Notices
@@ -8,11 +10,11 @@
 @* Messages between tenants and administration. The mail only points here, the text stays in the app. *@
 @if (!loaded)
 {
-    <p class="loading" role="status">Wird geladen …</p>
+    <p class="loading" role="status">@L["Wird geladen …"]</p>
 }
 else if (view is null)
 {
-    <EmptyState Text="Die Unterhaltung wurde nicht gefunden." />
+    <EmptyState Text="@L["Die Unterhaltung wurde nicht gefunden."]" />
 }
 else
 {
@@ -25,20 +27,20 @@ else
                 <p>@message.Text</p>
                 @foreach (var fileId in message.FileIds)
                 {
-                    <p><a href="/dateien/@fileId" target="_blank" rel="noopener">Anhang öffnen</a></p>
+                    <p><a href="/dateien/@fileId" target="_blank" rel="noopener">@L["Anhang öffnen"]</a></p>
                 }
             </li>
         }
     </ul>
 
     <section>
-        <h2>Antworten</h2>
+        <h2>@L["Antworten"]</h2>
         <ErrorList Errors="errors" />
-        <AppTextField @bind-Value="text" Label="Nachricht" Lines="4" />
+        <AppTextField @bind-Value="text" Label="@L["Nachricht"]" Lines="4" />
         <div class="form-row">
-            <AppFileUpload @key="uploadKey" Text="Anhang hinzufügen" Multiple="true" OnSelectedMany="files => selected = files" />
+            <AppFileUpload @key="uploadKey" Text="@L["Anhang hinzufügen"]" Multiple="true" OnSelectedMany="files => selected = files" />
         </div>
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="@(() => gate.RunAsync(SendAsync))" Disabled="busy">Senden</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="@(() => gate.RunAsync(SendAsync))" Disabled="busy">@L["Senden"]</MudButton>
     </section>
 }
 
@@ -77,7 +79,7 @@ else
     {
         if (string.IsNullOrWhiteSpace(text))
         {
-            errors = ["Bitte eine Nachricht schreiben."];
+            errors = [L["Bitte eine Nachricht schreiben."]];
             return;
         }
 

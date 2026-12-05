@@ -1,3 +1,5 @@
+@using Elocaro.Web.Localization
+@inject Microsoft.Extensions.Localization.IStringLocalizer<PortalTexts> L
 @* Heading with page title and optional actions (buttons/links on the right, or below on smartphones). *@
 @inject NavigationManager Navigation
 <PageTitle>@Title – Elocaro</PageTitle>
@@ -5,7 +7,7 @@
     <div class="page-header-title">
         @if (Back is not null && !titleRepeatsTab) // the trail above the tabs leads back; with a repeated title there is no heading to put the arrow next to
         {
-            <a class="back" href="@Back"><Icon Path="@AppIcons.Back" /><span class="back-text">@(BackText ?? "Zurück")</span></a>
+            <a class="back" href="@Back"><Icon Path="@AppIcons.Back" /><span class="back-text">@(BackText ?? L["Zurück"])</span></a>
         }
         <h1 class="@(titleRepeatsTab ? (areaTabs ? "visually-hidden-narrow" : "visually-hidden") : null)">@Title</h1>
         @if (Subtitle is not null)

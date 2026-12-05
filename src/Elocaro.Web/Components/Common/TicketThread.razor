@@ -1,3 +1,5 @@
+@using Elocaro.Web.Localization
+@inject Microsoft.Extensions.Localization.IStringLocalizer<PortalTexts> L
 @using MudBlazor
 @using Elocaro.Application.Files
 @using Elocaro.Application.Tickets
@@ -11,30 +13,30 @@
 @* Report, photos, status and comments of a ticket for administration, tenant or assignee. What is offered depends on the account. *@
 @if (!loaded)
 {
-    <p class="loading" role="status">Wird geladen …</p>
+    <p class="loading" role="status">@L["Wird geladen …"]</p>
 }
 else if (view is null)
 {
-    <EmptyState Text="Diese Meldung wurde nicht gefunden." />
+    <EmptyState Text="@L["Diese Meldung wurde nicht gefunden."]" />
 }
 else
 {
     <p>
-        <StatusChip Level="Labels.Level(view.Row.Status)">@Labels.From(view.Row.Status)</StatusChip>
-        <StatusChip Level="@(view.Row.Urgency == TicketUrgency.High ? StatusLevel.Warning : StatusLevel.Neutral)">@Labels.From(view.Row.Urgency)</StatusChip>
-        <StatusChip>@Labels.From(view.Row.Category)</StatusChip>
+        <StatusChip Level="Labels.Level(view.Row.Status)">@L[Labels.From(view.Row.Status)]</StatusChip>
+        <StatusChip Level="@(view.Row.Urgency == TicketUrgency.High ? StatusLevel.Warning : StatusLevel.Neutral)">@L[Labels.From(view.Row.Urgency)]</StatusChip>
+        <StatusChip>@L[Labels.From(view.Row.Category)]</StatusChip>
     </p>
 
     <dl class="details">
-        <dt>Ort</dt><dd>@view.Row.Property@(view.Row.Unit is null ? " (Allgemeinflächen)" : $", {view.Row.Unit}")@(view.Location is null ? "" : $" · {view.Location}")</dd>
-        <dt>Gemeldet</dt><dd>@Format.Timestamp(view.Row.ReportedAt)@(view.Row.Reporter is null ? " von der Verwaltung" : $" von {view.Row.Reporter}")</dd>
+        <dt>@L["Ort"]</dt><dd>@view.Row.Property@(view.Row.Unit is null ? " (" + L["Allgemeinflächen"] + ")" : $", {view.Row.Unit}")@(view.Location is null ? "" : $" · {view.Location}")</dd>
+        <dt>@L["Gemeldet"]</dt><dd>@Format.Timestamp(view.Row.ReportedAt)@(" " + (view.Row.Reporter is null ? L["von der Verwaltung"] : L["von {0}", view.Row.Reporter]))</dd>
         @if (view.Row.Assignee is not null)
         {
-            <dt>Zuständig</dt><dd>@view.Row.Assignee@(view.Row.AppointmentOn is { } termin ? $" · Termin {Format.Date(termin)}" : "")</dd>
+            <dt>@L["Zuständig"]</dt><dd>@view.Row.Assignee@(view.Row.AppointmentOn is { } appointment ? " · " + L["Termin {0}", Format.Date(appointment)] : "")</dd>
         }
         @if (view.AccessTimes is not null)
         {
-            <dt>Zugang möglich</dt><dd>@view.AccessTimes</dd>
+            <dt>@L["Zugang möglich"]</dt><dd>@view.AccessTimes</dd>
         }
     </dl>
 
@@ -44,15 +46,15 @@ else
     @if (view.CanSetStatus.Count > 0)
     {
         <div class="form-row">
-            <AppSelect T="TicketStatus?" Value="null" ValueChanged="@(s => gate.RunAsync(() => SetStatusAsync(s)))" Label="Status ändern" Items="view.CanSetStatus.Select(s => (TicketStatus?)s).ToList()" Text="@(s => s is { } v ? Labels.From(v) : "")" />
+            <AppSelect T="TicketStatus?" Value="null" ValueChanged="@(s => gate.RunAsync(() => SetStatusAsync(s)))" Label="@L["Status ändern"]" Items="view.CanSetStatus.Select(s => (TicketStatus?)s).ToList()" Text="@(s => s is { } v ? L[Labels.From(v)] : "")" />
         </div>
     }
 
     <section>
-        <h2>Verlauf</h2>
+        <h2>@L["Verlauf"]</h2>
         @if (view.Comments.Count == 0)
         {
-            <EmptyState Compact="true" Text="Noch keine Kommentare." />
+            <EmptyState Compact="true" Text="@L["Noch keine Kommentare."]" />
         }
         else
         {
@@ -60,7 +62,7 @@ else
                 @foreach (var comment in view.Comments)
                 {
                     <li class="@(comment.IsInternal ? "internal" : null)">
-                        <span class="meta">@comment.Author · @Format.Timestamp(comment.At)@(comment.IsInternal ? " · intern" : "")</span>
+                        <span class="meta">@comment.Author · @Format.Timestamp(comment.At)@(comment.IsInternal ? " · " + L["intern"] : "")</span>
                         <p>@comment.Text</p>
                         <TicketPhotos FileIds="comment.FileIds" />
                     </li>
@@ -71,23 +73,23 @@ else
 
     @if (!view.CanComment && NewReportHref is not null && view.Row.Status is TicketStatus.Done or TicketStatus.Closed)
     {
-        <Notice Level="NoticeLevel.Info">Diese Meldung ist abgeschlossen. Tritt das Problem erneut auf, <a href="@NewReportHref">melden Sie es bitte neu</a>.</Notice>
+        <Notice Level="NoticeLevel.Info">@L["Diese Meldung ist abgeschlossen. Tritt das Problem erneut auf,"] <a href="@NewReportHref">@L["melden Sie es bitte neu"]</a>.</Notice>
     }
 
     @if (view.CanComment)
     {
         <section>
-            <h2>Kommentar schreiben</h2>
+            <h2>@L["Kommentar schreiben"]</h2>
             <ErrorList Errors="errors" />
-            <AppTextField @bind-Value="text" Label="Kommentar" Lines="3" />
+            <AppTextField @bind-Value="text" Label="@L["Kommentar"]" Lines="3" />
             <div class="form-row">
-                <AppFileUpload Text="Fotos hinzufügen" Accept="image/*" Multiple="true" OnSelectedMany="OnFiles" />
+                <AppFileUpload Text="@L["Fotos hinzufügen"]" Accept="image/*" Multiple="true" OnSelectedMany="OnFiles" />
                 @if (Admin)
                 {
-                    <AppCheckBox @bind-Value="isInternal" Label="Intern (für Mieter und Handwerker unsichtbar)" />
+                    <AppCheckBox @bind-Value="isInternal" Label="@L["Intern (für Mieter und Handwerker unsichtbar)"]" />
                 }
             </div>
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="@(() => gate.RunAsync(CommentAsync))" Disabled="busy">Absenden</MudButton>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="@(() => gate.RunAsync(CommentAsync))" Disabled="busy">@L["Absenden"]</MudButton>
         </section>
     }
 }
@@ -140,7 +142,7 @@ else
         }
 
         if (value == TicketStatus.Closed
-            && !await Confirm.AskAsync("Ticket schließen", $"Das Ticket „{view?.Row.Title}“ wird geschlossen. Das lässt sich nicht rückgängig machen: Kommentare und Arbeitseinträge sind danach gesperrt, und alle Handwerker-Links zu diesem Ticket enden.", "Ja, schließen"))
+            && !await Confirm.AskAsync(L["Ticket schließen"], L["Das Ticket „{0}“ wird geschlossen. Das lässt sich nicht rückgängig machen: Kommentare und Arbeitseinträge sind danach gesperrt, und alle Handwerker-Links zu diesem Ticket enden.", view?.Row.Title ?? ""], L["Ja, schließen"]))
         {
             return;
         }
@@ -149,7 +151,7 @@ else
         errors = result.Succeeded ? null : result.Errors;
         if (result.Succeeded)
         {
-            Notify.Success($"Der Status ist jetzt „{Labels.From(value)}“.");
+            Notify.Success(L["Der Status ist jetzt „{0}“.", L[Labels.From(value)].Value]);
             await LoadAsync();
             await OnChanged.InvokeAsync();
         }
@@ -159,7 +161,7 @@ else
     {
         if (string.IsNullOrWhiteSpace(text))
         {
-            errors = ["Bitte einen Kommentar schreiben."];
+            errors = [L["Bitte einen Kommentar schreiben."]];
             return;
         }
 

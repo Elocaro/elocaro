@@ -4,15 +4,15 @@
 @using Elocaro.Domain.Metering
 @inject IConsumptionInformation Information
 
-<PageHeader Title="Verbrauch" Subtitle="Monatliche Verbrauchsinformation für Heizung und Warmwasser." />
+<PageHeader Title="@L["Verbrauch"]" Subtitle="@L["Monatliche Verbrauchsinformation für Heizung und Warmwasser."]" />
 
 @if (leases is null)
 {
-    <p class="loading" role="status">Wird geladen …</p>
+    <p class="loading" role="status">@L["Wird geladen …"]</p>
 }
 else if (leases.Count == 0)
 {
-    <EmptyState Text="Für Ihre Wohnung liegen noch keine Verbrauchsdaten vor." />
+    <EmptyState Text="@L["Für Ihre Wohnung liegen noch keine Verbrauchsdaten vor."]" />
 }
 else
 {
@@ -32,7 +32,7 @@ else
             <div class="table-wrapper">
                 <table class="data-table">
                     <thead>
-                        <tr><th>Monat</th><th>Art</th><th class="number">Verbrauch</th><th class="number">Vormonat</th><th class="number">Vorjahresmonat</th><th class="number">Ihre Wohnung</th><th class="number">Durchschnitt im Haus</th></tr>
+                        <tr><th>@L["Monat"]</th><th>@L["Art"]</th><th class="number">@L["Verbrauch"]</th><th class="number">@L["Vormonat"]</th><th class="number">@L["Vorjahresmonat"]</th><th class="number">@L["Ihre Wohnung"]</th><th class="number">@L["Durchschnitt im Haus"]</th></tr>
                     </thead>
                     <tbody>
                         @foreach (var month in lease.Months)
@@ -41,22 +41,22 @@ else
                             {
                                 <tr>
                                     <td>@Format.Month(month.Month)</td>
-                                    <td>@line.Label</td>
+                                    <td>@L[line.Label]</td>
                                     <td class="number">@(line.Current is { } current ? Amount(current, line.Unit) : "–")</td>
                                     <td class="number">@Compare(line.Current, line.Previous, line.Unit)</td>
                                     <td class="number">
                                         @Compare(line.Current, line.LastYear, line.Unit)
                                         @if (line.WeatherAdjustedChange is { } adjusted)
                                         {
-                                            <br /><span class="small">witterungsbereinigt @(adjusted > 0 ? "+" : "")@adjusted.ToString("0") %</span>
+                                            <br /><span class="small">@L["witterungsbereinigt"] @(adjusted > 0 ? "+" : "")@adjusted.ToString("0") %</span>
                                         }
                                     </td>
-                                    <td class="number">@(line.Own is { } own ? $"{Number(own)} {Unit(line.Unit)} {line.BasisText}" : "–")</td>
-                                    <td class="number">@(line.Average is { } average ? $"{Number(average)} {Unit(line.Unit)} {line.BasisText}" : "–")</td>
+                                    <td class="number">@(line.Own is { } own ? $"{Number(own)} {Unit(line.Unit)} {L[line.BasisText]}" : "–")</td>
+                                    <td class="number">@(line.Average is { } average ? $"{Number(average)} {Unit(line.Unit)} {L[line.BasisText]}" : "–")</td>
                                 </tr>
                                 @if (line.Current is null && line.Hint is not null)
                                 {
-                                    <tr><td colspan="7" class="small">@line.Label: Der Verbrauch kann noch nicht berechnet werden, da Ablesewerte fehlen.</td></tr>
+                                    <tr><td colspan="7" class="small">@L[line.Label]: @L["Der Verbrauch kann noch nicht berechnet werden, da Ablesewerte fehlen."]</td></tr>
                                 }
                             }
                         }
@@ -67,18 +67,16 @@ else
     }
 
     <details class="explain">
-        <summary>Was bedeutet „witterungsbereinigt“?</summary>
+        <summary>@L["Was bedeutet „witterungsbereinigt“?"]</summary>
         <p class="small">
-        Ein kalter Monat verbraucht mehr Wärme als ein milder. „Witterungsbereinigt“ rechnet den Verbrauch je Gradtag des Deutschen Wetterdienstes und vergleicht ihn mit dem Vorjahresmonat:
-        Steigt der Wert, ist der Verbrauch unabhängig vom Wetter gestiegen. Die Angabe erscheint nur für die Heizung und nur, wenn der Vermieter eine Wetterstation eingestellt hat; in Sommermonaten mit kaum Heizbedarf entfällt sie.
+        @L["Ein kalter Monat verbraucht mehr Wärme als ein milder. „Witterungsbereinigt“ rechnet den Verbrauch je Gradtag des Deutschen Wetterdienstes und vergleicht ihn mit dem Vorjahresmonat: Steigt der Wert, ist der Verbrauch unabhängig vom Wetter gestiegen. Die Angabe erscheint nur für die Heizung und nur, wenn der Vermieter eine Wetterstation eingestellt hat; in Sommermonaten mit kaum Heizbedarf entfällt sie."]
         </p>
     </details>
     <details class="explain">
-        <summary>Wie entsteht der Durchschnitt?</summary>
+        <summary>@L["Wie entsteht der Durchschnitt?"]</summary>
         <p class="small">
-        Der Durchschnitt zeigt den Verbrauch der Wohnungen im Haus je Quadratmeter (Heizung) bzw. je Person (Warmwasser) und erscheint erst, wenn mindestens drei Wohnungen verglichen werden können.
-        Die Werte stammen aus der Fernablesung der Zähler.
-    </p>
+        @L["Der Durchschnitt zeigt den Verbrauch der Wohnungen im Haus je Quadratmeter (Heizung) bzw. je Person (Warmwasser) und erscheint erst, wenn mindestens drei Wohnungen verglichen werden können. Die Werte stammen aus der Fernablesung der Zähler."]
+        </p>
     </details>
 }
 

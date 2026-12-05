@@ -1,6 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
 
   <PropertyGroup>
+    <!-- The tenant portal is translated (PortalTexts.en.resx); packages ship their German texts only otherwise. -->
+    <SatelliteResourceLanguages>de;en</SatelliteResourceLanguages>
     <BlazorDisableThrowNavigationException>true</BlazorDisableThrowNavigationException>
     <!-- .NET 11 SDK: Debug builds add /_framework/dotnet-browser-tools/hot-reload-settings.json, which blazor.web.js requests.
          The request never completes in the app (LoadState.NetworkIdle times out in all browser tests). Disabled until the cause is found (Refs #163). -->

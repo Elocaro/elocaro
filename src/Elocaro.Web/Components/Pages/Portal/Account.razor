@@ -3,15 +3,15 @@
 @using Elocaro.Application.Portal
 @inject ITenantPortal Portal
 
-<PageHeader Title="Konto" Subtitle="Was Sie zu zahlen haben und was bei Ihrem Vermieter eingegangen ist." />
+<PageHeader Title="@L["Konto"]" Subtitle="@L["Was Sie zu zahlen haben und was bei Ihrem Vermieter eingegangen ist."]" />
 
 @if (accounts is null)
 {
-    <p class="loading" role="status">Wird geladen …</p>
+    <p class="loading" role="status">@L["Wird geladen …"]</p>
 }
 else if (accounts.Count == 0)
 {
-    <EmptyState Text="Für Sie gibt es noch kein Mietverhältnis." />
+    <EmptyState Text="@L["Für Sie gibt es noch kein Mietverhältnis."]" />
 }
 else
 {
@@ -21,30 +21,30 @@ else
             <h2>@account.RentalUnit<span class="small"> · @account.Property</span></h2>
             @if (account.AccountingStart is null)
             {
-                <Notice Level="NoticeLevel.Info">Ihr Mieterkonto wird noch nicht geführt. Sobald Ihr Vermieter die Buchhaltung gestartet hat, sehen Sie hier Forderungen und Zahlungen.</Notice>
+                <Notice Level="NoticeLevel.Info">@L["Ihr Mieterkonto wird noch nicht geführt. Sobald Ihr Vermieter die Buchhaltung gestartet hat, sehen Sie hier Forderungen und Zahlungen."]</Notice>
             }
             else
             {
                 <dl class="details">
-                    <dt>Stand</dt>
+                    <dt>@L["Stand"]</dt>
                     <dd class="account-state" data-state="@State(account.Balance)">@StateText(account.Balance)</dd>
                     @if (account.Balance > 0)
                     {
-                        <dt>Davon fällig</dt>
-                        <dd>@(account.Due > 0 ? Format.Money(account.Due) : "noch nichts: die offenen Beträge werden erst später fällig")</dd>
+                        <dt>@L["Davon fällig"]</dt>
+                        <dd>@(account.Due > 0 ? Format.Money(account.Due) : L["noch nichts: die offenen Beträge werden erst später fällig"])</dd>
                     }
                 </dl>
 
                 @if (account.Entries.Count == 0)
                 {
-                    <EmptyState Compact="true" Text="Noch keine Buchungen." />
+                    <EmptyState Compact="true" Text="@L["Noch keine Buchungen."]" />
                 }
                 else
                 {
                     <div class="table-wrapper">
                         <table class="data-table">
                             <thead>
-                                <tr><th>Datum</th><th>Buchung</th><th class="number">Zu zahlen</th><th class="number">Bezahlt oder gutgeschrieben</th><th class="number">Saldo danach</th></tr>
+                                <tr><th>@L["Datum"]</th><th>@L["Buchung"]</th><th class="number">@L["Zu zahlen"]</th><th class="number">@L["Bezahlt oder gutgeschrieben"]</th><th class="number">@L["Saldo danach"]</th></tr>
                             </thead>
                             <tbody>
                                 @foreach (var entry in account.Entries)
@@ -54,7 +54,7 @@ else
                                         <td>@entry.Text</td>
                                         <td class="number">@(entry.Debit > 0 ? Format.Money(entry.Debit) : "")</td>
                                         <td class="number">@(entry.Credit > 0 ? Format.Money(entry.Credit) : "")</td>
-                                        <td class="number">@Format.Money(Math.Abs(entry.Balance))@(entry.Balance < 0 ? " Guthaben" : "")</td>
+                                        <td class="number">@Format.Money(Math.Abs(entry.Balance))@(entry.Balance < 0 ? " " + L["Guthaben"] : "")</td>
                                     </tr>
                                 }
                             </tbody>
@@ -63,8 +63,9 @@ else
                     @if (account.LaterEntries > 0)
                     {
                         <p class="small" id="@($"account-later-{account.LeaseId}")">
-                            @(account.LaterEntries == 1 ? "Eine weitere Buchung liegt" : $"{account.LaterEntries} weitere Buchungen liegen") mehr als 31 Tage in der Zukunft und @(account.LaterEntries == 1 ? "steht" : "stehen") erst später in der Liste.
-                            @(account.LaterEntries == 1 ? "Sie ist" : "Sie sind") im Stand oben schon enthalten, deshalb kann er vom Saldo der obersten Zeile abweichen.
+                            @(account.LaterEntries == 1
+                                ? L["Eine weitere Buchung liegt mehr als 31 Tage in der Zukunft und steht erst später in der Liste. Sie ist im Stand oben schon enthalten, deshalb kann er vom Saldo der obersten Zeile abweichen."]
+                                : L["{0} weitere Buchungen liegen mehr als 31 Tage in der Zukunft und stehen erst später in der Liste. Sie sind im Stand oben schon enthalten, deshalb kann er vom Saldo der obersten Zeile abweichen.", account.LaterEntries])
                         </p>
                     }
                 }
@@ -73,7 +74,7 @@ else
     }
 
     <p class="small">
-        Zahlungen erscheinen, sobald Ihr Vermieter sie gebucht hat; das kann einige Tage dauern. Bei Fragen zu einer Buchung schreiben Sie ihm eine Nachricht.
+        @L["Zahlungen erscheinen, sobald Ihr Vermieter sie gebucht hat; das kann einige Tage dauern. Bei Fragen zu einer Buchung schreiben Sie ihm eine Nachricht."]
     </p>
 }
 
@@ -88,10 +89,10 @@ else
 
     private static string State(decimal balance) => balance > 0 ? "arrears" : balance < 0 ? "credit" : "settled";
 
-    private static string StateText(decimal balance) => balance switch
+    private string StateText(decimal balance) => balance switch
     {
-        > 0 => $"{Format.Money(balance)} offen",
-        < 0 => $"{Format.Money(-balance)} Guthaben",
-        _ => "ausgeglichen",
+        > 0 => L["{0} offen", Format.Money(balance)],
+        < 0 => L["{0} Guthaben", Format.Money(-balance)],
+        _ => L["ausgeglichen|Konto"],
     };
 }

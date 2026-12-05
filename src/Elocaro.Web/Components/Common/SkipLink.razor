@@ -1,1 +1,3 @@
-<a class="skip-link" href="#content">Zum Inhalt springen</a>
+@using Elocaro.Web.Localization
+@inject Microsoft.Extensions.Localization.IStringLocalizer<PortalTexts> L
+<a class="skip-link" href="#content">@L["Zum Inhalt springen"]</a>

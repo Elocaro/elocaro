@@ -1749,3 +1749,5 @@ main:has([data-shell]):not(:has([data-interactive="true"])) :is(.mud-input-contr
 .navigation-pages-group > details:not([open]) > summary::after { transform: rotate(-90deg); }
 .navigation-pages-group > details > summary:hover { color: var(--md-on-surface); }
 .navigation-pages-group:first-child > details > summary { margin-top: 0.25rem; }
+
+.language-switch { margin-left: auto; margin-right: 12px; font-size: .875rem; }

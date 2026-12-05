@@ -12,21 +12,21 @@
 @inject NavigationManager Navigation
 
 <InteractiveShell>
-    <PageHeader Title="Problem melden" Subtitle="Beschreiben Sie das Problem möglichst genau, am besten mit einem Foto. Die Hausverwaltung kümmert sich darum und Sie sehen hier den Stand." Back="/portal/tickets" BackText="Meine Meldungen" />
+    <PageHeader Title="@L["Problem melden"]" Subtitle="@L["Beschreiben Sie das Problem möglichst genau, am besten mit einem Foto. Die Hausverwaltung kümmert sich darum und Sie sehen hier den Stand."]" Back="/portal/tickets" BackText="@L["Meine Meldungen"]" />
 
     @if (emergency is not null)
     {
         <div class="emergency" role="note">
-            <strong>Notfall? Wasserrohrbruch, Gasgeruch, Brand?</strong>
-            <p>Bitte nicht hier melden, sondern sofort anrufen (bei Gefahr 112):</p>
+            <strong>@L["Notfall? Wasserrohrbruch, Gasgeruch, Brand?"]</strong>
+            <p>@L["Bitte nicht hier melden, sondern sofort anrufen (bei Gefahr 112):"]</p>
             <p>@emergency</p>
         </div>
     }
     else
     {
         <div class="emergency" role="note">
-            <strong>Notfall? Wasserrohrbruch, Gasgeruch, Brand?</strong>
-            <p>Bitte nicht hier melden, sondern sofort den Notruf 112 und Ihren Vermieter anrufen.</p>
+            <strong>@L["Notfall? Wasserrohrbruch, Gasgeruch, Brand?"]</strong>
+            <p>@L["Bitte nicht hier melden, sondern sofort den Notruf 112 und Ihren Vermieter anrufen."]</p>
         </div>
     }
 
@@ -34,7 +34,7 @@
 
     @if (targets is { Count: 0 })
     {
-        <EmptyState Text="Ihrem Konto ist kein laufendes Mietverhältnis zugeordnet. Bitte wenden Sie sich an Ihren Vermieter." />
+        <EmptyState Text="@L["Ihrem Konto ist kein laufendes Mietverhältnis zugeordnet. Bitte wenden Sie sich an Ihren Vermieter."]" />
     }
     else if (targets is not null)
     {
@@ -43,23 +43,23 @@
             <div class="form-grid">
                 @if (targets.Count > 1)
                 {
-                    <AppSelect T="Guid?" @bind-Value="input.LeaseId" Label="Wohnung" Items="targets.Select(t => (Guid?)t.LeaseId).ToList()" Text="@(id => targets.FirstOrDefault(t => t.LeaseId == id) is { } t ? $"{t.Unit} ({t.Property})" : "")" />
+                    <AppSelect T="Guid?" @bind-Value="input.LeaseId" Label="@L["Wohnung"]" Items="targets.Select(t => (Guid?)t.LeaseId).ToList()" Text="@(id => targets.FirstOrDefault(t => t.LeaseId == id) is { } t ? $"{t.Unit} ({t.Property})" : "")" />
                 }
-                <AppTextField @bind-Value="input.Title" Label="Worum geht es?" Required="true" Hint="z. B. „Heizkörper im Bad bleibt kalt“" />
-                <AppSelect T="TicketCategory" @bind-Value="input.Category" Label="Kategorie" Items="Enum.GetValues<TicketCategory>()" Text="@(v => Labels.From(v))" />
-                <AppSelect T="TicketUrgency" @bind-Value="input.Urgency" Label="Dringlichkeit" Items="Enum.GetValues<TicketUrgency>()" Text="@(v => Labels.From(v))" />
-                <AppCheckBox @bind-Value="input.CommonArea" Label="Das Problem ist in den Allgemeinflächen (Treppenhaus, Keller, Garten), nicht in meiner Wohnung" />
-                <AppTextField @bind-Value="input.Location" Label="Wo genau?" Hint="z. B. „Bad“, „Küche“, „Treppenhaus 2. OG“" />
-                <AppTextField @bind-Value="input.Description" Label="Beschreibung" Required="true" Lines="5" />
-                <AppTextField @bind-Value="input.AccessTimes" Label="Wann sind Sie erreichbar?" Hint="Zeiten, zu denen jemand zu Ihnen kommen kann" />
+                <AppTextField @bind-Value="input.Title" Label="@L["Worum geht es?"]" Required="true" Hint="@L["z. B. „Heizkörper im Bad bleibt kalt“"]" />
+                <AppSelect T="TicketCategory" @bind-Value="input.Category" Label="@L["Kategorie"]" Items="Enum.GetValues<TicketCategory>()" Text="@(v => L[Labels.From(v)])" />
+                <AppSelect T="TicketUrgency" @bind-Value="input.Urgency" Label="@L["Dringlichkeit"]" Items="Enum.GetValues<TicketUrgency>()" Text="@(v => L[Labels.From(v)])" />
+                <AppCheckBox @bind-Value="input.CommonArea" Label="@L["Das Problem ist in den Allgemeinflächen (Treppenhaus, Keller, Garten), nicht in meiner Wohnung"]" />
+                <AppTextField @bind-Value="input.Location" Label="@L["Wo genau?"]" Hint="@L["z. B. „Bad“, „Küche“, „Treppenhaus 2. OG“"]" />
+                <AppTextField @bind-Value="input.Description" Label="@L["Beschreibung"]" Required="true" Lines="5" />
+                <AppTextField @bind-Value="input.AccessTimes" Label="@L["Wann sind Sie erreichbar?"]" Hint="@L["Zeiten, zu denen jemand zu Ihnen kommen kann"]" />
             </div>
 
             <div class="form-row">
-                <AppFileUpload Text="Fotos aufnehmen oder wählen" Accept="image/*" Multiple="true" OnSelectedMany="OnFiles" />
+                <AppFileUpload Text="@L["Fotos aufnehmen oder wählen"]" Accept="image/*" Multiple="true" OnSelectedMany="OnFiles" />
             </div>
-            <p class="small">Bis zu @Ticket.MaxPhotos Fotos@(selected.Count > 0 ? $" (gewählt: {Math.Min(selected.Count, Ticket.MaxPhotos)})" : "").</p>
+            <p class="small">@L["Bis zu {0} Fotos", Ticket.MaxPhotos]@(selected.Count > 0 ? " " + L["(gewählt: {0})", Math.Min(selected.Count, Ticket.MaxPhotos)] : "").</p>
 
-            <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" Disabled="busy">Meldung absenden</MudButton>
+            <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" Disabled="busy">@L["Meldung absenden"]</MudButton>
         </EditForm>
     }
 </InteractiveShell>
@@ -96,7 +96,7 @@
     {
         if (selected.Count > Ticket.MaxPhotos)
         {
-            errors = [$"Bitte höchstens {Ticket.MaxPhotos} Fotos wählen."];
+            errors = [L["Bitte höchstens {0} Fotos wählen.", Ticket.MaxPhotos]];
             return;
         }
 

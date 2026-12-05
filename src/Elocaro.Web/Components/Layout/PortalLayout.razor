@@ -1,23 +1,26 @@
 @inherits LayoutComponentBase
+@using Elocaro.Web.Localization
+@inject Microsoft.Extensions.Localization.IStringLocalizer<PortalTexts> L
 
 <SkipLink />
 <div class="app app-simple">
     <header class="top-bar">
         <BrandMark Href="/portal" />
+        <PortalLanguageSwitch />
         <UserMenu />
     </header>
     <div class="workspace">
-        <nav class="tab-bar" aria-label="Hauptnavigation">
-            <NavLink href="/portal" Match="NavLinkMatch.All">Übersicht</NavLink>
-            <NavLink href="/portal/tickets">Meldungen</NavLink>
-            <NavLink href="/portal/nachrichten">Nachrichten</NavLink>
-            <NavLink href="/portal/konto">Konto</NavLink>
-            <NavLink href="/portal/abrechnungen">Abrechnungen</NavLink>
-            <NavLink href="/portal/dokumente">Dokumente</NavLink>
-            <NavLink href="/portal/verbrauch">Verbrauch</NavLink>
-            <NavLink href="/portal/zaehler">Zählerstände</NavLink>
-            <NavLink href="/portal/vertrag">Vertrag</NavLink>
-            <NavLink href="/portal/kontakt">Kontakt</NavLink>
+        <nav class="tab-bar" aria-label="@L["Hauptnavigation"]">
+            <NavLink href="/portal" Match="NavLinkMatch.All">@L["Übersicht"]</NavLink>
+            <NavLink href="/portal/tickets">@L["Meldungen"]</NavLink>
+            <NavLink href="/portal/nachrichten">@L["Nachrichten"]</NavLink>
+            <NavLink href="/portal/konto">@L["Konto"]</NavLink>
+            <NavLink href="/portal/abrechnungen">@L["Abrechnungen"]</NavLink>
+            <NavLink href="/portal/dokumente">@L["Dokumente"]</NavLink>
+            <NavLink href="/portal/verbrauch">@L["Verbrauch"]</NavLink>
+            <NavLink href="/portal/zaehler">@L["Zählerstände"]</NavLink>
+            <NavLink href="/portal/vertrag">@L["Vertrag"]</NavLink>
+            <NavLink href="/portal/kontakt">@L["Kontakt"]</NavLink>
         </nav>
         <main id="content" class="content">
             @Body

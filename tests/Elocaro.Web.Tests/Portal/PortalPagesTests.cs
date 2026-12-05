@@ -274,6 +274,37 @@ public class PortalPagesTests(PostgresFixture postgres) : AccountTestBase(postgr
         Assert.Contains("Link für Handwerker ohne Zugang", page.TextWithStreaming, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task Tenant_can_switch_the_portal_to_English_and_back()
+    {
+        var (tenant, own, _) = await TenantWithLeasesAsync();
+        using var _ = tenant;
+
+        var english = await tenant.GetAsync($"/portal/sprache/en?zurueck=/portal/vertrag/{own}");
+        Assert.Equal($"/portal/vertrag/{own}", english.Path);
+        Assert.Contains("Start of tenancy", english.TextWithStreaming, StringComparison.Ordinal);
+        Assert.Contains("Base rent", english.TextWithStreaming, StringComparison.Ordinal);
+        Assert.Contains("650,00 €", english.TextWithStreaming, StringComparison.Ordinal); // amounts keep the German format
+        Assert.Contains("Deutsch", english.TextWithStreaming, StringComparison.Ordinal);
+
+        var german = await tenant.GetAsync("/portal/sprache/de?zurueck=https://example.org/");
+        Assert.Equal("/portal", german.Path); // only pages of the portal are accepted as return target
+        Assert.Contains("Willkommen", german.TextWithStreaming, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task The_portal_language_cookie_does_not_change_the_administration()
+    {
+        var (admin, _) = await SignedInAsAsync(Roles.Admin);
+        using var _ = admin;
+        admin.Http.DefaultRequestHeaders.Add("Cookie", "elocaro.sprache=en");
+
+        var page = await admin.GetAsync("/verwaltung");
+
+        Assert.Equal(HttpStatusCode.OK, page.Status);
+        Assert.DoesNotContain("Skip to content", page.TextWithStreaming, StringComparison.Ordinal);
+    }
+
     private async Task<(TestBrowser Browser, Guid Own, Guid Foreign)> TenantWithLeasesAsync()
     {
         var (browser, userId) = await SignedInAsAsync(Roles.Tenant);

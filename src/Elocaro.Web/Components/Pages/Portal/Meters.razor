@@ -8,20 +8,20 @@
 @inject IFileStore Files
 
 <InteractiveShell>
-    <PageHeader Title="Zählerstände melden" Subtitle="Lesen Sie Ihre Zähler ab und tragen Sie den Stand ein. Ihr Vermieter prüft und übernimmt ihn." />
+    <PageHeader Title="@L["Zählerstände melden"]" Subtitle="@L["Lesen Sie Ihre Zähler ab und tragen Sie den Stand ein. Ihr Vermieter prüft und übernimmt ihn."]" />
 
     @if (saved)
     {
-        <Notice Level="NoticeLevel.Success">Danke, der Stand wurde gemeldet. Ihr Vermieter prüft ihn und übernimmt ihn.</Notice>
+        <Notice Level="NoticeLevel.Success">@L["Danke, der Stand wurde gemeldet. Ihr Vermieter prüft ihn und übernimmt ihn."]</Notice>
     }
 
     @if (meters is null)
     {
-        <p class="loading" role="status">Wird geladen …</p>
+        <p class="loading" role="status">@L["Wird geladen …"]</p>
     }
     else if (meters.Count == 0)
     {
-        <EmptyState Text="Für Ihre Wohnung sind keine Zähler hinterlegt, die Sie ablesen müssten." />
+        <EmptyState Text="@L["Für Ihre Wohnung sind keine Zähler hinterlegt, die Sie ablesen müssten."]" />
     }
     else
     {
@@ -30,20 +30,20 @@
             var entry = Entry(meter.Id);
             var unit = Labels.From(meter.Unit);
             <section id="@($"meter-{meter.Id}")">
-                <h2>@meter.Name<span class="small"> · @meter.RentalUnit@(string.IsNullOrWhiteSpace(meter.Number) ? "" : $" · Nr. {meter.Number}")</span></h2>
+                <h2>@meter.Name<span class="small"> · @meter.RentalUnit@(string.IsNullOrWhiteSpace(meter.Number) ? "" : " · " + L["Nr. {0}", meter.Number])</span></h2>
                 <p class="small">
                     @if (meter.LastValue is { } last)
                     {
-                        <text>Letzter Stand: @last.ToString("#,##0.###", System.Globalization.CultureInfo.GetCultureInfo("de-DE")) @unit am @Format.Date(meter.LastDate!.Value).</text>
+                        <text>@L["Letzter Stand: {0} {1} am {2}.", last.ToString("#,##0.###", System.Globalization.CultureInfo.GetCultureInfo("de-DE")), unit, Format.Date(meter.LastDate!.Value)]</text>
                     }
                     else
                     {
-                        <text>Es liegt noch kein Stand vor.</text>
+                        <text>@L["Es liegt noch kein Stand vor."]</text>
                     }
                 </p>
                 @if (meter.Pending is { } pending)
                 {
-                    <Notice Level="NoticeLevel.Info">Gemeldet: @pending.Value.ToString("#,##0.###", System.Globalization.CultureInfo.GetCultureInfo("de-DE")) @unit am @Format.Date(pending.Date). Der Vermieter hat ihn noch nicht geprüft. Eine neue Meldung ersetzt diese.</Notice>
+                    <Notice Level="NoticeLevel.Info">@L["Gemeldet: {0} {1} am {2}. Der Vermieter hat ihn noch nicht geprüft. Eine neue Meldung ersetzt diese.", pending.Value.ToString("#,##0.###", System.Globalization.CultureInfo.GetCultureInfo("de-DE")), unit, Format.Date(pending.Date)]</Notice>
                 }
                 @if (errorsFor.TryGetValue(meter.Id, out var meterErrors))
                 {
@@ -54,23 +54,23 @@
                 {
                     @foreach (var hint in review.Hints)
                     {
-                        <Notice Level="NoticeLevel.Warning">@meter.Name: @hint Bitte prüfen Sie den Stand noch einmal (Angaben in @unit). Stimmt er, wählen Sie „Trotzdem melden“; sonst korrigieren Sie ihn.</Notice>
+                        <Notice Level="NoticeLevel.Warning">@meter.Name: @hint @L["Bitte prüfen Sie den Stand noch einmal (Angaben in {0}). Stimmt er, wählen Sie „Trotzdem melden“; sonst korrigieren Sie ihn.", unit]</Notice>
                     }
                 }
 
                 <EditForm Model="entry" OnValidSubmit="@(() => gate.RunAsync(() => SubmitAsync(meter.Id)))" novalidate>
                     <DataAnnotationsValidator />
                     <div class="form-grid">
-                        <AppDateField @bind-Value="entry.Date" Label="Ablesedatum" Required="true" />
-                        <AppNumberField T="decimal?" @bind-Value="entry.Value" Label="@($"Zählerstand ({unit})")" Suffix="@unit" Required="true" />
-                        <AppTextField @bind-Value="entry.Note" Label="Anmerkung" />
+                        <AppDateField @bind-Value="entry.Date" Label="@L["Ablesedatum"]" Required="true" />
+                        <AppNumberField T="decimal?" @bind-Value="entry.Value" Label="@L["Zählerstand ({0})", unit]" Suffix="@unit" Required="true" />
+                        <AppTextField @bind-Value="entry.Note" Label="@L["Anmerkung"]" />
                     </div>
-                    <AppFileUpload Text="@(photos.ContainsKey(meter.Id) ? "Anderes Foto wählen" : "Foto des Zählers (freiwillig)")" Accept="image/*" Capture="environment" OnSelected="file => OnPhoto(meter.Id, file)" />
+                    <AppFileUpload Text="@(photos.ContainsKey(meter.Id) ? L["Anderes Foto wählen"] : L["Foto des Zählers (freiwillig)"])" Accept="image/*" Capture="environment" OnSelected="file => OnPhoto(meter.Id, file)" />
                     @if (photos.TryGetValue(meter.Id, out var chosen))
                     {
-                        <p class="small">Gewählt: @chosen.Name</p>
+                        <p class="small">@L["Gewählt: {0}", chosen.Name]</p>
                     }
-                    <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" Disabled="busy">@(reviews.ContainsKey(meter.Id) ? "Trotzdem melden" : "Stand melden")</MudButton>
+                    <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" Disabled="busy">@(reviews.ContainsKey(meter.Id) ? L["Trotzdem melden"] : L["Stand melden"])</MudButton>
                 </EditForm>
             </section>
         }

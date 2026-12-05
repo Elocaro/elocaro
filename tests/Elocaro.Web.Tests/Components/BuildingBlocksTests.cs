@@ -2,6 +2,7 @@ using Bunit;
 using Elocaro.Web.Components.Common;
 using Elocaro.Web.Components.Controls;
 using Elocaro.Web.Display;
+using Elocaro.Web.Localization;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -9,6 +10,8 @@ namespace Elocaro.Web.Tests.Components;
 
 public class BuildingBlocksTests : BunitContext
 {
+    public BuildingBlocksTests() => Services.AddPortalLanguage();
+
     [Theory]
     [InlineData("1.234,56", 1234.56)]
     [InlineData("1234,56", 1234.56)]

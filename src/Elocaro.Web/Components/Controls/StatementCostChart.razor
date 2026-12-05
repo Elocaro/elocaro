@@ -1,9 +1,11 @@
+@using Elocaro.Web.Localization
+@inject Microsoft.Extensions.Localization.IStringLocalizer<PortalTexts> L
 @using Elocaro.Application.Statements
 @* The tenant's share per cost type, largest first. Several lines of one cost type (e.g. of a split period) count as one bar. A full track is the whole share. *@
 @if (Scale > 0m)
 {
     <figure class="cost-chart statement-chart" id="cost-type-chart">
-        <figcaption class="small">Ihr Anteil je Kostenart, größter zuerst. Der volle Balken entspricht der Summe von @Format.Money(Scale).</figcaption>
+        <figcaption class="small">@L["Ihr Anteil je Kostenart, größter zuerst. Der volle Balken entspricht der Summe von {0}.", Format.Money(Scale)]</figcaption>
         @foreach (var row in Rows)
         {
             <div class="cost-chart-row" data-cost-type="@row.CostType">
@@ -47,7 +49,7 @@
     private string PercentText(decimal share)
     {
         var percent = ChartScale.Percent(share, Scale);
-        return percent is > 0m and < 1m ? "unter 1 %" : $"{Math.Round(percent, MidpointRounding.AwayFromZero):0} %";
+        return percent is > 0m and < 1m ? L["unter 1 %"].Value : $"{Math.Round(percent, MidpointRounding.AwayFromZero):0} %";
     }
 
     private sealed record CostRow(string CostType, string Name, decimal Share);
