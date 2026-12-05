@@ -103,7 +103,7 @@ public class McpWriteTests(PostgresFixture postgres) : AccountTestBase(postgres)
         Assert.True(answer.GetProperty("succeeded").GetBoolean(), answer.ToString());
         var propertyId = answer.GetProperty("id").GetGuid();
 
-        var rows = await App.WithScopeAsync(sp => sp.GetRequiredService<IActivityLog>().RecentAsync(ChangeChannel.Mcp, 10, Ct));
+        var rows = await App.WithScopeAsync(sp => sp.GetRequiredService<IActivityLog>().RecentAsync(ChangeChannel.Mcp, 10, cancellationToken: Ct));
         var row = Assert.Single(rows);
         Assert.Equal("MCP create_property", row.Label);
         Assert.True(row.Restorable);
@@ -125,7 +125,7 @@ public class McpWriteTests(PostgresFixture postgres) : AccountTestBase(postgres)
         var changed = Answer(await RpcAsync(client, "tools/call", new { name = "update_person_contact", arguments = new { personId, email = "neu@example.de" } }));
         Assert.True(changed.GetProperty("succeeded").GetBoolean(), changed.ToString());
 
-        var rows = await App.WithScopeAsync(sp => sp.GetRequiredService<IActivityLog>().RecentAsync(ChangeChannel.Mcp, 10, Ct));
+        var rows = await App.WithScopeAsync(sp => sp.GetRequiredService<IActivityLog>().RecentAsync(ChangeChannel.Mcp, 10, cancellationToken: Ct));
         Assert.Equal(2, rows.Count); // the reads and the token use made no operations of their own
         var change = rows.Single(r => r.Label == "MCP update_person_contact");
         var undone = await App.WithScopeAsync(sp => sp.GetRequiredService<IOperationUndo>().UndoAsync(change.Id, Ct));

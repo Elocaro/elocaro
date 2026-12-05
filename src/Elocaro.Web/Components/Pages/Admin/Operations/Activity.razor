@@ -14,6 +14,8 @@
 
     <div class="toolbar">
         <AppSelect T="ChangeChannel?" Value="channel" ValueChanged="ChannelChangedAsync" Label="Weg" Items="channels" Text="ChannelText" />
+        <AppDateField Value="from" ValueChanged="FromChangedAsync" Label="Von" />
+        <AppDateField Value="to" ValueChanged="ToChangedAsync" Label="Bis" />
     </div>
 
     @if (rows is null)
@@ -22,7 +24,7 @@
     }
     else if (rows.Count == 0)
     {
-        <EmptyState Text="Noch keine Änderungen aufgezeichnet." />
+        <EmptyState Text="@(channel is null && from is null && to is null ? "Noch keine Änderungen aufgezeichnet." : "Keine Änderungen zu dieser Auswahl.")" />
     }
     else
     {
@@ -47,15 +49,31 @@
                                 {
                                     <MudButton Variant="Variant.Text" Color="Color.Primary" OnClick="@(() => gate.RunAsync(() => UndoAsync(row)))" aria-label="@($"Rückgängig: {row.Label ?? "Änderung"}")" Disabled="@gate.Busy">Rückgängig</MudButton>
                                 }
+                                else if (row.Booking)
+                                {
+                                    <span class="small">Per Korrekturbuchung ausgleichen</span>
+                                }
+                                else
+                                {
+                                    <span class="small">Nicht rückgängig machbar</span>
+                                }
                             </td>
                         </tr>
                     }
                 </tbody>
             </table>
         </div>
-        @if (rows.Count >= Limit)
+        @if (rows.Count >= limit)
         {
-            <p class="small">Angezeigt werden die letzten @Limit Aktionen@(channel is null ? "" : " dieses Wegs"). Ältere Änderungen stehen im Verlauf des jeweiligen Datensatzes.</p>
+            <p class="small">Angezeigt werden die letzten @limit Aktionen dieser Auswahl.</p>
+            @if (limit < MaxLimit)
+            {
+                <MudButton Variant="Variant.Outlined" OnClick="@(() => gate.RunAsync(MoreAsync))" Disabled="@gate.Busy">Mehr laden</MudButton>
+            }
+            else
+            {
+                <p class="small">Für ältere Änderungen den Zeitraum eingrenzen.</p>
+            }
         }
     }
 </InteractiveShell>
@@ -66,15 +84,45 @@
     private static readonly ChangeChannel?[] channels = [null, ChangeChannel.Ui, ChangeChannel.Mcp, ChangeChannel.Job, ChangeChannel.Import];
     private IReadOnlyList<ActivityRow>? rows;
     private IReadOnlyList<string>? errors;
-    private const int Limit = 100;
+    private const int PageSize = 100;
+    private const int MaxLimit = 2000;
+    private int limit = PageSize;
     private ChangeChannel? channel;
+    private DateOnly? from;
+    private DateOnly? to;
 
-    protected override async Task OnInitializedAsync() => rows = await ActivityLog.RecentAsync(channel, Limit);
+    protected override Task OnInitializedAsync() => LoadAsync();
 
-    private async Task ChannelChangedAsync(ChangeChannel? value)
+    private async Task LoadAsync() => rows = await ActivityLog.RecentAsync(channel, limit, from, to);
+
+    private Task ChannelChangedAsync(ChangeChannel? value)
     {
         channel = value;
-        rows = await ActivityLog.RecentAsync(channel, Limit);
+        return FilterAsync();
+    }
+
+    private Task FromChangedAsync(DateOnly? value)
+    {
+        from = value;
+        return FilterAsync();
+    }
+
+    private Task ToChangedAsync(DateOnly? value)
+    {
+        to = value;
+        return FilterAsync();
+    }
+
+    private Task FilterAsync()
+    {
+        limit = PageSize;
+        return gate.RunAsync(LoadAsync);
+    }
+
+    private Task MoreAsync()
+    {
+        limit = Math.Min(limit + PageSize, MaxLimit);
+        return LoadAsync();
     }
 
     private async Task UndoAsync(ActivityRow row)
@@ -101,7 +149,7 @@
             Notify.Success("Die Änderung wurde rückgängig gemacht.");
         }
 
-        rows = await ActivityLog.RecentAsync(channel, Limit);
+        await LoadAsync();
     }
 
     private static string ChannelText(ChangeChannel? value) => value switch

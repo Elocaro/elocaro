@@ -65,12 +65,12 @@ public class OperationTests(PostgresFixture postgres) : PersistenceTestBase(post
         }
 
         await using var db = NewContext();
-        var rows = await new ActivityLog(db).RecentAsync(ChangeChannel.Import, 10, Ct);
+        var rows = await new ActivityLog(db).RecentAsync(ChangeChannel.Import, 10, cancellationToken: Ct);
 
         var row = Assert.Single(rows);
         Assert.Equal("Datenimport", row.Label);
         Assert.Equal(new ActivityTouch(nameof(StoredFile), AuditAction.Created, 2), Assert.Single(row.Touched));
-        Assert.Empty(await new ActivityLog(db).RecentAsync(ChangeChannel.Mcp, 10, Ct));
+        Assert.Empty(await new ActivityLog(db).RecentAsync(ChangeChannel.Mcp, 10, cancellationToken: Ct));
     }
 
     [Fact]

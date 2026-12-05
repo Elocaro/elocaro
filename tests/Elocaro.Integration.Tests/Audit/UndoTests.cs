@@ -49,10 +49,27 @@ public class UndoTests(PostgresFixture postgres) : IAsyncLifetime
 
         Assert.True(undone.Succeeded, string.Join(" ", undone.Errors));
         Assert.Equal("anna@example.de", (await InScopeAsync<IPersonService, PersonDetails?>(s => s.GetAsync(id, Ct)))!.Data.Email);
-        var rows = await InScopeAsync<IActivityLog, IReadOnlyList<ActivityRow>>(a => a.RecentAsync(null, 10, Ct));
+        var rows = await InScopeAsync<IActivityLog, IReadOnlyList<ActivityRow>>(a => a.RecentAsync(null, 10, cancellationToken: Ct));
         var change = rows.Single(r => r.Label == "ändern");
         Assert.True(change.Undone);
         Assert.Contains(rows, r => r.TakesBack == change.Id && r.Label == "Rückgängig: ändern");
+    }
+
+    [Fact]
+    public async Task The_activity_can_be_limited_to_a_period()
+    {
+        await CreatePersonAsync("anlegen", "anna@example.de");
+
+        async Task<int> CountAsync(DateOnly? from, DateOnly? to) =>
+            (await InScopeAsync<IActivityLog, IReadOnlyList<ActivityRow>>(a => a.RecentAsync(null, 50, from, to, Ct))).Count(r => r.Label == "anlegen");
+
+        var made = (await InScopeAsync<IActivityLog, IReadOnlyList<ActivityRow>>(a => a.RecentAsync(null, 50, cancellationToken: Ct))).Single(r => r.Label == "anlegen");
+        var day = Elocaro.Domain.Common.GermanTime.Today(made.Timestamp);
+
+        Assert.Equal(1, await CountAsync(day, day));
+        Assert.Equal(0, await CountAsync(day.AddDays(1), null));
+        Assert.Equal(0, await CountAsync(null, day.AddDays(-1)));
+        Assert.False(made.Booking);
     }
 
     [Fact]
@@ -133,7 +150,7 @@ public class UndoTests(PostgresFixture postgres) : IAsyncLifetime
     }
 
     private async Task<Guid> OperationAsync(string label) =>
-        (await InScopeAsync<IActivityLog, IReadOnlyList<ActivityRow>>(a => a.RecentAsync(null, 50, Ct))).Single(r => r.Label == label).Id;
+        (await InScopeAsync<IActivityLog, IReadOnlyList<ActivityRow>>(a => a.RecentAsync(null, 50, cancellationToken: Ct))).Single(r => r.Label == label).Id;
 
     private async Task<UndoCheck> CheckAsync(string label)
     {
@@ -334,7 +351,7 @@ public class UndoTests(PostgresFixture postgres) : IAsyncLifetime
         await InScopeAsync<IPersonService, PersonDetails?>(s => s.GetAsync(id, Ct));
         await InScopeAsync<IPersonService, PersonDetails?>(s => s.GetAsync(id, Ct));
 
-        var rows = await InScopeAsync<IActivityLog, IReadOnlyList<ActivityRow>>(a => a.RecentAsync(null, 50, Ct));
+        var rows = await InScopeAsync<IActivityLog, IReadOnlyList<ActivityRow>>(a => a.RecentAsync(null, 50, cancellationToken: Ct));
 
         Assert.Single(rows);
     }

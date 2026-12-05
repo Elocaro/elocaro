@@ -1,4 +1,5 @@
 using Elocaro.Application.Audit;
+using Elocaro.Domain.Common;
 using Elocaro.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -6,14 +7,18 @@ namespace Elocaro.Infrastructure.Audit;
 
 internal sealed class ActivityLog(ElocaroDbContext db) : IActivityLog
 {
-    public async Task<IReadOnlyList<ActivityRow>> RecentAsync(ChangeChannel? channel = null, int limit = 100, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<ActivityRow>> RecentAsync(ChangeChannel? channel = null, int limit = 100, DateOnly? from = null, DateOnly? to = null, CancellationToken cancellationToken = default)
     {
+        var after = from is { } first ? StartOfDay(first) : (DateTimeOffset?)null;
+        var before = to is { } last && last < DateOnly.MaxValue ? StartOfDay(last.AddDays(1)) : (DateTimeOffset?)null;
         var operations = await db.Set<Operation>()
             .AsNoTracking()
             .Where(o => channel == null || o.Channel == channel)
+            .Where(o => after == null || o.Timestamp >= after)
+            .Where(o => before == null || o.Timestamp < before)
             .OrderByDescending(o => o.Timestamp)
             .ThenByDescending(o => o.Id)
-            .Take(Math.Clamp(limit, 1, 500))
+            .Take(Math.Clamp(limit, 1, 2000))
             .ToListAsync(cancellationToken);
         var ids = operations.Select(o => o.Id).ToList();
 
@@ -43,7 +48,15 @@ internal sealed class ActivityLog(ElocaroDbContext db) : IActivityLog
                 [.. rows.Select(t => new ActivityTouch(t.EntityType, t.Action, t.Count))],
                 o.UndoOf,
                 undone.Contains(o.Id),
-                o.UndoOf is null && rows.Count > 0 && rows.All(t => t.Action is AuditAction.Created or AuditAction.Modified or AuditAction.Deleted && UndoPolicy.IsRestorable(t.EntityType)));
+                o.UndoOf is null && rows.Count > 0 && rows.All(t => t.Action is AuditAction.Created or AuditAction.Modified or AuditAction.Deleted && UndoPolicy.IsRestorable(t.EntityType)),
+                rows.Any(t => UndoPolicy.IsBooking(t.EntityType)));
         })];
+    }
+
+    // Midnight in Germany as a UTC instant (timestamps are stored in UTC).
+    private static DateTimeOffset StartOfDay(DateOnly day)
+    {
+        var midnight = day.ToDateTime(TimeOnly.MinValue);
+        return new DateTimeOffset(midnight, GermanTime.Germany.GetUtcOffset(midnight)).ToUniversalTime();
     }
 }

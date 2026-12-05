@@ -27,6 +27,9 @@ public static class UndoPolicy
 
     public static bool IsRestorable(string entityType) => Classes.TryGetValue(entityType, out var c) && c == UndoClass.Restorable;
 
+    /// <summary>Bookings are not taken back but balanced by a correcting booking.</summary>
+    public static bool IsBooking(string entityType) => Classes.TryGetValue(entityType, out var c) && c == UndoClass.Compensating;
+
     private static Dictionary<string, UndoClass> Build()
     {
         var result = new Dictionary<string, UndoClass>(StringComparer.Ordinal);
