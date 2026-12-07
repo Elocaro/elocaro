@@ -4,6 +4,7 @@
     <Project Path="src/Elocaro.Backup/Elocaro.Backup.csproj" />
     <Project Path="src/Elocaro.Domain/Elocaro.Domain.csproj" />
     <Project Path="src/Elocaro.Infrastructure/Elocaro.Infrastructure.csproj" />
+    <Project Path="src/Elocaro.Ocr/Elocaro.Ocr.csproj" />
     <Project Path="src/Elocaro.Web/Elocaro.Web.csproj" />
   </Folder>
   <Folder Name="/tests/">
@@ -11,6 +12,7 @@
     <Project Path="tests/Elocaro.Backup.Tests/Elocaro.Backup.Tests.csproj" />
     <Project Path="tests/Elocaro.Domain.Tests/Elocaro.Domain.Tests.csproj" />
     <Project Path="tests/Elocaro.Integration.Tests/Elocaro.Integration.Tests.csproj" />
+    <Project Path="tests/Elocaro.Ocr.Tests/Elocaro.Ocr.Tests.csproj" />
     <Project Path="tests/Elocaro.TestHelpers/Elocaro.TestHelpers.csproj" />
     <Project Path="tests/Elocaro.Web.Tests/Elocaro.Web.Tests.csproj" />
   </Folder>

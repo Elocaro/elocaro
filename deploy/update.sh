@@ -34,7 +34,11 @@ say "1/5 Vorher sichern ..."
 "${COMPOSE[@]}" run --rm -T --no-deps backup backup || die "Sicherung fehlgeschlagen, nichts geändert."
 
 say "2/5 Laufende Images als Rückfallebene merken ..."
-for svc in app backup; do
+# The text recognition for meter photos only runs with the compose profile "ocr"
+SERVICES=(app backup)
+if "${COMPOSE[@]}" config --services 2>/dev/null | grep -qx ocr; then SERVICES+=(ocr); fi
+
+for svc in "${SERVICES[@]}"; do
   id="$("${COMPOSE[@]}" images -q "$svc" 2>/dev/null | head -n1 || true)"
   if [ -n "$id" ]; then docker tag "$id" "elocaro-vorher:$svc"; fi
 done
@@ -43,15 +47,16 @@ say "3/5 Version $VERSION in deploy/.env eintragen ..."
 cp .env ".env.bak-vor-update"
 set_env ELOCARO_IMAGE "ghcr.io/elocaro/elocaro:${VERSION}"
 set_env ELOCARO_BACKUP_IMAGE "ghcr.io/elocaro/elocaro-backup:${VERSION}"
+if [[ " ${SERVICES[*]} " == *" ocr "* ]]; then set_env ELOCARO_OCR_IMAGE "ghcr.io/elocaro/elocaro-ocr:${VERSION}"; fi
 # ELOCARO_VERSION gilt nur für selbst gebaute Images
 sed -i "/^ELOCARO_VERSION=/d" .env
 
 say "4/5 Images laden und starten ..."
-if ! "${COMPOSE[@]}" pull app backup; then
+if ! "${COMPOSE[@]}" pull "${SERVICES[@]}"; then
   cp .env.bak-vor-update .env
   die "Laden fehlgeschlagen (Version vorhanden? Beim privaten Paket: docker login ghcr.io). deploy/.env zurückgesetzt, nichts neu gestartet."
 fi
-"${COMPOSE[@]}" up -d --no-deps app backup
+"${COMPOSE[@]}" up -d --no-deps "${SERVICES[@]}"
 
 say "5/5 Warten, bis die App antwortet (höchstens 3 Minuten) ..."
 for _ in $(seq 1 36); do

@@ -32,11 +32,13 @@ src/
   Elocaro.Infrastructure/  Implementierung der Anwendungsdienste und alle Technik: EF Core, Migrations, Banking, FinTS, Belegauslesung, Gotenberg, MailKit, Quartz
   Elocaro.Web/             Blazor-Seiten (/verwaltung, /portal, /eigentuemer, /service), Minimal-API-Endpunkte, MCP-Tools, Zugriffskontrolle
   Elocaro.Backup/          Backup-Dienst (eigenes Image, eigene API mit Token); verweist auf kein anderes Projekt
+  Elocaro.Ocr/             Texterkennung für Zählerfotos (eigenes Image, optional per Compose-Profil, nur im internen Netz); verweist auf kein anderes Projekt
 tests/
   Elocaro.Domain.Tests/        Rechenkerne (NK, HK, CO₂, AfA, Index) mit Golden-Master-Fällen, ohne I/O
   Elocaro.Integration.Tests/   Anwendungsdienste gegen echtes PostgreSQL (Testcontainers), Gotenberg, Mailpit
   Elocaro.Web.Tests/           bUnit, HTTP-Tests über die echte App, Playwright
   Elocaro.Backup.Tests/        Backup-Dienst
+  Elocaro.Ocr.Tests/           Texterkennungsdienst mit den echten Modellen
   Elocaro.Architecture.Tests/  die Regeln dieses Dokuments
   Elocaro.TestHelpers/         gemeinsame Fixtures
 deploy/

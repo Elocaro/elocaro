@@ -152,6 +152,27 @@ jobs:
           cache-from: type=gha,scope=elocaro-backup
           cache-to: type=gha,scope=elocaro-backup,mode=max
 
+      - name: OCR-Image bauen und prüfen
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          context: .
+          file: deploy/ocr/Dockerfile
+          load: true
+          tags: elocaro-ocr:test
+          cache-from: type=gha,scope=elocaro-ocr
+          cache-to: type=gha,scope=elocaro-ocr,mode=max
+
+      # The container starts with the hardened settings of the compose file and answers its health check
+      - name: OCR-Container starten
+        run: |
+          docker run -d --name ocr-test --read-only --tmpfs /tmp --cap-drop ALL elocaro-ocr:test
+          for _ in $(seq 1 30); do
+            [ "$(docker inspect -f '{{.State.Health.Status}}' ocr-test)" = healthy ] && exit 0
+            sleep 2
+          done
+          docker logs ocr-test
+          exit 1
+
       # Back up → delete volumes → restore into an empty database → app starts, data identical
       - name: Restore-Test
         run: deploy/backup/restore-test.sh elocaro:test elocaro-backup:test

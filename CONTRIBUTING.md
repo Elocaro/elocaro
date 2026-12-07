@@ -54,7 +54,7 @@ Cloud Console einen neuen Schlüssel erzeugen, die Secrets ersetzen und neu ver�
 Client; jede Installation kann dann ihren eigenen eintragen.
 
 Neue GHCR-Pakete sind zunächst privat, und die Compose-Dateien ziehen `ghcr.io/elocaro/elocaro:latest`. Nach dem **ersten**
-Release deshalb beide Pakete (`elocaro` und `elocaro-backup`) unter *Packages → Package settings → Danger Zone* auf
+Release deshalb alle Pakete (`elocaro`, `elocaro-backup` und `elocaro-ocr`) unter *Packages → Package settings → Danger Zone* auf
 **öffentlich** stellen (die Organisation muss öffentliche Pakete erlauben: *Organization settings → Packages*) und prüfen,
 dass `docker pull ghcr.io/elocaro/elocaro:latest` ohne Anmeldung funktioniert. Für ein privates Paket gilt stattdessen:
 auf dem Server einmalig `docker login ghcr.io` mit einem Token (Scope `read:packages`) ausführen.

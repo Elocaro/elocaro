@@ -28,7 +28,15 @@ internal static class ReceiptsRegistration
             _ => sp.GetRequiredService<NoReceiptExtractor>(),
         });
         services.AddScoped<IReceiptExtraction, ReceiptExtraction>();
-        services.AddScoped<IMeterPhotoReading, MeterPhotoReading>();
+        services.Configure<MeterPhotoReadingOptions>(configuration.GetSection(MeterPhotoReadingOptions.Section));
+        services.AddHttpClient<ILocalOcr, HttpLocalOcr>().ConfigureHttpClient(http => http.Timeout = Timeout.InfiniteTimeSpan);
+        services.AddScoped<MeterPhotoReading>();
+        services.AddScoped<LocalOcrMeterPhotoReading>();
+        services.AddScoped<IMeterPhotoReading>(sp => sp.GetRequiredService<IOptions<MeterPhotoReadingOptions>>().Value.ProviderKind switch
+        {
+            MeterPhotoProvider.LocalOcr => sp.GetRequiredService<LocalOcrMeterPhotoReading>(),
+            _ => sp.GetRequiredService<MeterPhotoReading>(),
+        });
         services.AddScoped<IReceiptImport, ReceiptImport>();
         services.AddScoped<IReceiptService, ReceiptService>();
         services.AddScoped<ReceiptInbox>();

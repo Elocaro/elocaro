@@ -18,6 +18,10 @@ internal sealed class MeterPhotoReading(IReceiptExtractor extractor, ElocaroDbCo
     private static readonly byte[] JpegStart = [0xFF, 0xD8, 0xFF];
     private static readonly byte[] PngStart = [0x89, 0x50, 0x4E, 0x47];
 
+    /// <summary>The media type of a JPG or PNG photo; <c>null</c> for anything else.</summary>
+    internal static string? PhotoType(ReadOnlySpan<byte> photo) =>
+        photo.StartsWith(JpegStart) ? "image/jpeg" : photo.StartsWith(PngStart) ? "image/png" : null;
+
     public MeterPhotoReaderInfo Info
     {
         get
@@ -37,7 +41,7 @@ internal sealed class MeterPhotoReading(IReceiptExtractor extractor, ElocaroDbCo
             return MeterPhotoResult.Failed("Das Auslesen von Fotos ist nicht aktiviert (siehe Einstellungen → System → Belegauslesung).");
         }
 
-        var type = photo.Span.StartsWith(JpegStart) ? "image/jpeg" : photo.Span.StartsWith(PngStart) ? "image/png" : null;
+        var type = PhotoType(photo.Span);
         if (type is null)
         {
             return MeterPhotoResult.Failed("Nur Fotos als JPG oder PNG lassen sich auslesen.");

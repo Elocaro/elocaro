@@ -15,9 +15,10 @@ backup (nachts) ──▶ postgres + Volume dateien ──▶ restic-Repository 
 | `postgres` | `postgres:18-alpine` | Volume `postgres` (Daten inkl. Anmelde-Schlüssel) |
 | `gotenberg` | `gotenberg/gotenberg:9.9.1` | – |
 | `backup` | `ghcr.io/elocaro/elocaro-backup` (kleine ASP.NET-Core-API `src/Elocaro.Backup` um pg_dump, restic und rclone) | Volumes `backup-status`, `backup-cache`; Repository extern bzw. `deploy/backup-repo` |
+| `ocr` (optional, Profil `ocr`) | `ghcr.io/elocaro/elocaro-ocr` (kleine ASP.NET-Core-API `src/Elocaro.Ocr` um RapidOCR/PP-OCRv5, ca. 300 MB) | – (speichert nichts) |
 | `caddy` | `caddy:2.11-alpine` | Volumes `caddy-data`, `caddy-config` (Zertifikate) |
 
-PostgreSQL und Gotenberg liegen im Netz `intern` ohne Internetzugang. Die App ist zusätzlich im Netz `extern` (ausgehend für SMTP, später FinTS und KI-API). Von außen erreichbar ist nur Caddy.
+PostgreSQL, Gotenberg und der optionale Dienst `ocr` liegen im Netz `intern` ohne Internetzugang. Die App ist zusätzlich im Netz `extern` (ausgehend für SMTP, später FinTS und KI-API). Von außen erreichbar ist nur Caddy.
 
 ## Voraussetzungen
 
@@ -90,6 +91,7 @@ Beim Erfassen eines Belegs kann Elocaro aus dem hochgeladenen PDF bzw. Foto eine
 | – | `ReceiptExtraction__Claude__BaseUrl` | Standard `https://api.anthropic.com/` (z. B. für einen eigenen Proxy) |
 | `OLLAMA_URL` | `ReceiptExtraction__Ollama__BaseUrl` | Adresse von Ollama, Standard in Compose `http://host.docker.internal:11434/` |
 | `OLLAMA_MODEL` | `ReceiptExtraction__Ollama__Model` | Modell **mit Bildeingabe**, z. B. `qwen2.5vl:7b` oder `llama3.2-vision` (vorher `ollama pull …`) |
+| `METER_PHOTO_PROVIDER` | `MeterPhotoReading__Provider` | Womit Zählerfotos gelesen werden: `Vision` (Standard, das Bildmodell des Anbieters oben) oder `LocalOcr` (Texterkennung durch den Container `ocr`, siehe unten) |
 | – | `ReceiptExtraction__TimeoutSeconds` / `__MaxRequestMb` | Zeitlimit je Anfrage (120) und Obergrenze aller Seiten eines Belegs (20 MB) |
 
 **Datenschutz**
@@ -97,6 +99,7 @@ Beim Erfassen eines Belegs kann Elocaro aus dem hochgeladenen PDF bzw. Foto eine
 - **Claude API:** Die Belege werden zum Auslesen an Anthropic übermittelt. Sie enthalten oft personenbezogene Daten (Mieter, Handwerker, Anschriften, IBANs). Vor dem Einschalten den Auftragsverarbeitungsvertrag des Anbieters abschließen und die Verarbeitung ins Verzeichnis von Verarbeitungstätigkeiten aufnehmen. Hinweis und Status zeigen die Belegseiten und *Einstellungen → Belegauslesung* (Recht *System*).
 - **Ollama:** Läuft Ollama auf dem eigenen Server oder im eigenen Netz, bleiben die Belege dort. Ollama liest **nur Fotos (JPG, PNG), keine PDF-Dateien**; ein PDF muss als Foto/Scan hochgeladen werden. Die App erreicht Ollama über das Netz `extern`; der Compose-Dienst `app` kennt dafür `host.docker.internal`.
 - **Zählerfotos:** Derselbe Anbieter liest auf Klick auf „Zählerstand aus Foto lesen“ (Ablese-Runde und Dialog „Stand erfassen“) den Stand aus einem Zählerfoto (JPG, PNG). Die Einwilligung für externe Anbieter gilt auch dafür; jede Übergabe steht im Zugriffsprotokoll. Fotos aus dem Mieterportal werden nicht ausgelesen.
+- **Zählerfotos lokal (`MeterPhotoReading__Provider=LocalOcr`):** Ein kleiner Container `ocr` liest das Foto mit einer Texterkennung (RapidOCR, PP-OCRv5 über ONNX Runtime, Modelle im Image). Es braucht kein Modellserver und nichts verlässt den Server; für Belege bleibt `ReceiptExtraction__Provider` unabhängig davon. Einschalten in `deploy/.env`: `METER_PHOTO_PROVIDER=LocalOcr` **und** `COMPOSE_PROFILES=ocr` (das Profil startet den Container, `deploy/update.sh` aktualisiert ihn dann mit). Der Dienst ist nur im Netz `intern` erreichbar, veröffentlicht keinen Port, läuft als Nicht-Root mit schreibgeschütztem Dateisystem ohne Capabilities, speichert nichts und belegt etwa 250 MB Arbeitsspeicher (Grenze `OCR_MEM_LIMIT`, Standard 1g). Ein Foto dauert auf der CPU etwa 0,3–1 s. Ist der Container nicht erreichbar, nennt die Seite das; der Stand lässt sich weiter von Hand eintragen. Das Image nutzt bewusst nicht das chiseled-Image der App, denn ONNX Runtime stürzt dort beim Laden ab. Es ist **nur ein Vorschlag**: Gelesen wird die größte plausible Zahl, die nicht die Zählernummer ist; rote Nachkommastellen von Wasserzählern, Rollenzählwerke zwischen zwei Ziffern und Zeigerzähler erkennt sie nicht zuverlässig, was die Warnungen unter dem Feld nennen. Stand von Hand ändern geht immer.
 - Gesendet wird nur auf Klick auf **„Vorschlag aus Beleg auslesen“** bzw. „Zählerstand aus Foto lesen“, nie im Hintergrund. Jede Übergabe steht im Zugriffsprotokoll (Audit-Log, „Beleg zur Auslesung an … übergeben“). Prompts, Dokumentinhalte und der Schlüssel erscheinen in keinem Log.
 - Die Seitenanzeige nennt den Verbrauch der letzten Auslesung (Eingabe-/Ausgabe-Tokens) als Kostenhinweis. Die Preise legt der Anbieter fest.
 - **Lernen:** Wird ein Beleg mit Kostenart gespeichert, merkt sich Elocaro „Lieferant → Kostenart“ (Tabelle `supplier_cost_type_rules`, im Änderungsprotokoll und in der Datensicherung). Beim nächsten Beleg dieses Lieferanten hat die gelernte Kostenart Vorrang vor dem Modell.

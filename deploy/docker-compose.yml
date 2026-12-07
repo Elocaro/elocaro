@@ -37,6 +37,9 @@ services:
       ReceiptExtraction__AcceptExternalProcessing: ${RECEIPT_AI_ACCEPT_EXTERNAL:-false}
       ReceiptExtraction__Claude__ApiKey: ${ANTHROPIC_API_KEY:-}
       ReceiptExtraction__Claude__Model: ${RECEIPT_AI_CLAUDE_MODEL:-claude-sonnet-5-5}
+      # Meter photos: Vision (default, the receipt provider's vision model) | LocalOcr (text recognition inside the app)
+      MeterPhotoReading__Provider: ${METER_PHOTO_PROVIDER:-Vision}
+      MeterPhotoReading__Ocr__BaseUrl: http://ocr:8080/
       ReceiptExtraction__Ollama__BaseUrl: ${OLLAMA_URL:-http://host.docker.internal:11434/}
       ReceiptExtraction__Ollama__Model: ${OLLAMA_MODEL:-qwen2.5vl:7b}
       # FinTS direct retrieval: registration number of the Deutsche Kreditwirtschaft, see docs/banking-fints.md (empty = off)
@@ -97,6 +100,24 @@ services:
     command: ["gotenberg", "--api-timeout=60s", "--chromium-auto-start=true", "--chromium-deny-private-ips"]
     networks: [intern]
     mem_limit: ${GOTENBERG_MEM_LIMIT:-1g}
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+
+  # Text recognition for meter photos (RapidOCR, PP-OCRv5). Optional: only with COMPOSE_PROFILES=ocr in deploy/.env together with
+  # METER_PHOTO_PROVIDER=LocalOcr, see docs/betrieb.md. Reachable only on the internal network, no port is published.
+  ocr:
+    profiles: [ocr]
+    image: ${ELOCARO_OCR_IMAGE:-ghcr.io/elocaro/elocaro-ocr:latest}
+    build:
+      context: ..
+      dockerfile: deploy/ocr/Dockerfile
+      args:
+        VERSION: ${ELOCARO_VERSION:-0.0.0-dev}
+    restart: unless-stopped
+    networks: [intern]
+    mem_limit: ${OCR_MEM_LIMIT:-1g}
+    read_only: true
+    tmpfs: [/tmp]
     security_opt: [no-new-privileges:true]
     cap_drop: [ALL]
 

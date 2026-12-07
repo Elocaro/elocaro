@@ -15,6 +15,7 @@ Elocaro nutzt folgende Open-Source-Komponenten (als NuGet-Pakete bzw. Container-
 | MudBlazor | MIT | Oberflächenkomponenten (Auswahlfelder, Dialoge, Tabellen) |
 | Scriban | BSD-2-Clause | Vorlagen |
 | SkiaSharp | MIT | Bildaufbereitung |
+| RapidOcrNet (mit den PP-OCRv5-Modellen von PaddleOCR/RapidOCR, ONNX Runtime, Clipper2) | Apache-2.0 (ONNX Runtime: MIT; Clipper2: BSL-1.0) | Texterkennung für Zählerfotos im optionalen Container `ocr` |
 | QRCoder | MIT | QR-Code für die Zwei-Faktor-Einrichtung |
 | bUnit, AngleSharp (nur Tests) | MIT | Komponenten- und HTML-Tests |
 | Roboto Flex (Schrift, mitgeliefert unter `src/Elocaro.Web/wwwroot/fonts/`) | SIL Open Font License 1.1 | Schrift der Oberfläche; Lizenztext liegt neben den Dateien |
