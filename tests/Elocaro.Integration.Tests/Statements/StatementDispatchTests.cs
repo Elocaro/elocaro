@@ -323,6 +323,22 @@ public class StatementDispatchTests(PostgresFixture postgres, GotenbergFixture g
         var overview = (await WithAsync<IStatementDispatch, DispatchOverview?>(s => s.OverviewAsync(statementId, Ct)))!;
         Assert.Empty(overview.Tenancies.Single(t => t.LeaseId == leaseBen).Emails);
         Assert.Null(overview.Tenancies.Single(t => t.LeaseId == leaseAnna).Dispatch);
+
+        // All letters for the post in one file: every letter starts on a new sheet, and a confirmed one is no longer in it.
+        Validate(await WithAsync<IStatementDispatch, Result>(s => s.DispatchAsync(statementId, leaseAnna, new DispatchInput { Channel = DispatchChannel.Post }, Ct)));
+        var both = await PostalPagesAsync(statementId);
+        Assert.Equal(0, both.Count % 2);
+        var second = both.FindIndex(p => p.Contains("Ben Meier", StringComparison.Ordinal));
+        Assert.Contains("Anna Schmidt", both[0], StringComparison.Ordinal);
+        Assert.True(second > 0 && second % 2 == 0, $"Der zweite Brief beginnt auf Seite {second + 1}.");
+        Validate(await WithAsync<IStatementDispatch, Result>(s => s.ConfirmReceiptAsync(overview.Tenancies.Single(t => t.LeaseId == leaseBen).Dispatch!.Id, new DeliveryConfirmation { ReceivedOn = new DateOnly(2027, 2, 12) }, Ct)));
+        Assert.DoesNotContain(await PostalPagesAsync(statementId), p => p.Contains("Ben Meier", StringComparison.Ordinal));
+    }
+
+    private async Task<List<string>> PostalPagesAsync(Guid statementId)
+    {
+        using var document = UglyToad.PdfPig.PdfDocument.Open((await WithAsync<IStatementDispatch, byte[]?>(s => s.PostalLettersAsync(statementId, Ct)))!);
+        return [.. document.GetPages().Select(p => string.Join(' ', p.GetWords().Select(w => w.Text)))];
     }
 
     [Fact]

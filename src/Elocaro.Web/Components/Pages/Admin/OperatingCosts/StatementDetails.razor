@@ -121,7 +121,7 @@ var result = statement.Result;
     <DeadlineDayOffHint Deadline="overview.Deadline" />
     <EditForm Model="Send" class="dialog-form">
         <div class="form-grid">
-            <AppSelect T="DispatchChannel" @bind-Value="Send.Channel" Label="Versandart" Items="Enum.GetValues<DispatchChannel>()" Text="@(c => c == DispatchChannel.Email ? "E-Mail mit PDF im Anhang" : "Postversand (PDF herunterladen und ausdrucken)")" />
+            <AppSelect T="DispatchMode" @bind-Value="Send.Mode" Label="Versandart" Items="Enum.GetValues<DispatchMode>()" Text="@(m => m switch { DispatchMode.EmailOrPost => "E-Mail, ohne Adresse per Post", DispatchMode.Email => "E-Mail mit PDF im Anhang", _ => "Postversand (PDF herunterladen und ausdrucken)" })" />
             <AppCheckBox @bind-Value="Send.ProposePrepayments" Label="Anpassung der Vorauszahlungen vorschlagen (§ 560 Abs. 4 BGB)" />
             <AppNumberField T="decimal?" @bind-Value="Send.SafetyPercent" Label="Sicherheitszuschlag (%)" Min="0" Max="100" Hint="Leer = Standardwert." />
             <AppDateField @bind-Value="Send.PrepaymentFrom" Label="Neue Vorauszahlung ab" Hint="Leer = erster Tag des übernächsten Monats." />
@@ -191,7 +191,7 @@ var result = statement.Result;
                                 }
                                 else if (summary.Current)
                                 {
-                                    <br /><MudButton Variant="Variant.Outlined" OnClick="@(() => gate.RunAsync(() => DispatchAsync(tenancy.LeaseId)))" aria-label="@($"Versenden: {tenancy.Label}")" Disabled="@gate.Busy">Versenden</MudButton>
+                                    <br /><MudButton Variant="Variant.Outlined" OnClick="@(() => gate.RunAsync(() => DispatchAsync(tenancy)))" aria-label="@($"Versenden: {tenancy.Label}")" Disabled="@gate.Busy">Versenden</MudButton>
                                 }
                             </td>
                         </tr>
@@ -202,6 +202,13 @@ var result = statement.Result;
         @if (summary.Current && Unsent.Count > 1)
         {
             <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="@(() => gate.RunAsync(DispatchAllAsync))" id="dispatch-all" Disabled="@gate.Busy">An alle @Unsent.Count versenden</MudButton>
+        }
+        @if (overview.Tenancies.Count(t => t.AwaitsPost) is > 0 and var letters)
+        {
+            <div class="form-row">
+                <MudButton Variant="Variant.Outlined" Href="@($"/verwaltung/abrechnungen/{Id}/postbriefe.pdf")" id="postal-letters">@(letters == 1 ? "Postbrief" : $"Alle {letters} Postbriefe") als PDF</MudButton>
+            </div>
+            <p class="small">Alle Schreiben per Post ohne bestätigten Zugang in einer Datei, auch für beidseitigen Druck: Jeder Brief beginnt auf einem neuen Blatt.</p>
         }
     </EditForm>
 
@@ -442,37 +449,29 @@ var result = statement.Result;
         await LoadSharesAsync();
     }
 
-    private List<Guid> Unsent => [.. overview!.Tenancies.Where(t => t.Dispatch is null).Select(t => t.LeaseId)];
+    private List<TenancyDispatch> Unsent => [.. overview!.Tenancies.Where(t => t.Dispatch is null)];
 
     /// <summary>One after the other: a tenant that fails does not hold up the others, and what was sent stays sent.</summary>
     private async Task DispatchAllAsync()
     {
         var unsent = Unsent;
-        var how = Send.Channel == DispatchChannel.Email ? "sofort per E-Mail versendet" : "für den Postversand erzeugt";
-        if (!await Confirm.AskAsync("An alle versenden", $"Die Abrechnung wird für {unsent.Count} Mietverhältnisse {how}. Das lässt sich nicht zurücknehmen.", "Ja, an alle versenden"))
+        if (!await Confirm.AskAsync("An alle versenden", $"Die Abrechnung wird für {unsent.Count} Mietverhältnisse {Send.Describe(unsent)}. Das lässt sich nicht zurücknehmen.", "Ja, an alle versenden"))
         {
             return;
         }
 
         var failed = new List<string>();
         var sent = 0;
-        foreach (var leaseId in unsent)
+        foreach (var tenancy in unsent)
         {
-            var label = overview!.Tenancies.First(t => t.LeaseId == leaseId).Label;
-            var result = await Dispatching.DispatchAsync(Id, leaseId, new DispatchInput
-            {
-                Channel = Send.Channel,
-                ProposePrepayments = Send.ProposePrepayments,
-                SafetyPercent = Send.SafetyPercent,
-                PrepaymentFrom = Send.PrepaymentFrom,
-            });
+            var result = await Dispatching.DispatchAsync(Id, tenancy.LeaseId, Send.InputFor(tenancy));
             if (result.Succeeded)
             {
                 sent++;
             }
             else
             {
-                failed.AddRange(result.Errors.Select(e => $"{label}: {e}"));
+                failed.AddRange(result.Errors.Select(e => $"{tenancy.Label}: {e}"));
             }
         }
 
@@ -509,10 +508,9 @@ var result = statement.Result;
         overview = await Dispatching.OverviewAsync(Id);
     }
 
-    private async Task DispatchAsync(Guid leaseId)
+    private async Task DispatchAsync(TenancyDispatch tenancy)
     {
-        var tenancy = overview!.Tenancies.First(t => t.LeaseId == leaseId);
-        var how = Send.Channel == DispatchChannel.Email ? $"per E-Mail an {string.Join(", ", tenancy.Emails)} versendet" : "für den Postversand erzeugt";
+        var how = Send.ChannelFor(tenancy) == DispatchChannel.Email ? $"per E-Mail an {string.Join(", ", tenancy.Emails)} versendet" : "für den Postversand erzeugt";
         var booking = tenancy.ClaimExcluded
             ? "Die Nachforderung ist ausgeschlossen und wird nicht gebucht."
             : tenancy.ToBook == 0 ? "Es wird nichts im Mieterkonto gebucht." : $"Im Mieterkonto werden {Format.Money(Math.Abs(tenancy.ToBook))} {(tenancy.ToBook > 0 ? "Nachzahlung" : "Guthaben")} gebucht.";
@@ -521,13 +519,7 @@ var result = statement.Result;
             return;
         }
 
-        var result = await Dispatching.DispatchAsync(Id, leaseId, new DispatchInput
-        {
-            Channel = Send.Channel,
-            ProposePrepayments = Send.ProposePrepayments,
-            SafetyPercent = Send.SafetyPercent,
-            PrepaymentFrom = Send.PrepaymentFrom,
-        });
+        var result = await Dispatching.DispatchAsync(Id, tenancy.LeaseId, Send.InputFor(tenancy));
         await FinishAsync(result, "Die Abrechnung wurde versendet bzw. für den Postversand abgelegt.");
     }
 

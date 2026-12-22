@@ -23,6 +23,12 @@ public interface IStatementDispatch
     /// </summary>
     Task<Result> DispatchAsync(Guid statementId, Guid leaseId, DispatchInput options, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// The letters sent by post whose receipt is not confirmed yet, joined into one PDF for printing; a letter with an odd number of pages is followed
+    /// by a blank one, so that double-sided printing never puts two tenants on one sheet. <c>null</c> if there are none.
+    /// </summary>
+    Task<byte[]?> PostalLettersAsync(Guid statementId, CancellationToken cancellationToken = default);
+
     /// <summary>Records the proof of receipt (e.g. delivery date of a registered letter).</summary>
     Task<Result> ConfirmReceiptAsync(Guid dispatchId, DeliveryConfirmation input, CancellationToken cancellationToken = default);
 
@@ -79,7 +85,11 @@ public sealed record TenancyDispatch(
     IReadOnlyList<string> Emails,
     DispatchRecord? Dispatch,
     string? AddressProblem = null,
-    Guid? AddressPersonId = null);
+    Guid? AddressPersonId = null)
+{
+    /// <summary>The letter goes by post and its receipt is not confirmed yet: it still has to be printed or is on its way.</summary>
+    public bool AwaitsPost => Dispatch is { Channel: DispatchChannel.Post, ReceivedOn: null };
+}
 
 public sealed record DispatchRecord(
     Guid Id,

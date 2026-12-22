@@ -1,6 +1,7 @@
 using Elocaro.Application.Common;
 using Elocaro.Application.Communication;
 using Elocaro.Application.Documents;
+using Elocaro.Application.Files;
 using Elocaro.Application.Finance;
 using Elocaro.Application.Leases;
 using Elocaro.Application.Statements;
@@ -22,6 +23,9 @@ using Elocaro.Infrastructure.Persistence;
 using Elocaro.Infrastructure.Properties;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using UglyToad.PdfPig;
+using UglyToad.PdfPig.Content;
+using UglyToad.PdfPig.Writer;
 
 namespace Elocaro.Infrastructure.Statements;
 
@@ -35,6 +39,7 @@ internal sealed class StatementDispatchService(
     IPdfGenerator pdf,
     IMailSender mail,
     IDocumentLibrary documents,
+    IFileStore files,
     ILeaseService leases,
     ITenantAccounts accounts,
     IOptions<StatementOptions> options,
@@ -198,6 +203,29 @@ internal sealed class StatementDispatchService(
             await transaction.CommitAsync(cancellationToken);
             return dispatch.Id;
         });
+
+    public async Task<byte[]?> PostalLettersAsync(Guid statementId, CancellationToken cancellationToken = default)
+    {
+        var overview = await OverviewAsync(statementId, cancellationToken);
+        var letters = new List<byte[]>();
+        foreach (var fileId in (overview?.Tenancies ?? []).Where(t => t.AwaitsPost).Select(t => t.Dispatch!.FileId))
+        {
+            await using var file = await files.OpenAsync(fileId, cancellationToken) ?? throw new NotFoundException();
+            using var buffer = new MemoryStream();
+            await file.Content.CopyToAsync(buffer, cancellationToken);
+            var letter = buffer.ToArray();
+            letters.Add(letter);
+            using var document = PdfDocument.Open(letter);
+            if (document.NumberOfPages % 2 == 1)
+            {
+                using var blank = new PdfDocumentBuilder();
+                blank.AddPage(PageSize.A4);
+                letters.Add(blank.Build());
+            }
+        }
+
+        return letters.Count == 0 ? null : await pdf.MergeAsync(letters, cancellationToken);
+    }
 
     public Task<Result> ConfirmReceiptAsync(Guid dispatchId, DeliveryConfirmation input, CancellationToken cancellationToken = default) =>
         Command.ExecuteAsync(async () =>

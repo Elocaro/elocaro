@@ -5,16 +5,48 @@ using Elocaro.Web.Display;
 
 namespace Elocaro.Web.Components.Pages.Admin.OperatingCosts;
 
+/// <summary>How the letters go out; decided per tenant when both ways are allowed.</summary>
+public enum DispatchMode
+{
+    EmailOrPost,
+    Email,
+    Post,
+}
+
 /// <summary>Choices of the dispatch form on the statement page.</summary>
 public sealed class DispatchSendForm
 {
-    public DispatchChannel Channel { get; set; }
+    public DispatchMode Mode { get; set; }
 
     public bool ProposePrepayments { get; set; } = true;
 
     public decimal? SafetyPercent { get; set; }
 
     public DateOnly? PrepaymentFrom { get; set; }
+
+    public DispatchChannel ChannelFor(TenancyDispatch tenancy)
+    {
+        ArgumentNullException.ThrowIfNull(tenancy);
+        return Mode == DispatchMode.Post || (Mode == DispatchMode.EmailOrPost && tenancy.Emails.Count == 0) ? DispatchChannel.Post : DispatchChannel.Email;
+    }
+
+    public DispatchInput InputFor(TenancyDispatch tenancy) => new()
+    {
+        Channel = ChannelFor(tenancy),
+        ProposePrepayments = ProposePrepayments,
+        SafetyPercent = SafetyPercent,
+        PrepaymentFrom = PrepaymentFrom,
+    };
+
+    /// <summary>What sending to all of them does, for the question before it.</summary>
+    public string Describe(IReadOnlyList<TenancyDispatch> tenancies)
+    {
+        var post = tenancies.Count(t => ChannelFor(t) == DispatchChannel.Post);
+        var mail = tenancies.Count - post;
+        return post == 0 ? "sofort per E-Mail versendet"
+            : mail == 0 ? "für den Postversand erzeugt"
+            : $"erzeugt: {mail} sofort per E-Mail versendet, {post} für den Postversand";
+    }
 }
 
 /// <summary>What the statement page derives from the dispatch overview without a browser.</summary>

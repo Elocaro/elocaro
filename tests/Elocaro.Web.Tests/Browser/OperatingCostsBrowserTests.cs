@@ -147,7 +147,7 @@ public class OperatingCostsBrowserTests(PostgresFixture postgres) : BrowserTestB
             var properties = sp.GetRequiredService<IPropertyService>();
             var second = (await properties.CreateUnitAsync(house, new UnitInput { Name = "Wohnung 2" }, Ct)).Id!.Value;
             await properties.SetUnitAreaAsync(second, new AreaInput { From = new DateOnly(2020, 1, 1), Area = 50m }, Ct);
-            var ben = (await sp.GetRequiredService<IPersonService>().CreateAsync(new PersonInput { FirstName = "Ben", LastName = "Weber", Email = "ben@example.de" }, null, Ct)).Id!.Value;
+            var ben = (await sp.GetRequiredService<IPersonService>().CreateAsync(new PersonInput { FirstName = "Ben", LastName = "Weber" }, null, Ct)).Id!.Value; // no e-mail address: his letter goes by post
             await sp.GetRequiredService<ILeaseService>().CreateAsync(new LeaseCreation { RentalUnitId = second, Start = new DateOnly(2024, 1, 1), TenantIds = [ben], BaseRent = 450m, OperatingCostPrepayment = 90m }, Ct);
             return true;
         });
@@ -168,11 +168,13 @@ public class OperatingCostsBrowserTests(PostgresFixture postgres) : BrowserTestB
 
             await Assertions.Expect(page.Locator("#dispatch-progress")).ToContainTextAsync("0 von 2 zugestellt");
             await page.Locator("#dispatch-all").ClickAsync();
-            await Assertions.Expect(page.Locator(".mud-message-box")).ToContainTextAsync("2 Mietverhältnisse");
+            await Assertions.Expect(page.Locator(".mud-message-box")).ToContainTextAsync("2 Mietverhältnisse erzeugt: 1 sofort per E-Mail versendet, 1 für den Postversand");
             await page.Locator(".mud-message-box").GetByRole(AriaRole.Button, new() { Name = "Ja, an alle versenden" }).ClickAsync();
             await ExpectSnackbarAsync(page, "Die Abrechnung wurde an 2 Mietverhältnisse versendet.");
             await Assertions.Expect(page.Locator("#dispatches").GetByText("versendet", new() { Exact = true })).ToHaveCountAsync(2);
             await Assertions.Expect(page.Locator("#dispatch-all")).ToHaveCountAsync(0);
+            await Assertions.Expect(page.Locator("#dispatches")).ToContainTextAsync("per Post am");
+            await Assertions.Expect(page.Locator("#postal-letters")).ToHaveAttributeAsync("href", new System.Text.RegularExpressions.Regex("/postbriefe\\.pdf$"));
         });
     }
 

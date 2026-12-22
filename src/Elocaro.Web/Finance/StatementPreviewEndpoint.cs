@@ -25,6 +25,17 @@ internal static class StatementPreviewEndpoint
                 return Results.Problem(errors.Message, statusCode: StatusCodes.Status404NotFound);
             }
         }).RequireAuthorization(Policies.Finance);
+
+        endpoints.MapGet("/verwaltung/abrechnungen/{id:guid}/postbriefe.pdf", async (Guid id, IStatementDispatch dispatch, HttpContext context) =>
+        {
+            if (await dispatch.PostalLettersAsync(id, context.RequestAborted) is not { } pdf)
+            {
+                return Results.NotFound();
+            }
+
+            context.Response.Headers.CacheControl = "private, no-store";
+            return Results.File(pdf, "application/pdf", "Betriebskostenabrechnungen Post.pdf");
+        }).RequireAuthorization(Policies.Finance);
         return endpoints;
     }
 }
