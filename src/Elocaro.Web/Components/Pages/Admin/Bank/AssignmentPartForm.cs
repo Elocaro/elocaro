@@ -1,4 +1,5 @@
 using Elocaro.Application.Bank;
+using Elocaro.Domain.Receipts;
 
 namespace Elocaro.Web.Components.Pages.Admin.Bank;
 
@@ -67,19 +68,84 @@ public sealed class AssignmentPartForm
             : "Forderung: " + (options.Charges.FirstOrDefault(c => $"C:{c.Id}" == key)?.Text ?? "");
     }
 
+    /// <summary>The part only pays a recorded receipt, whose costs are booked already.</summary>
+    public bool PaysReceipt => ReceiptId is not null && string.IsNullOrWhiteSpace(CostType) && PropertyId is null;
+
+    /// <summary>All costs of the chosen receipt are booked already.</summary>
+    public bool OnlyPayable(AssignmentOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        return ReceiptId is not null && options.Receipts.Any(r => r.Id == ReceiptId && r.FullyAllocated);
+    }
+
+    /// <summary>A receipt whose costs are booked can only be paid: cost fields filled in before must not travel along.</summary>
+    public void ReceiptChosen(AssignmentOptions options)
+    {
+        if (!OnlyPayable(options))
+        {
+            return;
+        }
+
+        CostType = null;
+        PropertyId = null;
+        UnitId = null;
+        From = null;
+        To = null;
+        Allocable = null;
+    }
+
+    public static string ReceiptText(AssignmentOptions options, Guid? id)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        return options.Receipts.FirstOrDefault(r => r.Id == id)?.Text ?? "";
+    }
+
+    /// <summary>Where the part goes, for the list of parts.</summary>
+    public string Text(AssignmentOptions options, bool income)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        if (!string.IsNullOrEmpty(Target))
+        {
+            return TargetText(options, Target);
+        }
+
+        var costs = string.Join(" · ", new[] { CostTypeText(CostType), options.Properties.FirstOrDefault(o => o.Id == PropertyId)?.Name }.Where(text => !string.IsNullOrEmpty(text)));
+        if (income)
+        {
+            return string.IsNullOrWhiteSpace(CostType) ? "Nach Verrechnungsreihenfolge" : "Kostenerstattung (Gutschrift): " + costs;
+        }
+
+        if (ReversedPaymentId is { } reversed)
+        {
+            return "Rücklastschrift: " + (options.ReversiblePayments.FirstOrDefault(p => p.Id == reversed)?.Text ?? "");
+        }
+
+        if (LoanId is { } loan)
+        {
+            return "Darlehensrate: " + (options.Loans.FirstOrDefault(l => l.Id == loan)?.Text ?? "");
+        }
+
+        return PaysReceipt ? "Rechnung bezahlt: " + ReceiptText(options, ReceiptId) : costs;
+    }
+
+    private static string CostTypeText(string? key) =>
+        CostTypes.All.FirstOrDefault(k => k.Key == key) is { } kind
+            ? kind.Allocable ? $"{kind.BetrKvNumber}. {kind.Name}" : $"{kind.Name} (nicht umlagefähig)"
+            : "";
+
     public AssignmentPartForm Copy() => (AssignmentPartForm)MemberwiseClone();
 
     /// <summary>Checks the required target of a part before it is added (the service checks again).</summary>
     public Application.Common.Result Validate(bool income)
     {
-        if (ReversedPaymentId is not null || LoanId is not null || !string.IsNullOrEmpty(Target) || (!string.IsNullOrWhiteSpace(CostType) && PropertyId is not null))
+        if (ReversedPaymentId is not null || LoanId is not null || !string.IsNullOrEmpty(Target) || PaysReceipt || (!string.IsNullOrWhiteSpace(CostType) && PropertyId is not null))
         {
             return new Application.Common.Result(true, []);
         }
 
         return Application.Common.Result.Failed(income
             ? "Bitte ein Mietverhältnis oder eine Forderung wählen, oder für eine Kostenerstattung Kostenart und Objekt angeben."
-            : "Bitte Kostenart und Objekt wählen, eine Rücklastschrift oder ein Darlehen zuordnen, oder einen Mieter für die Auszahlung wählen.");
+            : "Bitte Kostenart und Objekt oder einen vorhandenen Beleg wählen, eine Rücklastschrift oder ein Darlehen zuordnen, oder einen Mieter für die Auszahlung wählen.");
     }
 
     public AssignmentPartInput ToInput()

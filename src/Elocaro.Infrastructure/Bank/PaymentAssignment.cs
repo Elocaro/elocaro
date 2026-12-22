@@ -162,6 +162,8 @@ internal sealed class PaymentAssignment(ElocaroDbContext db, IDepositBooking dep
                 });
             case SuggestionKind.DebitReturn:
                 return await AssignAsync(transactionId, [new AssignmentPartInput { ReversedPaymentId = suggestion.PaymentId }], cancellationToken);
+            case SuggestionKind.Receipt:
+                return await AssignAsync(transactionId, [new AssignmentPartInput { ReceiptId = suggestion.ReceiptId }], cancellationToken);
             case SuggestionKind.Expense:
                 return await AssignAsync(transactionId,
                 [
@@ -209,14 +211,17 @@ internal sealed class PaymentAssignment(ElocaroDbContext db, IDepositBooking dep
                 .Where(b => receiptIds.Contains(b.Id)).ToDictionaryAsync(b => b.Id, cancellationToken);
             foreach (var assignment in assignments.Where(a => a.CostItemId is not null))
             {
-                if (receipts.TryGetValue(assignment.ReceiptId!.Value, out var receipt))
-                {
-                    receipt.RemoveCostItem(assignment.CostItemId!.Value);
-                    if (assignment.PaidOnSet && receipt.PaidOn == transaction.BookingDate)
-                    {
-                        receipt.PaidOn = null;
-                    }
-                }
+                receipts.GetValueOrDefault(assignment.ReceiptId!.Value)?.RemoveCostItem(assignment.CostItemId!.Value);
+            }
+
+            // Without one of its instalments a receipt is no longer paid, even if another transaction had set the date. A date entered by hand stays.
+            var paidBy = await (from a in db.Set<TransactionAssignment>().AsNoTracking()
+                                join t in db.Set<Transaction>() on a.TransactionId equals t.Id
+                                where a.PaidOnSet && a.ReceiptId != null && receiptIds.Contains(a.ReceiptId.Value)
+                                select new { ReceiptId = a.ReceiptId!.Value, t.BookingDate }).ToListAsync(cancellationToken);
+            foreach (var receipt in receipts.Values.Where(r => paidBy.Any(p => p.ReceiptId == r.Id && p.BookingDate == r.PaidOn)))
+            {
+                receipt.PaidOn = null;
             }
 
             // A receipt created only for this transaction disappears with it, unless files were added in the meantime.
@@ -255,10 +260,14 @@ internal sealed class PaymentAssignment(ElocaroDbContext db, IDepositBooking dep
             .Where(z => paymentIds.Contains(z.Id) || (z.DepositEntryId != null && depositIds.Contains(z.DepositEntryId.Value))).ToListAsync(cancellationToken);
         var itemIds = assignments.Where(a => a.CostItemId is not null).Select(a => a.CostItemId!.Value).ToList();
 
+        // Paying a receipt decides when its costs are exported, although the transaction did not create them.
+        var paidReceiptIds = assignments.Where(a => a.ReceiptId is not null && a.CostItemId is null).Select(a => a.ReceiptId!.Value).ToList();
+        var paidItemIds = await db.Set<CostItem>().AsNoTracking().Where(c => paidReceiptIds.Contains(c.ReceiptId)).Select(c => c.Id).ToListAsync(cancellationToken);
+
         // DATEV: the export keys are bound to the payment (and claim) or the cost item; after a new assignment they would be exported a second time.
         var keys = await db.Set<DatevExportedItem>().AsNoTracking().Select(k => k.SourceKey).ToListAsync(cancellationToken);
         var exported = payments.Count(z => keys.Any(k => k.StartsWith($"payment:{z.Id}:", StringComparison.Ordinal) || k.StartsWith($"return:{z.Id}:", StringComparison.Ordinal) || k == $"payout:{z.Id}"))
-            + itemIds.Count(id => keys.Contains($"cost:{id}"));
+            + itemIds.Concat(paidItemIds).Distinct().Count(id => keys.Contains($"cost:{id}"));
         if (exported > 0)
         {
             impact.Add($"{exported} Buchung(en) stehen schon in einem DATEV-Export. Ändert sich durch das Rückgängigmachen oder eine neue Zuordnung etwas, enthält der nächste Export des Zeitraums eine Stornobuchung und den neuen Stand.");
@@ -349,6 +358,11 @@ internal sealed class PaymentAssignment(ElocaroDbContext db, IDepositBooking dep
                     $"{(item.Allocable ? "umlagefähig" : "nicht umlagefähig")}, Zeitraum {item.BillingPeriod}",
                     $"/verwaltung/belege/{receipt.Id}", receipt.Files.Count == 0));
             }
+            else if (a.CostItemId is null && a.ReceiptId is { } paidId && receipts.TryGetValue(paidId, out var paid))
+            {
+                result.Add(new AssignmentView(a.Id, a.Amount, "Rechnung bezahlt", ReceiptText(paid),
+                    paid.IsFullyAllocated ? "Kosten stehen schon im Beleg" : "Kosten im Beleg noch nicht vollständig aufgeteilt", $"/verwaltung/belege/{paid.Id}", paid.Files.Count == 0));
+            }
             else if (a.LoanId is { } loanId && loans.TryGetValue(loanId, out var loan))
             {
                 var interest = a.LoanInterest ?? 0m;
@@ -380,6 +394,10 @@ internal sealed class PaymentAssignment(ElocaroDbContext db, IDepositBooking dep
                 .OrderByDescending(b => b.InvoiceDate).Take(300).ToListAsync(cancellationToken))
             .Select(b => new ReceiptOption(b.Id, $"{b.SupplierName ?? "Beleg"} · {Money(b.Gross)} vom {b.InvoiceDate.ToString("dd.MM.yyyy", German)} · offen {Money(b.Gross - b.Allocated)}", b.Gross - b.Allocated))
             .ToList();
+        // Fully distributed receipts can still be paid; they are limited on their own, the unpaid ones first.
+        receipts.AddRange((await UnpaidReceipts().Where(r => r.Receipt.Gross == r.Allocated)
+                .OrderBy(r => r.Receipt.PaidOn != null).ThenByDescending(r => r.Receipt.InvoiceDate).Take(300).ToListAsync(cancellationToken))
+            .Select(r => new ReceiptOption(r.Receipt.Id, $"{ReceiptText(r.Receipt)} · nur bezahlen, offen {Money(r.Receipt.Gross + r.Linked)}", r.Receipt.Gross + r.Linked, true)));
         var loanOptions = await (from d in db.Set<Loan>().AsNoTracking()
                                  join o in db.Set<Property>().AsNoTracking() on d.PropertyId equals o.Id
                                  orderby o.Name, d.Bank
@@ -564,6 +582,7 @@ internal sealed class PaymentAssignment(ElocaroDbContext db, IDepositBooking dep
         }
 
         var existing = new Dictionary<Guid, Receipt>();
+        var linked = new Dictionary<Guid, decimal>();
         Receipt? created = null;
         foreach (var (index, part, amount) in costs)
         {
@@ -578,9 +597,25 @@ internal sealed class PaymentAssignment(ElocaroDbContext db, IDepositBooking dep
                         found = await db.Set<Receipt>().Include(b => b.Items).Include(b => b.Files).AsSplitQuery().SingleOrDefaultAsync(b => b.Id == receiptId, cancellationToken)
                             ?? throw new RuleViolationException("Der gewählte Beleg wurde nicht gefunden.");
                         existing[receiptId] = found;
+                        linked[receiptId] = -await db.Set<TransactionAssignment>().Where(a => a.ReceiptId == receiptId).SumAsync(a => a.Amount, cancellationToken);
                     }
 
                     receipt = found;
+                    if (part.IsReceiptPayment)
+                    {
+                        var open = receipt.Gross - linked[receiptId];
+                        if (amount <= 0 || receipt.Gross <= 0)
+                        {
+                            throw new RuleViolationException("Nur ein Ausgang kann eine Rechnung bezahlen. Für eine Gutschrift bitte Kostenart und Objekt wählen.");
+                        }
+
+                        if (amount > open)
+                        {
+                            throw new RuleViolationException($"Der Betrag übersteigt die Rechnung: Offen sind noch {Money(open)}.");
+                        }
+                    }
+
+                    linked[receiptId] += amount;
                 }
                 else
                 {
@@ -596,15 +631,16 @@ internal sealed class PaymentAssignment(ElocaroDbContext db, IDepositBooking dep
                     isNew = true;
                 }
 
-                var item = await AddCostItemAsync(receipt, part, amount, transaction, cancellationToken);
-                // Instalments: the receipt counts as paid only when the cost items cover the whole gross amount.
-                var paidOnSet = !isNew && receipt.PaidOn is null && receipt.IsFullyAllocated;
+                var item = part.IsReceiptPayment ? null : await AddCostItemAsync(receipt, part, amount, transaction, cancellationToken);
+                // Instalments: the receipt counts as paid only when the transactions, or the cost items booked with them, cover the whole gross amount.
+                var covered = (item is not null && receipt.IsFullyAllocated) || linked.GetValueOrDefault(receipt.Id) == receipt.Gross;
+                var paidOnSet = !isNew && receipt.PaidOn is null && covered;
                 if (paidOnSet)
                 {
                     receipt.PaidOn = transaction.BookingDate;
                 }
 
-                db.Add(new TransactionAssignment(transaction.Id, -amount) { ReceiptId = receipt.Id, CostItemId = item.Id, ReceiptCreated = isNew, PaidOnSet = paidOnSet });
+                db.Add(new TransactionAssignment(transaction.Id, -amount) { ReceiptId = receipt.Id, CostItemId = item?.Id, ReceiptCreated = isNew, PaidOnSet = paidOnSet });
             }
             catch (RuleViolationException ex) when (costs.Count > 1 || index > 0)
             {
@@ -677,6 +713,8 @@ internal sealed class PaymentAssignment(ElocaroDbContext db, IDepositBooking dep
                 return new SuggestionView(s.Kind, s.Score, s.Confidence, s.Reasons, "Ignorieren (privat)", []);
             case SuggestionKind.DebitReturn:
                 return new SuggestionView(s.Kind, s.Score, s.Confidence, s.Reasons, "Rücklastschrift: " + context.Leases.GetValueOrDefault(s.LeaseId ?? Guid.Empty, "?"), []);
+            case SuggestionKind.Receipt:
+                return new SuggestionView(s.Kind, s.Score, s.Confidence, s.Reasons, "Rechnung bezahlt: " + (context.Match.Receipts?.FirstOrDefault(r => r.ReceiptId == s.ReceiptId)?.Text ?? "?"), []);
             case SuggestionKind.Expense:
                 var costType = CostTypes.Find(s.CostType ?? "")?.Name ?? s.CostType ?? "?";
                 var property = s.PropertyId is { } p ? context.Properties.GetValueOrDefault(p, "?") : "Objekt noch wählen";
@@ -704,7 +742,29 @@ internal sealed class PaymentAssignment(ElocaroDbContext db, IDepositBooking dep
         var returnable = (await db.Set<Payment>().AsNoTracking().Where(z => z.Amount > 0 && z.Origin != PaymentOrigin.Deposit && z.ReversesPaymentId == null && !db.Set<Payment>().Any(r => r.ReversesPaymentId == z.Id))
                 .OrderByDescending(z => z.Date).Take(500).ToListAsync(cancellationToken))
             .Select(z => new ReversiblePayment(z.Id, z.LeaseId, z.Amount, z.Date)).ToList();
-        return new AssignmentContext(new MatchContext(rules, data.Candidates, history, returnable), data.Descriptions, defaults, properties);
+        return new AssignmentContext(new MatchContext(rules, data.Candidates, history, returnable, await OpenReceiptsAsync(cancellationToken)), data.Descriptions, defaults, properties);
+    }
+
+    /// <summary>Invoices whose amount is not covered by transactions; <c>Linked</c> is the (negative) sum of the transactions assigned so far.</summary>
+    private IQueryable<ReceiptPayments> UnpaidReceipts() =>
+        db.Set<Receipt>().AsNoTracking().Where(r => r.Gross > 0)
+            .Select(r => new ReceiptPayments { Receipt = r, Allocated = r.Items.Sum(i => i.Amount), Linked = db.Set<TransactionAssignment>().Where(a => a.ReceiptId == r.Id).Sum(a => a.Amount) })
+            .Where(r => r.Receipt.Gross + r.Linked > 0);
+
+    /// <summary>Receipts a transaction can pay, including those with a payment date entered by hand but without a transaction.</summary>
+    private async Task<List<OpenReceipt>> OpenReceiptsAsync(CancellationToken cancellationToken)
+    {
+        var open = await UnpaidReceipts().OrderBy(r => r.Receipt.PaidOn != null).ThenByDescending(r => r.Receipt.InvoiceDate).Take(1000).ToListAsync(cancellationToken);
+        var supplierIds = open.Where(r => r.Receipt.SupplierId != null).Select(r => r.Receipt.SupplierId!.Value).Distinct().ToList();
+        var suppliers = await db.Set<Person>().AsNoTracking().Include(p => p.BankDetails).Where(p => supplierIds.Contains(p.Id)).ToDictionaryAsync(p => p.Id, cancellationToken);
+        return open.Select(r =>
+        {
+            var supplier = suppliers.GetValueOrDefault(r.Receipt.SupplierId ?? Guid.Empty);
+            return new OpenReceipt(r.Receipt.Id, ReceiptText(r.Receipt) + (r.Allocated == r.Receipt.Gross ? "" : " (Kosten danach im Beleg aufteilen)"),
+                new[] { r.Receipt.SupplierName, supplier?.Company, supplier?.LastName }.OfType<string>().ToList(),
+                supplier?.BankDetails.Select(b => b.Iban).ToList() ?? [],
+                r.Receipt.InvoiceNumber, r.Receipt.InvoiceDate, r.Receipt.Gross + r.Linked, r.Receipt.PaidOn);
+        }).ToList();
     }
 
     private async Task<LeaseData> LoadLeasesAsync(CancellationToken cancellationToken)
@@ -760,7 +820,19 @@ internal sealed class PaymentAssignment(ElocaroDbContext db, IDepositBooking dep
         new(u.Id, u.BankAccountId, u.BookingDate, u.ValueDate, u.Amount, u.CounterpartyName, u.CounterpartyIban, u.Purpose, u.BookingText,
             u.EndToEndId, u.MandateReference, u.CreditorId, u.Status, u.Note);
 
+    private static string ReceiptText(Receipt receipt) =>
+        $"{receipt.SupplierName ?? "Beleg"}{(string.IsNullOrWhiteSpace(receipt.InvoiceNumber) ? "" : $" · {receipt.InvoiceNumber}")} · {Money(receipt.Gross)} vom {receipt.InvoiceDate.ToString("dd.MM.yyyy", German)}";
+
     private static string Money(decimal amount) => amount.ToString("N2", German) + " €";
+
+    private sealed class ReceiptPayments
+    {
+        public required Receipt Receipt { get; init; }
+
+        public decimal Allocated { get; init; }
+
+        public decimal Linked { get; init; }
+    }
 
     private sealed record LeaseData(List<LeaseCandidate> Candidates, Dictionary<Guid, string> Descriptions, Dictionary<Guid, List<OpenCharge>> OpenCharges);
 

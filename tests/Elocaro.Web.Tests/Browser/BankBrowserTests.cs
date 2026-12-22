@@ -5,6 +5,7 @@ using Elocaro.Application.People;
 using Elocaro.Application.Properties;
 using Elocaro.Domain.Bank;
 using Elocaro.Domain.Common;
+using Elocaro.Domain.Receipts;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Playwright;
 
@@ -262,6 +263,36 @@ public class BankBrowserTests(PostgresFixture postgres) : BrowserTestBasis(postg
             await ExpectSnackbarAsync(page, "Der Umsatz wurde zugeordnet.");
             await Assertions.Expect(page.Locator("table.data-table").First).ToContainTextAsync("Wasserversorgung");
             await Assertions.Expect(page.Locator("table.data-table").First).ToContainTextAsync("100,17 €");
+        });
+    }
+
+    [Fact]
+    public async Task A_recorded_receipt_is_chosen_for_an_expense_and_needs_no_cost_type()
+    {
+        var (property, account) = await SetupAsync();
+        await App.WithDbAsync(async db =>
+        {
+            var receipt = new Receipt(new DateOnly(2026, 3, 1), 300.50m) { SupplierName = "Dachdecker Roth" };
+            receipt.AddCostItem("betrkv-02", 300.50m, property, Period.CalendarYear(2026));
+            db.Add(receipt);
+            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        });
+        var id = await TransactionAsync(account, new DateOnly(2026, 3, 5), -300.50m, "Unbekannt", null, "Zahlung");
+        var page = await OpenAsync($"/verwaltung/bank/umsaetze/{id}/zuordnen");
+
+        await WithScreenshotOnFailureAsync(page, async () =>
+        {
+            var dialog = page.Locator(".mud-dialog");
+            await page.GetByRole(AriaRole.Button, new() { Name = "Teil hinzufügen" }).ClickAsync();
+            await SelectAsync(page, "Kostenart", "2. Wasserversorgung", dialog);
+            await SelectAsync(page, "Beleg", "Dachdecker Roth · 300,50 € vom 01.03.2026 · nur bezahlen, offen 300,50 €", dialog);
+            await Assertions.Expect(dialog).ToContainTextAsync("Die Kosten dieses Belegs sind schon gebucht.");
+            await Assertions.Expect(dialog.GetByLabel("Leistungszeitraum von")).ToHaveCountAsync(0);
+            await dialog.GetByRole(AriaRole.Button, new() { Name = "Übernehmen" }).ClickAsync();
+            await Assertions.Expect(page.Locator("#assignment-parts")).ToContainTextAsync("Rechnung bezahlt: Dachdecker Roth");
+            await page.GetByRole(AriaRole.Button, new() { Name = "Zuordnen", Exact = true }).ClickAsync();
+            await ExpectSnackbarAsync(page, "Der Umsatz wurde zugeordnet.");
+            await Assertions.Expect(page.Locator("table.data-table").First).ToContainTextAsync("Rechnung bezahlt");
         });
     }
 

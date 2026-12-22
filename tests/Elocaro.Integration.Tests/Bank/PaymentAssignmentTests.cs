@@ -5,6 +5,7 @@ using Elocaro.Application.Datev;
 using Elocaro.Application.Files;
 using Elocaro.Application.Finance;
 using Elocaro.Application.Leases;
+using Elocaro.Application.Payments;
 using Elocaro.Application.People;
 using Elocaro.Application.Properties;
 using Elocaro.Application.Receipts;
@@ -615,7 +616,7 @@ public class PaymentAssignmentTests(PostgresFixture postgres) : IAsyncLifetime
 
         var options = await WithAsync<IPaymentAssignment, AssignmentOptions>(a => a.OptionsAsync(Ct));
 
-        Assert.Equal("Alter offener Beleg", Assert.Single(options.Receipts).Text.Split(" · ")[0]);
+        Assert.Contains(options.Receipts, r => !r.FullyAllocated && r.Text.StartsWith("Alter offener Beleg", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -652,6 +653,93 @@ public class PaymentAssignmentTests(PostgresFixture postgres) : IAsyncLifetime
         var impact = await WithAsync<IPaymentAssignment, IReadOnlyList<string>>(a => a.UnassignImpactAsync(id, Ct));
         Assert.Contains("DATEV", Assert.Single(impact), StringComparison.Ordinal);
     }
+
+    [Fact]
+    public async Task Paying_a_recorded_receipt_marks_it_as_paid_without_counting_the_costs_twice_and_undo_reverts_it()
+    {
+        var receipt = await SplitReceiptAsync(595m, "R-2026-117");
+        var id = await TransactionAsync(new DateOnly(2026, 4, 7), -595m, "Schmidt Heizung", SupplierIban, "Rechnung R-2026-117");
+
+        var suggestion = Assert.Single(await WithAsync<IPaymentAssignment, IReadOnlyList<InboxRow>>(a => a.InboxAsync(null, Ct)), r => r.Transaction.Id == id).Suggestion!;
+        Assert.StartsWith("Rechnung bezahlt", suggestion.Target, StringComparison.Ordinal);
+        Validate(await WithAsync<IPaymentAssignment, Result>(a => a.AcceptAsync(id, 0, Ct)));
+
+        var (count, costs) = await ReceiptTotalsAsync();
+        Assert.Equal((1, 595m), (count, costs));
+        Assert.Equal(new DateOnly(2026, 4, 7), await PaidOnAsync(receipt));
+        Assert.DoesNotContain(await WithAsync<IPaymentOrders, IReadOnlyList<PaymentCandidate>>(o => o.CandidatesAsync(Ct)), c => c.Key == $"receipt:{receipt}");
+        var view = Assert.Single(await WithAsync<IPaymentAssignment, IReadOnlyList<AssignmentView>>(a => a.AssignmentsAsync(id, Ct)));
+        Assert.Equal(("Rechnung bezahlt", $"/verwaltung/belege/{receipt}"), (view.Kind, view.Link));
+        Assert.DoesNotContain((await WithAsync<IPaymentAssignment, AssignmentOptions>(a => a.OptionsAsync(Ct))).Receipts, r => r.Id == receipt);
+
+        Validate(await WithAsync<IPaymentAssignment, Result>(a => a.UnassignAsync(id, Ct)));
+
+        Assert.Equal((1, 595m), await ReceiptTotalsAsync());
+        Assert.Null(await PaidOnAsync(receipt));
+        Assert.Contains(await WithAsync<IPaymentOrders, IReadOnlyList<PaymentCandidate>>(o => o.CandidatesAsync(Ct)), c => c.Key == $"receipt:{receipt}");
+    }
+
+    [Fact]
+    public async Task Instalments_on_a_split_receipt_mark_it_as_paid_with_the_last_one_and_never_exceed_the_invoice()
+    {
+        var receipt = await SplitReceiptAsync(1000m, "R-9");
+        var first = await TransactionAsync(new DateOnly(2026, 4, 1), -400m, "Schmidt Heizung", SupplierIban, "Rate 1");
+        var tooMuch = await TransactionAsync(new DateOnly(2026, 4, 2), -700m, "Schmidt Heizung", SupplierIban, "Rate 2");
+        var second = await TransactionAsync(new DateOnly(2026, 4, 5), -600m, "Schmidt Heizung", SupplierIban, "Rate 2");
+        var option = Assert.Single((await WithAsync<IPaymentAssignment, AssignmentOptions>(a => a.OptionsAsync(Ct))).Receipts, r => r.Id == receipt);
+        Assert.Equal((1000m, true), (option.Open, option.FullyAllocated));
+
+        Validate(await PayAsync(first, receipt));
+        Assert.Null(await PaidOnAsync(receipt));
+        Assert.Contains("600,00 €", Assert.Single((await PayAsync(tooMuch, receipt)).Errors), StringComparison.Ordinal);
+        Validate(await PayAsync(second, receipt));
+        Assert.Equal(new DateOnly(2026, 4, 5), await PaidOnAsync(receipt));
+
+        // Without the first instalment the receipt is no longer paid, although the last one had set the date.
+        Validate(await WithAsync<IPaymentAssignment, Result>(a => a.UnassignAsync(first, Ct)));
+        Assert.Null(await PaidOnAsync(receipt));
+        Assert.Equal((1, 1000m), await ReceiptTotalsAsync());
+    }
+
+    [Fact]
+    public async Task Paying_a_receipt_that_is_not_split_yet_says_that_its_costs_are_missing()
+    {
+        await using (var scope = environment.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ElocaroDbContext>();
+            db.Add(new Receipt(new DateOnly(2026, 3, 20), 80m) { SupplierName = "Schmidt Heizung GmbH" });
+            await db.SaveChangesAsync(Ct);
+        }
+
+        var id = await TransactionAsync(new DateOnly(2026, 4, 7), -80m, "Schmidt Heizung", null, "Wartung");
+        var proposal = (await WithAsync<IPaymentAssignment, AssignmentProposal?>(a => a.ProposalAsync(id, Ct)))!;
+        Assert.Contains("Kosten danach im Beleg aufteilen", proposal.Suggestions[0].Target, StringComparison.Ordinal);
+        Validate(await WithAsync<IPaymentAssignment, Result>(a => a.AcceptAsync(id, 0, Ct)));
+
+        Assert.Contains("noch nicht vollständig aufgeteilt", Assert.Single(await WithAsync<IPaymentAssignment, IReadOnlyList<AssignmentView>>(a => a.AssignmentsAsync(id, Ct))).Detail, StringComparison.Ordinal);
+        Assert.Equal((1, 0m), await ReceiptTotalsAsync());
+    }
+
+    private Task<Result> PayAsync(Guid transaction, Guid receipt) =>
+        WithAsync<IPaymentAssignment, Result>(a => a.AssignAsync(transaction, [new AssignmentPartInput { ReceiptId = receipt }], Ct));
+
+    private async Task<Guid> SplitReceiptAsync(decimal gross, string number)
+    {
+        var supplier = Validate(await WithAsync<IPersonService, Result>(p => p.CreateAsync(new PersonInput { LastName = "Schmidt Heizung", Company = "Schmidt Heizung GmbH" }, null, Ct)));
+        Validate(await WithAsync<IPersonService, Result>(p => p.AddBankDetailsAsync(supplier, new BankDetailsInput { Iban = SupplierIban }, Ct)));
+        await using var scope = environment.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ElocaroDbContext>();
+        var receipt = new Receipt(new DateOnly(2026, 3, 20), gross) { SupplierId = supplier, SupplierName = "Schmidt Heizung GmbH", InvoiceNumber = number };
+        receipt.AddCostItem("betrkv-02", gross, house, Period.CalendarYear(2026));
+        db.Add(receipt);
+        await db.SaveChangesAsync(Ct);
+        return receipt.Id;
+    }
+
+    private async Task<DateOnly?> PaidOnAsync(Guid receipt) => (await WithAsync<IReceiptService, ReceiptDetails?>(r => r.GetAsync(receipt, Ct)))!.Data.PaidOn;
+
+    private Task<(int Receipts, decimal Costs)> ReceiptTotalsAsync() =>
+        WithAsync<ElocaroDbContext, (int, decimal)>(async db => (await db.Set<Receipt>().CountAsync(Ct), await db.Set<CostItem>().SumAsync(c => c.Amount, Ct)));
 
     private async Task<Guid> TransactionAsync(DateOnly date, decimal amount, string? name, string? iban, string purpose)
     {

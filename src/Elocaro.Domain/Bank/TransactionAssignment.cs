@@ -28,6 +28,7 @@ public sealed class TransactionAssignment : Entity
 
     public Guid? ReceiptId { get; set; }
 
+    /// <summary>Empty with a <see cref="ReceiptId"/>: the part only pays the receipt, its costs were booked before.</summary>
     public Guid? CostItemId { get; set; }
 
     /// <summary>The part is a payment of the deposit (inflow) or its repayment (outflow).</summary>

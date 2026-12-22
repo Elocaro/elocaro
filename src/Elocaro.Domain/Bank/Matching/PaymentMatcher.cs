@@ -36,7 +36,18 @@ public sealed record ExpenseHistory(string? CounterpartyIban, string? Counterpar
 /// <summary>An incoming payment of a lease that a returned direct debit could take back (not yet cancelled).</summary>
 public sealed record ReversiblePayment(Guid PaymentId, Guid LeaseId, decimal Amount, DateOnly Date);
 
-public sealed record MatchContext(IReadOnlyList<MatchRule> Rules, IReadOnlyList<LeaseCandidate> Leases, IReadOnlyList<ExpenseHistory> History, IReadOnlyList<ReversiblePayment>? Returnable = null);
+/// <summary>A recorded receipt that no transaction has paid in full yet.</summary>
+/// <param name="Suppliers">Known names of the supplier (company, person, name on the receipt).</param>
+/// <param name="Remaining">Invoice amount minus the transactions already assigned to it.</param>
+/// <param name="PaidOn">Payment date entered by hand: only a transaction around this day can be that payment.</param>
+public sealed record OpenReceipt(Guid ReceiptId, string Text, IReadOnlyList<string> Suppliers, IReadOnlyList<string> Ibans, string? InvoiceNumber, DateOnly InvoiceDate, decimal Remaining, DateOnly? PaidOn = null);
+
+public sealed record MatchContext(
+    IReadOnlyList<MatchRule> Rules,
+    IReadOnlyList<LeaseCandidate> Leases,
+    IReadOnlyList<ExpenseHistory> History,
+    IReadOnlyList<ReversiblePayment>? Returnable = null,
+    IReadOnlyList<OpenReceipt>? Receipts = null);
 
 public enum SuggestionKind
 {
@@ -46,6 +57,9 @@ public enum SuggestionKind
 
     /// <summary>The bank returned a direct debit: the transaction takes back <see cref="MatchSuggestion.PaymentId"/>.</summary>
     DebitReturn = 3,
+
+    /// <summary>The transaction pays the recorded receipt <see cref="MatchSuggestion.ReceiptId"/>; its costs are already booked.</summary>
+    Receipt = 4,
 }
 
 /// <summary>Part of an incoming payment; with <see cref="ChargeId"/> the part settles exactly this charge, otherwise the allocation order decides.</summary>
@@ -64,6 +78,9 @@ public sealed record MatchSuggestion(SuggestionKind Kind, int Score, IReadOnlyLi
     /// <summary>Returned direct debit: the payment it cancels.</summary>
     public Guid? PaymentId { get; init; }
 
+    /// <summary>The recorded receipt the transaction pays.</summary>
+    public Guid? ReceiptId { get; init; }
+
     public string? CostType { get; init; }
 
     public Guid? PropertyId { get; init; }
@@ -78,7 +95,8 @@ public sealed record MatchSuggestion(SuggestionKind Kind, int Score, IReadOnlyLi
 /// <summary>
 /// Matching engine: ranks assignment suggestions for a bank transaction. User rules apply first (score 100), then for
 /// income the leases are scored by counter IBAN, name, amount and purpose; for expenses earlier assignments of the
-/// same payee are used. Pure logic without any dependency on persistence.
+/// same payee are used. A recorded receipt the transaction pays comes before an expense rule, otherwise its costs would be
+/// booked a second time. Pure logic without any dependency on persistence.
 /// </summary>
 public static class PaymentMatcher
 {
@@ -117,8 +135,10 @@ public static class PaymentMatcher
         }
         else if (transaction.Amount < 0)
         {
-            result.AddRange(ReturnedDebits(transaction, context));
-            if (fromRule is null && result.Count == 0 && FromHistory(transaction, context.History) is { } history)
+            var returned = ReturnedDebits(transaction, context).ToList();
+            result.AddRange(returned);
+            result.InsertRange(fromRule is { Kind: not SuggestionKind.Expense } ? 1 : 0, PaidReceipts(transaction, context.Receipts ?? []));
+            if (fromRule is null && returned.Count == 0 && FromHistory(transaction, context.History) is { } history)
             {
                 result.Add(history);
             }
@@ -188,6 +208,81 @@ public static class PaymentMatcher
             .Where(s => s.Score >= MinimumScore)
             .OrderByDescending(s => s.Score).ThenBy(s => s.PaymentId)
             .Take(2);
+    }
+
+    private static readonly HashSet<string> LegalForms = ["gmbh", "mbh", "ag", "kg", "co", "ug", "eg", "ev", "gbr", "ohg", "se", "und"];
+
+    /// <summary>
+    /// Recorded receipts the outflow may pay. The amount alone is never enough: the invoice number, the IBAN or the name of the supplier has to fit
+    /// as well. A smaller amount (instalment) needs the invoice number.
+    /// </summary>
+    private static List<MatchSuggestion> PaidReceipts(MatchInput transaction, IReadOnlyList<OpenReceipt> receipts)
+    {
+        var amount = -transaction.Amount;
+        var purpose = Compact(transaction.Purpose);
+        var iban = Common.Iban.Compact(transaction.CounterpartyIban ?? "");
+        var payee = NameTokens(transaction.CounterpartyName);
+        var result = new List<(MatchSuggestion Suggestion, int Distance)>();
+        foreach (var receipt in receipts.Where(r => r.Remaining >= amount && (r.PaidOn is not { } paid || Math.Abs(paid.DayNumber - transaction.BookingDate.DayNumber) <= 14)))
+        {
+            var number = Compact(receipt.InvoiceNumber);
+            var numberMatches = number.Length >= 5 && purpose.Contains(number, StringComparison.Ordinal);
+            var ibanMatches = iban.Length > 0 && receipt.Ibans.Any(i => Common.Iban.Compact(i) == iban);
+            var nameMatches = receipt.Suppliers.Select(NameTokens).Any(supplier => SameName(supplier, payee));
+            var exact = receipt.Remaining == amount;
+            if (exact ? !(numberMatches || ibanMatches || nameMatches) : !numberMatches)
+            {
+                continue;
+            }
+
+            var score = exact ? 40 : 10;
+            var reasons = new List<string>
+            {
+                exact ? "Betrag entspricht der offenen Rechnung" : $"Teilbetrag, offen bleiben {(receipt.Remaining - amount).ToString("N2", CultureInfo.GetCultureInfo("de-DE"))} €",
+            };
+            if (numberMatches)
+            {
+                score += 35;
+                reasons.Add($"Rechnungsnummer {receipt.InvoiceNumber} im Verwendungszweck");
+            }
+
+            if (ibanMatches)
+            {
+                score += 30;
+                reasons.Add("Gegen-IBAN gehört zum Lieferanten");
+            }
+            else if (nameMatches)
+            {
+                score += 20;
+                reasons.Add("Name des Lieferanten passt");
+            }
+
+            var days = transaction.BookingDate.DayNumber - receipt.InvoiceDate.DayNumber;
+            var near = days is >= -10 and <= 120;
+            score += near ? 5 : -15;
+            if (!near)
+            {
+                reasons.Add($"Rechnungsdatum {receipt.InvoiceDate.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture)} liegt weit vom Umsatz entfernt");
+            }
+
+            if (score >= MinimumScore)
+            {
+                result.Add((new MatchSuggestion(SuggestionKind.Receipt, Math.Min(score, 100), reasons) { ReceiptId = receipt.ReceiptId }, Math.Abs(days)));
+            }
+        }
+
+        return result.OrderByDescending(r => r.Suggestion.Score).ThenBy(r => r.Distance).ThenBy(r => r.Suggestion.ReceiptId).Take(3).Select(r => r.Suggestion).ToList();
+    }
+
+    private static string Compact(string? text) => TextMatching.Normalize(text).Replace(" ", "", StringComparison.Ordinal);
+
+    private static List<string> NameTokens(string? name) => TextMatching.Tokens(name).Where(t => t.Length > 1 && !LegalForms.Contains(t)).ToList();
+
+    /// <summary>All words of the shorter name appear in the other one ("Schmidt Heizung" / "Schmidt Heizung GmbH").</summary>
+    private static bool SameName(List<string> a, List<string> b)
+    {
+        var (few, many) = a.Count <= b.Count ? (a, b) : (b, a);
+        return few.Count > 0 && few.All(x => many.Any(y => TextMatching.TokenMatches(x, y)));
     }
 
     private static MatchSuggestion? FromRule(MatchRule rule, MatchInput transaction, MatchContext context, IReadOnlyList<DateOnly> months)

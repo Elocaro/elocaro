@@ -8,7 +8,7 @@ namespace Elocaro.Application.Bank;
 
 /// <summary>
 /// Assignment of bank transactions: income to the tenant account (payment, optionally on specific charges), expenses to
-/// cost items of a receipt, returned direct debits to the payment they cancel. Suggestions come from user rules and the matching engine; every assignment can be undone.
+/// cost items of a receipt or to a recorded receipt they pay, returned direct debits to the payment they cancel. Suggestions come from user rules and the matching engine; every assignment can be undone.
 /// </summary>
 public interface IPaymentAssignment
 {
@@ -89,7 +89,10 @@ public sealed class AssignmentPartInput
     /// <summary>Empty = according to the cost type.</summary>
     public bool? Allocable { get; set; }
 
-    /// <summary>Existing receipt to add the cost item to; empty = a receipt is created for the transaction.</summary>
+    /// <summary>
+    /// Existing receipt; empty = a receipt is created for the transaction. With a cost type the part is added to it as a cost item, without
+    /// one (and without a property) the part only pays the receipt, whose costs are booked already.
+    /// </summary>
     public Guid? ReceiptId { get; set; }
 
     /// <summary>Instalment of this loan (outflows only); the interest share is taken from the repayment plan unless <see cref="LoanInterest"/> is given.</summary>
@@ -114,6 +117,9 @@ public sealed class AssignmentPartInput
     public bool IsLoan => LoanId is not null;
 
     public bool IsCost => !string.IsNullOrWhiteSpace(CostType) || PropertyId is not null || ReceiptId is not null;
+
+    /// <summary>The part pays a recorded receipt and books no costs.</summary>
+    public bool IsReceiptPayment => ReceiptId is not null && string.IsNullOrWhiteSpace(CostType) && PropertyId is null;
 
     public bool IsEmpty => Amount is null && ReversedPaymentId is null && ReturnFee is null && LeaseId is null && ChargeId is null && DepositLeaseId is null && !IsCost && !IsLoan && LoanInterest is null && From is null && To is null && UnitId is null && Allocable is null && string.IsNullOrWhiteSpace(Note);
 }
@@ -164,7 +170,9 @@ public sealed record ReversiblePaymentOption(Guid Id, Guid LeaseId, string Text,
 
 public sealed record ChargeOption(Guid Id, Guid LeaseId, string Text, decimal Open);
 
-public sealed record ReceiptOption(Guid Id, string Text, decimal Open);
+/// <param name="Open">Amount not yet split into cost items; for a fully allocated receipt the amount not yet paid by a transaction.</param>
+/// <param name="FullyAllocated">All costs are booked: the receipt can only be paid.</param>
+public sealed record ReceiptOption(Guid Id, string Text, decimal Open, bool FullyAllocated = false);
 
 public sealed class MatchRuleInput
 {

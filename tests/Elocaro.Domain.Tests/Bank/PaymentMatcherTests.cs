@@ -37,6 +37,39 @@ public class PaymentMatcherTests
         Assert.Empty(PaymentMatcher.Suggest(new MatchInput(new DateOnly(2026, 3, 8), -770m, "Anna Schmidt", IbanA, "Rückzahlung Kaution"), context));
     }
 
+    [Theory]
+    [InlineData(-595, "Schmidt Heizung", IbanB, "RE 2026/117 Wartung", 100)] // number, IBAN and amount
+    [InlineData(-595, null, null, "Rechnung RE-2026-117", 80)] // number and amount
+    [InlineData(-595, "SCHMIDT HEIZUNG", null, "Wartung", 65)] // name and amount
+    [InlineData(-200, "Schmidt Heizung", IbanB, "1. Rate RE-2026-117", 80)] // instalment with the number
+    [InlineData(-200, "Schmidt Heizung", IbanB, "1. Rate", null)] // instalment without the number
+    [InlineData(-595, "Baumarkt", IbanA, "Einkauf", null)] // amount alone
+    [InlineData(-600, "Schmidt Heizung", IbanB, "RE-2026-117", null)] // more than the invoice
+    public void A_recorded_receipt_is_recognized_by_more_than_its_amount(int amount, string? name, string? iban, string purpose, int? score)
+    {
+        var receipt = new OpenReceipt(Guid.NewGuid(), "Schmidt", ["Schmidt Heizung GmbH"], [IbanB], "RE-2026-117", new DateOnly(2026, 2, 20), 595m);
+
+        var suggestions = PaymentMatcher.Suggest(new MatchInput(new DateOnly(2026, 3, 8), amount, name, iban, purpose), new MatchContext([], [], [], null, [receipt]));
+
+        Assert.Equal(score, suggestions.SingleOrDefault()?.Score);
+        Assert.All(suggestions, s => Assert.Equal((SuggestionKind.Receipt, receipt.ReceiptId), (s.Kind, s.ReceiptId)));
+        // Paid by hand long before: another payment of the same amount is not this one.
+        Assert.Empty(PaymentMatcher.Suggest(new MatchInput(new DateOnly(2026, 3, 8), amount, name, iban, purpose), new MatchContext([], [], [], null, [receipt with { PaidOn = new DateOnly(2026, 2, 21) }])));
+    }
+
+    [Fact]
+    public void A_recorded_receipt_comes_before_an_expense_rule_and_the_history_but_not_before_an_ignore_rule()
+    {
+        var receipt = new OpenReceipt(Guid.NewGuid(), "Schmidt", ["Schmidt Heizung GmbH"], [IbanB], null, new DateOnly(2026, 2, 20), 595m);
+        var transaction = new MatchInput(new DateOnly(2026, 3, 8), -595m, "Schmidt Heizung", IbanB, "Wartung");
+        var history = new ExpenseHistory(IbanB, "Schmidt Heizung", "betrkv-04a", Guid.NewGuid(), null, true);
+        static MatchRule Rule(RuleAction action) => new("Heizung", action) { CounterpartyContains = "Schmidt", CostType = action == RuleAction.Expense ? "betrkv-04a" : null };
+
+        Assert.Equal([SuggestionKind.Receipt, SuggestionKind.Expense], PaymentMatcher.Suggest(transaction, new MatchContext([Rule(RuleAction.Expense)], [], [], null, [receipt])).Select(s => s.Kind));
+        Assert.Equal([SuggestionKind.Receipt, SuggestionKind.Expense], PaymentMatcher.Suggest(transaction, new MatchContext([], [], [history], null, [receipt])).Select(s => s.Kind));
+        Assert.Equal(SuggestionKind.Ignore, PaymentMatcher.Suggest(transaction, new MatchContext([Rule(RuleAction.Ignore)], [], [], null, [receipt]))[0].Kind);
+    }
+
     [Fact]
     public void Counter_IBAN_name_amount_and_purpose_lead_to_a_high_score_with_reasons()
     {

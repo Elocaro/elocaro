@@ -111,7 +111,7 @@ else if (options is not null)
         <p class="small">
             @(income ? "Ein Umsatz kann auf mehrere Mietverhältnisse oder Forderungen verteilt werden (z. B. Sammelzahlung für mehrere Monate)." : "Ein Umsatz kann auf mehrere Kostenarten oder Objekte verteilt werden. Die Rückbuchung einer Lastschrift ordnen Sie als „Rücklastschrift“ der stornierten Zahlung zu: Die Zahlung gilt dann als nicht geleistet und die Forderungen sind wieder offen.")
             Die Teilbeträge müssen zusammen genau den Umsatz von @Format.Money(Math.Abs(u.Amount)) ergeben; ein leerer Betrag erhält den Rest.
-            @(income ? "Ohne bestimmte Forderung werden Zahlungen in der festgelegten Reihenfolge angerechnet; Teilzahlungen bleiben offen, Überzahlungen werden Guthaben." : "Ohne vorhandenen Beleg wird ein neuer Beleg für den Umsatz angelegt; die Datei kann später ergänzt werden.")
+            @(income ? "Ohne bestimmte Forderung werden Zahlungen in der festgelegten Reihenfolge angerechnet; Teilzahlungen bleiben offen, Überzahlungen werden Guthaben." : "Ist die Rechnung schon als Beleg erfasst, wählen Sie diesen Beleg, sonst zählen die Kosten doppelt. Ohne vorhandenen Beleg wird ein neuer Beleg für den Umsatz angelegt; die Datei kann später ergänzt werden.")
         </p>
         @if (parts.Count == 0)
         {
@@ -126,7 +126,7 @@ else if (options is not null)
                 <RowTemplate Context="part">
                     <MudTd DataLabel="Teil">@(parts.IndexOf(part) + 1)</MudTd>
                     <MudTd DataLabel="Betrag" Style="text-align:right">@(part.Amount is { } amount ? Format.Money(amount) : "Rest")</MudTd>
-                    <MudTd DataLabel="Zuordnung">@PartText(part)</MudTd>
+                    <MudTd DataLabel="Zuordnung">@part.Text(options, income)</MudTd>
                     <MudTd DataLabel="Notiz">@part.Note</MudTd>
                     <MudTd Style="text-align:right; white-space:nowrap">
                         <MudButton Variant="Variant.Text" OnClick="@(() => gate.RunAsync(() => EditPartAsync(part)))" aria-label="@($"Teil {parts.IndexOf(part) + 1} bearbeiten")" Disabled="@gate.Busy">Bearbeiten</MudButton>
@@ -214,42 +214,7 @@ else if (options is not null)
 
     private string TargetText(string? key) => AssignmentPartForm.TargetText(options!, key);
 
-    private string ReceiptText(Guid? id) => options?.Receipts.FirstOrDefault(r => r.Id == id)?.Text ?? "";
-
     private bool Income => proposal!.Transaction.Amount > 0;
-
-    private static string CostTypeText(string? key) =>
-        Elocaro.Domain.Receipts.CostTypes.All.FirstOrDefault(k => k.Key == key) is { } kind
-            ? kind.Allocable ? $"{kind.BetrKvNumber}. {kind.Name}" : $"{kind.Name} (nicht umlagefähig)"
-            : "";
-
-    private string PartText(AssignmentPartForm part)
-    {
-        if (!string.IsNullOrEmpty(part.Target))
-        {
-            return TargetText(part.Target);
-        }
-
-        if (Income)
-        {
-            return !string.IsNullOrWhiteSpace(part.CostType)
-                ? "Kostenerstattung (Gutschrift): " + string.Join(" · ", new[] { CostTypeText(part.CostType), options!.Properties.FirstOrDefault(o => o.Id == part.PropertyId)?.Name }.Where(text => !string.IsNullOrEmpty(text)))
-                : "Nach Verrechnungsreihenfolge";
-        }
-
-        if (part.ReversedPaymentId is { } reversed)
-        {
-            return "Rücklastschrift: " + (options!.ReversiblePayments.FirstOrDefault(p => p.Id == reversed)?.Text ?? "");
-        }
-
-        if (part.LoanId is { } loan)
-        {
-            return "Darlehensrate: " + (options!.Loans.FirstOrDefault(l => l.Id == loan)?.Text ?? "");
-        }
-
-        var property = options!.Properties.FirstOrDefault(o => o.Id == part.PropertyId)?.Name;
-        return string.Join(" · ", new[] { CostTypeText(part.CostType), property }.Where(text => !string.IsNullOrEmpty(text)));
-    }
 
     private async Task AddPartAsync()
     {
@@ -298,6 +263,20 @@ else if (options is not null)
 
             @if (part.LoanId is null && part.ReversedPaymentId is null && (!Income || string.IsNullOrEmpty(part.Target)))
             {
+                @if (!Income)
+                {
+                    <AppSelect T="Guid?" @bind-Value="part.ReceiptId" @bind-Value:after="() => part.ReceiptChosen(options!)" Label="Beleg" Items="receiptIds" Text="@(id => AssignmentPartForm.ReceiptText(options!, id))" EmptyText="Neuen Beleg anlegen" />
+                }
+                @if (part.OnlyPayable(options!))
+                {
+                    <p class="small">Die Kosten dieses Belegs sind schon gebucht. Der Umsatz wird nur als Zahlung vermerkt.</p>
+                }
+                else
+                {
+                @if (part.ReceiptId is not null)
+                {
+                    <p class="small">Ohne Kostenart und Objekt wird nur die Zahlung vermerkt; die Kosten teilen Sie dann im Beleg auf.</p>
+                }
                 <CostTypeSelect @bind-Value="part.CostType" />
                 <OptionSelect @bind-Value="part.PropertyId" Label="Objekt" Options="options!.Properties.Select(o => (o.Id, o.Name)).ToList()" />
                 <OptionSelect @bind-Value="part.UnitId" Label="Nur Einheit" Options="options.Units.Select(o => (o.Id, o.Name)).ToList()" />
@@ -308,9 +287,6 @@ else if (options is not null)
                 }
                 <AppDateField @bind-Value="part.To" Label="bis" />
                 <AppSelect T="bool?" @bind-Value="part.Allocable" Label="Umlagefähig" Items="allocableChoices" Text="@(v => v switch { true => "ja", false => "nein", _ => "nach Kostenart" })" EmptyText="nach Kostenart" />
-                @if (!Income)
-                {
-                    <AppSelect T="Guid?" @bind-Value="part.ReceiptId" Label="Beleg" Items="receiptIds" Text="ReceiptText" EmptyText="Neuen Beleg anlegen" />
                 }
             }
             <AppTextField @bind-Value="part.Note" Label="Interne Notiz (nur Verwaltung)" />
