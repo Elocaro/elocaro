@@ -103,8 +103,11 @@ public static class DunningPlanner
         ArgumentNullException.ThrowIfNull(claims);
         ArgumentNullException.ThrowIfNull(history);
 
+        // The second notice is the last level: the claims it demanded are not dunned again, claims that were not in arrears yet run through the levels on their own.
+        DateOnly? final = history.Where(h => h is { Status: DunningStatus.Issued, Level: DunningLevel.SecondNotice }).Select(h => (DateOnly?)h.Date).Max();
         var arrears = claims
             .Where(c => c.IsPrincipal && c.Open > 0 && today.DayNumber - c.Due.DayNumber > rules.GraceDays)
+            .Where(c => final is not { } day || day.DayNumber - c.Due.DayNumber <= rules.GraceDays)
             .OrderBy(c => c.Due).ThenBy(c => c.Text, StringComparer.Ordinal)
             .ToList();
         var principal = arrears.Sum(c => c.Open);
@@ -119,16 +122,11 @@ public static class DunningPlanner
         }
 
         var level = DunningLevel.Reminder;
-        var last = history.Where(h => h.Status == DunningStatus.Issued).OrderByDescending(h => h.Date).ThenByDescending(h => h.Level).FirstOrDefault();
+        var last = history.Where(h => h.Status == DunningStatus.Issued && (final is null || h.Date > final)).OrderByDescending(h => h.Date).ThenByDescending(h => h.Level).FirstOrDefault();
 
         // Escalate only if arrears already existed at the last dunning; new arrears start again with the reminder.
         if (last is not null && arrears.Any(c => c.Due < last.Date))
         {
-            if (last.Level == DunningLevel.SecondNotice)
-            {
-                return null;
-            }
-
             var next = last.Level + 1;
             var wait = next == DunningLevel.FirstNotice ? rules.DaysUntilFirstNotice : rules.DaysUntilSecondNotice;
             if (today < last.Date.AddDays(wait))

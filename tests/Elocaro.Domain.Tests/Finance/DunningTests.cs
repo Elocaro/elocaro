@@ -109,6 +109,22 @@ public class DunningTests
     }
 
     [Fact]
+    public void New_arrears_beside_claims_of_a_second_notice_run_through_the_levels_on_their_own()
+    {
+        var old = Rent(Today.AddDays(-100), 800m);
+        var fresh = Rent(Today.AddDays(-40), 700m);
+        var second = new DunningHistoryEntry(DunningLevel.SecondNotice, DunningStatus.Issued, Today.AddDays(-38)); // the new claim was still within the grace period
+
+        var reminder = DunningPlanner.Plan(Rules, Today, [old, fresh], [second])!;
+        Assert.Equal((DunningLevel.Reminder, 700m, fresh.Due), (reminder.Level, reminder.Principal, reminder.OldestDue));
+
+        var reminded = new DunningHistoryEntry(DunningLevel.Reminder, DunningStatus.Issued, Today.AddDays(-14));
+        var first = DunningPlanner.Plan(Rules, Today, [old, fresh], [second, reminded])!;
+        Assert.Equal((DunningLevel.FirstNotice, 700m), (first.Level, first.Principal));
+        Assert.Null(DunningPlanner.Plan(Rules, Today, [old], [second, reminded]));
+    }
+
+    [Fact]
     public void Dismissed_proposal_pauses_new_proposals_for_14_days()
     {
         var claims = new[] { Rent(Today.AddDays(-20), 800m) };
