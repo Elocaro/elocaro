@@ -6,7 +6,7 @@
 
   <ItemGroup Label="Analyzer">
     <PackageVersion Include="Markdig" Version="1.6.0" />
-    <PackageVersion Include="Meziantou.Analyzer" Version="3.0.343" />
+    <PackageVersion Include="Meziantou.Analyzer" Version="3.0.355" />
     <PackageVersion Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" Version="5.6.0" />
   </ItemGroup>
 
@@ -23,12 +23,12 @@
 
   <ItemGroup Label="Infrastruktur">
     <PackageVersion Include="libfintx.FinTS" Version="1.5.0" />
-    <PackageVersion Include="MailKit" Version="5.0.0" />
+    <PackageVersion Include="MailKit" Version="5.1.0" />
     <PackageVersion Include="ModelContextProtocol.AspNetCore" Version="2.4.1" />
-    <PackageVersion Include="MudBlazor" Version="9.14.0" />
+    <PackageVersion Include="MudBlazor" Version="9.15.0" />
     <PackageVersion Include="QRCoder" Version="1.9.0" />
-    <PackageVersion Include="Quartz.Extensions.Hosting" Version="4.8.1" />
-    <PackageVersion Include="Quartz.Serialization.SystemTextJson" Version="4.8.1" />
+    <PackageVersion Include="Quartz.Extensions.Hosting" Version="4.10.0" />
+    <PackageVersion Include="Quartz.Serialization.SystemTextJson" Version="4.10.0" />
     <PackageVersion Include="RapidOcrNet" Version="4.2.0" />
     <PackageVersion Include="Scriban" Version="7.6.1" />
     <PackageVersion Include="SkiaSharp" Version="4.159.0" />
