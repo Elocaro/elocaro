@@ -179,7 +179,6 @@ internal sealed class StatementService(ElocaroDbContext db, IOperatingCosts oper
         }
 
         var period = statement.BillingPeriod;
-        var released = statement.ReleasedAt;
         var superseded = await db.Set<Domain.Statements.BillingStatement>().AsNoTracking()
             .AnyAsync(s => s.PropertyId == statement.PropertyId && s.BillingPeriod.From == period.From && s.BillingPeriod.To == period.To && s.Revision > statement.Revision, cancellationToken);
         if (superseded)
@@ -187,19 +186,24 @@ internal sealed class StatementService(ElocaroDbContext db, IOperatingCosts oper
             return null;
         }
 
-        var leasesChanged = await db.Set<Lease>().AsNoTracking()
-            .Where(v => db.Set<Unit>().Any(u => u.Id == v.UnitId && u.PropertyId == statement.PropertyId)
-                && v.Term.From <= period.To && (v.Term.To == null || v.Term.To >= period.From)
-                && v.ModifiedAt > released)
-            .AnyAsync(cancellationToken);
-        var meters = db.Set<Meter>().Where(m => m.PropertyId == statement.PropertyId).Select(m => m.Id);
-        var readingsChanged = await db.Set<MeterReading>().AsNoTracking()
-            .Where(r => meters.Contains(r.MeterId) && r.Date >= period.From && r.Date <= period.To && (r.CreatedAt > released || r.ModifiedAt > released))
-            .AnyAsync(cancellationToken);
-        return leasesChanged || readingsChanged
-            ? "Seit der Freigabe wurden " + (leasesChanged && readingsChanged ? "Mietverträge und Zählerstände" : leasesChanged ? "Mietverträge (z. B. das Mietende)" : "Zählerstände (z. B. eine Zwischenablesung)")
-                + " dieses Zeitraums geändert. Die Abrechnung ist möglicherweise veraltet: Prüfen Sie die Vorschau und geben Sie bei Abweichungen eine neue Fassung frei."
-            : null;
+        // Calculated anew and compared by the amounts: whatever changed (receipts, keys, areas, people, leases, readings), only a different result matters.
+        // The stored text itself is no measure, because an update of the app may add fields to it.
+        BillingResult? now;
+        try
+        {
+            now = (await operatingCosts.PreviewAsync(statement.PropertyId, period, cancellationToken))?.Result;
+        }
+        catch (RuleViolationException)
+        {
+            now = null; // the period cannot be calculated any more: certainly not the released state
+        }
+
+        var stored = StatementSnapshot.Deserialize(statement.Snapshot);
+        var unchanged = now is not null && now.TotalCosts == stored.TotalCosts && now.LandlordTotal == stored.LandlordTotal && StatementDifference.Between(stored, now).Leases.Count == 0;
+        return unchanged
+            ? null
+            : "Seit der Freigabe haben sich Daten dieses Zeitraums geändert (z. B. Belege, Umlageschlüssel, Mietverträge, Zahlungen oder Zählerstände), eine neue Berechnung ergibt andere Beträge. "
+                + "Die Abrechnung ist möglicherweise veraltet: Prüfen Sie die Vorschau und geben Sie bei Abweichungen eine neue Fassung frei.";
     }
 
     public async Task SetReminderDismissedAsync(Guid propertyId, int year, bool dismissed, CancellationToken cancellationToken = default)

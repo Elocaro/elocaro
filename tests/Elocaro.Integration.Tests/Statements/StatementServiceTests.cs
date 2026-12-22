@@ -151,6 +151,21 @@ public class StatementServiceTests(PostgresFixture postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_released_statement_is_marked_out_of_date_only_by_changes_that_alter_the_result()
+    {
+        environment.Clock.SetUtcNow(new DateTimeOffset(2027, 1, 20, 10, 0, 0, TimeSpan.Zero));
+        await ReceiptAsync(2026, "betrkv-01", 900m);
+        var id = Validate(await WithAsync<IStatements, Result>(s => s.ReleaseAsync(house, Year(2026), true, "Erstfassung", Ct)));
+        environment.Clock.Advance(TimeSpan.FromDays(3));
+
+        await ReceiptAsync(2025, "betrkv-01", 100m); // another period
+        Assert.Null(await WithAsync<IStatements, string?>(s => s.StaleHintAsync(id, Ct)));
+
+        await ReceiptAsync(2026, "betrkv-01", 300m);
+        Assert.Contains("veraltet", await WithAsync<IStatements, string?>(s => s.StaleHintAsync(id, Ct)), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task A_period_that_has_not_ended_yet_cannot_be_released()
     {
         await ReceiptAsync(2026, "betrkv-01", 900m);

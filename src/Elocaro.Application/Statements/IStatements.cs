@@ -24,8 +24,8 @@ public interface IStatements
     Task<StoredStatement?> GetAsync(Guid id, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// A hint if leases of the billing period or meter readings of it were changed after the release (move-out date, interim reading),
-    /// so that the released statement may be out of date; <c>null</c> if nothing changed or the statement is not the current revision.
+    /// A hint if a new calculation of the period gives other amounts than the released statement (receipts, keys, leases, readings changed since),
+    /// so that it may be out of date; <c>null</c> if the amounts are the same or the statement is not the current revision.
     /// </summary>
     Task<string?> StaleHintAsync(Guid id, CancellationToken cancellationToken = default);
 
