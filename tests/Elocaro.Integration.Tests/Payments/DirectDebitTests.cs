@@ -124,7 +124,46 @@ public class DirectDebitTests(PostgresFixture postgres) : IAsyncLifetime
 
         Validate(await With<ITenantAccounts, Result>(s => s.RecordPaymentAsync(lease, new PaymentInput { Date = Today, Amount = 2600m, ChargeId = null }, Ct)));
         var after = await With<IDirectDebits, IReadOnlyList<DebitCandidate>>(s => s.CandidatesAsync(Ct));
-        Assert.Empty(after);
+        Assert.DoesNotContain(after, c => c.Due.Year == 2026);
+    }
+
+    [Fact]
+    public async Task The_rent_of_the_next_month_is_offered_before_it_is_booked_and_stays_in_the_file_afterwards()
+    {
+        environment.Clock.SetUtcNow(new DateTimeOffset(2026, 12, 18, 8, 0, 0, TimeSpan.Zero));
+        Validate(await With<IDirectDebitMandates, Result>(s => s.CreateAsync(lease, Mandate(), Ct)));
+        async Task<DebitCandidate?> JanuaryAsync() => (await With<IDirectDebits, IReadOnlyList<DebitCandidate>>(s => s.CandidatesAsync(Ct))).SingleOrDefault(c => c.Due.Year == 2027);
+        var charges = await With<ElocaroDbContext, int>(db => db.Set<Domain.Finance.Charge>().CountAsync(Ct));
+
+        var next = (await JanuaryAsync())!;
+        Assert.Equal((650m, 1, null), (next.Amount, next.Due.Month, next.Problem));
+        var file = await With<IDirectDebits, PaymentOrderResult>(s => s.CreateFileAsync([next.Key], next.Due, Ct));
+        Assert.True(file.Succeeded, string.Join(", ", file.Errors));
+        Assert.Equal(charges, await With<ElocaroDbContext, int>(db => db.Set<Domain.Finance.Charge>().CountAsync(Ct)));
+
+        environment.Clock.SetUtcNow(new DateTimeOffset(2027, 1, 1, 8, 0, 0, TimeSpan.Zero));
+        await With<ITenantAccounts, int>(s => s.GenerateChargesAsync(null, Ct));
+        Assert.NotNull((await With<IDirectDebits, IReadOnlyList<DebitCandidate>>(s => s.CandidatesAsync(Ct))).Single(c => c.Key == next.Key).InFile);
+    }
+
+    [Fact]
+    public async Task Prepaid_rent_and_disputed_reductions_are_not_collected()
+    {
+        Validate(await With<IDirectDebitMandates, Result>(s => s.CreateAsync(lease, Mandate(), Ct)));
+        // Four booked months of 650 € plus 200 € towards January.
+        Validate(await With<ITenantAccounts, Result>(s => s.RecordPaymentAsync(lease, new PaymentInput { Date = Today, Amount = 2800m }, Ct)));
+        Assert.Equal(450m, Assert.Single(await With<IDirectDebits, IReadOnlyList<DebitCandidate>>(s => s.CandidatesAsync(Ct)), c => c.Due.Year == 2027).Amount);
+
+        Validate(await With<IRentReductions, Result>(s => s.CreateAsync(lease, new RentReductionInput { Description = "Schimmel", From = new DateOnly(2027, 1, 1), MonthlyAmount = 100m, Status = Domain.Finance.RentReductionStatus.Disputed }, Ct)));
+        Assert.Equal(350m, Assert.Single(await With<IDirectDebits, IReadOnlyList<DebitCandidate>>(s => s.CandidatesAsync(Ct)), c => c.Due.Year == 2027).Amount);
+    }
+
+    [Fact]
+    public async Task A_disputed_reduction_lowers_a_booked_rent()
+    {
+        Validate(await With<IRentReductions, Result>(s => s.CreateAsync(lease, new RentReductionInput { Description = "Schimmel", From = new DateOnly(2026, 12, 1), MonthlyAmount = 100m, Status = Domain.Finance.RentReductionStatus.Disputed }, Ct)));
+
+        Assert.Equal(550m, Assert.Single(await With<IDirectDebits, IReadOnlyList<DebitCandidate>>(s => s.CandidatesAsync(Ct)), c => c.Due is { Year: 2026, Month: 12 }).Amount);
     }
 
     [Fact]

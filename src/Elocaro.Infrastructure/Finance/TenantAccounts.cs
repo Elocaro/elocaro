@@ -90,12 +90,7 @@ internal sealed class TenantAccounts(ElocaroDbContext db, TimeProvider clock, ID
             var target = new HashSet<(DateOnly, RentComponentType)>();
             foreach (var month in ChargeCalculation.Months(lease, from, toMonth))
             {
-                // Due on the n-th working day; if the tenant moves in during the month, no earlier than the move-in day.
-                var due = WorkingDays.NthWorkingDay(month.Year, month.Month, lease.DueOnWorkingDay);
-                if (lease.Start > due)
-                {
-                    due = lease.Start;
-                }
+                var due = ChargeCalculation.DueDate(lease, month);
 
                 foreach (var items in ChargeCalculation.Month(lease, month.Year, month.Month, from))
                 {
@@ -170,11 +165,7 @@ internal sealed class TenantAccounts(ElocaroDbContext db, TimeProvider clock, ID
                     continue;
                 }
 
-                var due = WorkingDays.NthWorkingDay(month.Year, month.Month, lease.DueOnWorkingDay);
-                if (lease.Start > due)
-                {
-                    due = lease.Start;
-                }
+                var due = ChargeCalculation.DueDate(lease, month);
 
                 var name = $"Mietminderung {month.Month:00}/{month.Year}" + (reduction.Percent is { } percent ? $" ({percent.ToString("0.##", CultureInfo.GetCultureInfo("de-DE"))} %)" : "");
                 target.Add((reduction.Id, month));

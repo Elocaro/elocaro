@@ -8,6 +8,7 @@ using Elocaro.Domain.Common;
 using Elocaro.Domain.Finance;
 using Elocaro.Domain.Leases;
 using Elocaro.Domain.Payments;
+using Elocaro.Infrastructure.Finance;
 using Elocaro.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -15,7 +16,8 @@ namespace Elocaro.Infrastructure.Payments;
 
 /// <summary>
 /// Collects the open monthly rents of the leases paid by direct debit from the tenant accounts and builds the SEPA file with <see cref="DirectDebitFile"/>.
-/// The amount is what the ledger still shows as open for the rent, so nothing is collected twice that was already paid.
+/// The amount is what the ledger still shows as open for the rent, so nothing is collected twice that was already paid. The rents of the coming
+/// months are calculated without booking them, because the pre-notification and the bank need more time than the days between the first of the month and the due date.
 /// </summary>
 internal sealed class DirectDebits(
     ElocaroDbContext db,
@@ -127,6 +129,34 @@ internal sealed class DirectDebits(
         return new PaymentOrderResult(true, [], $"lastschriften-{collectionDate:yyyy-MM-dd}.xml", file, chosen.Count, chosen.Sum(i => i.Candidate.Amount));
     }
 
+    /// <summary>
+    /// Rents of the months after the current one that fall due by <paramref name="horizon"/>, as they will be booked: less rent reductions
+    /// (granted or disputed) and less what the tenant has already paid in advance.
+    /// </summary>
+    private static IEnumerable<(DateOnly Due, decimal Amount)> ComingRents(Lease lease, TenantAccount account, IReadOnlyList<RentReduction> reductions, DateOnly today, DateOnly horizon)
+    {
+        if (account.AccountingStart is not { } from)
+        {
+            yield break;
+        }
+
+        var credit = Math.Max(0m, -account.Balance);
+        for (var month = new DateOnly(today.Year, today.Month, 1).AddMonths(1); month <= horizon; month = month.AddMonths(1))
+        {
+            var due = ChargeCalculation.DueDate(lease, month);
+            if (due > horizon || ChargeCalculation.Bounds(lease, month.Year, month.Month, from) is not { } active)
+            {
+                continue;
+            }
+
+            var rent = ChargeCalculation.Month(lease, month.Year, month.Month, from).Sum(i => i.Amount);
+            var owed = Math.Max(0m, rent - reductions.Where(r => r.Grants || r.IsDisputed).Sum(r => r.AmountFor(month, rent, active)));
+            var prepaid = Math.Min(credit, owed);
+            credit -= prepaid;
+            yield return (due, owed - prepaid);
+        }
+    }
+
     private async Task<List<Item>> AllAsync(CancellationToken cancellationToken)
     {
         var today = GermanTime.Today(clock.GetUtcNow());
@@ -136,6 +166,9 @@ internal sealed class DirectDebits(
         var leaseIds = debitLeases.Concat(mandates.Where(m => m.IsActiveOn(horizon) || m.IsActiveOn(today)).Select(m => m.LeaseId)).Distinct().ToList();
         var names = (await leases.ListAsync(false, cancellationToken)).ToDictionary(l => l.Id);
         var inFiles = await PaymentFiles.ActiveAsync(db, PaymentFileKind.DirectDebit, cancellationToken);
+        var terms = await db.Set<Lease>().AsNoTracking().Include(l => l.Components).Where(l => leaseIds.Contains(l.Id)).ToDictionaryAsync(l => l.Id, cancellationToken);
+        var charges = (await db.Set<Charge>().AsNoTracking().Where(c => c.Kind == ChargeType.Rent && leaseIds.Contains(c.LeaseId)).ToListAsync(cancellationToken)).ToLookup(c => c.LeaseId);
+        var reductions = (await db.Set<RentReduction>().AsNoTracking().Where(r => leaseIds.Contains(r.LeaseId)).ToListAsync(cancellationToken)).ToLookup(r => r.LeaseId);
         var result = new List<Item>();
         foreach (var leaseId in leaseIds)
         {
@@ -144,18 +177,22 @@ internal sealed class DirectDebits(
                 continue;
             }
 
-            var rents = account.Entries.Where(e => e.EntryType == EntryType.Charge && e.Kind == ChargeType.Rent && e.Open is > 0m && e.Date <= horizon).GroupBy(e => e.Date);
-            foreach (var group in rents.OrderBy(g => g.Key))
+            // A disputed rent reduction is withheld on purpose: it is neither dunned nor collected.
+            var openOf = account.Entries.Where(e => e.EntryType == EntryType.Charge && e.Open is > 0m).ToDictionary(e => e.Id, e => e.Open!.Value);
+            var disputed = DisputedAmounts.ByMonth(charges[leaseId], reductions[leaseId], terms[leaseId].Term, today);
+            var booked = DisputedAmounts.Apply(charges[leaseId].Where(c => openOf.ContainsKey(c.Id) && c.Due <= horizon).Select(c => (c, openOf[c.Id])), disputed)
+                .GroupBy(c => c.Charge.Due).Select(g => (Due: g.Key, Amount: g.Sum(c => c.Open)));
+            var coming = ComingRents(terms[leaseId], account, reductions[leaseId].ToList(), today, horizon);
+            foreach (var (due, amount) in booked.Concat(coming).Where(r => r.Amount > 0m).OrderBy(r => r.Due))
             {
-                var mandate = mandates.Where(m => m.LeaseId == leaseId && m.IsActiveOn(group.Key)).OrderByDescending(m => m.SignedOn).FirstOrDefault();
-                var usedUp = mandate is null && mandates.Any(m => m.LeaseId == leaseId && m.IsUsedUp && m.SignedOn <= group.Key);
+                var mandate = mandates.Where(m => m.LeaseId == leaseId && m.IsActiveOn(due)).OrderByDescending(m => m.SignedOn).FirstOrDefault();
+                var usedUp = mandate is null && mandates.Any(m => m.LeaseId == leaseId && m.IsUsedUp && m.SignedOn <= due);
                 var problem = mandate is not null ? null
                     : usedUp ? "Das Einmal-Mandat wurde bereits für einen Einzug verwendet. Für einen weiteren Einzug braucht es ein neues Mandat (Geld → Bank → Lastschrift-Mandate)."
                     : "Es gibt kein gültiges SEPA-Mandat für den Fälligkeitstag, oder es ist abgelaufen: Ein Mandat verfällt 36 Monate nach dem letzten Einzug (Geld → Bank → Lastschrift-Mandate).";
-                var key = $"debit:{leaseId}:{group.Key:yyyy-MM-dd}";
-                var amount = group.Sum(e => e.Open!.Value);
+                var key = $"debit:{leaseId}:{due:yyyy-MM-dd}";
                 result.Add(new Item(
-                    new DebitCandidate(key, leaseId, lease.Tenant, lease.RentalUnit, mandate?.Reference, amount, group.Key, problem, PaymentFiles.Find(inFiles, key, amount)), mandate));
+                    new DebitCandidate(key, leaseId, lease.Tenant, lease.RentalUnit, mandate?.Reference, amount, due, problem, PaymentFiles.Find(inFiles, key, amount)), mandate));
             }
         }
 

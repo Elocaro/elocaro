@@ -49,6 +49,14 @@ public static class ChargeCalculation
         return items;
     }
 
+    /// <summary>Due on the n-th working day; if the tenant moves in during the month, no earlier than the move-in day.</summary>
+    public static DateOnly DueDate(Lease lease, DateOnly month)
+    {
+        ArgumentNullException.ThrowIfNull(lease);
+        var due = WorkingDays.NthWorkingDay(month.Year, month.Month, lease.DueOnWorkingDay);
+        return lease.Start > due ? lease.Start : due;
+    }
+
     /// <summary>The days of the month on which the lease runs and rent is claimed, or <c>null</c> if there are none.</summary>
     public static Period? Bounds(Lease lease, int year, int month, DateOnly? from = null)
     {

@@ -81,7 +81,8 @@ public interface IDirectDebits
 {
     /// <summary>
     /// Open monthly rents of leases paid by direct debit that fall due in the coming weeks, grouped by lease and due date, with the reason if one cannot be
-    /// collected yet (no valid mandate). The amount is the open amount of the rent after payments.
+    /// collected yet (no valid mandate). The amount is the open amount of the rent after payments, without a
+    /// disputed rent reduction. Rents of the coming months are included although they are not booked yet.
     /// </summary>
     Task<IReadOnlyList<DebitCandidate>> CandidatesAsync(CancellationToken cancellationToken = default);
 
