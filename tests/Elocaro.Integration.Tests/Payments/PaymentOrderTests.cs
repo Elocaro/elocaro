@@ -84,6 +84,25 @@ public class PaymentOrderTests(PostgresFixture postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Rent_paid_in_advance_is_not_offered_as_a_credit_but_a_credit_beyond_it_is()
+    {
+        var unit = Validate(await With<IPropertyService, Result>(async s => await s.CreateUnitAsync((await s.ListAsync(cancellationToken: Ct))[0].Id, new UnitInput { Name = "Wohnung 2" }, Ct)));
+        var running = Validate(await With<ILeaseService, Result>(s => s.CreateAsync(new LeaseCreation { RentalUnitId = unit, Start = new DateOnly(2026, 1, 1), TenantIds = [tenant], BaseRent = 700m, People = 1 }, Ct)));
+        async Task<PaymentCandidate?> CreditAsync() => (await With<IPaymentOrders, IReadOnlyList<PaymentCandidate>>(s => s.CandidatesAsync(Ct))).SingleOrDefault(c => c.Key == $"credit:{running}");
+
+        Validate(await With<ITenantAccounts, Result>(s => s.CreateChargeAsync(running, new ChargeInput { Kind = ChargeType.Refund, Due = new DateOnly(2026, 6, 1), Amount = 80.40m, Name = "Guthaben Nebenkosten 2025" }, Ct)));
+        Assert.Equal(80.40m, (await CreditAsync())!.Amount);
+
+        Validate(await With<ITenantAccounts, Result>(s => s.RecordPaymentAsync(running, new PaymentInput { Date = Today, Amount = 700m }, Ct)));
+        var credit = (await CreditAsync())!;
+        Assert.Equal(80.40m, credit.Amount);
+        Assert.Contains("700,00 €", credit.Notice, StringComparison.Ordinal);
+
+        Validate(await With<ITenantAccounts, Result>(s => s.CreateChargeAsync(running, new ChargeInput { Kind = ChargeType.Miscellaneous, Due = Today, Amount = 80.40m, Name = "Verrechnung" }, Ct)));
+        Assert.Null(await CreditAsync());
+    }
+
+    [Fact]
     public async Task A_paid_receipt_and_a_payee_without_iban_are_handled()
     {
         var noIban = Validate(await With<IPersonService, Result>(s => s.CreateAsync(new PersonInput { LastName = "Ohne Bank" }, null, Ct)));

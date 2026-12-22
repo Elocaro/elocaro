@@ -5,6 +5,7 @@ using Elocaro.Application.Finance;
 using Elocaro.Application.Leases;
 using Elocaro.Application.Payments;
 using Elocaro.Domain.Common;
+using Elocaro.Domain.Finance;
 using Elocaro.Domain.Leases;
 using Elocaro.Domain.Payments;
 using Elocaro.Domain.People;
@@ -130,10 +131,22 @@ internal sealed class PaymentOrders(
         return result;
     }
 
+    /// <summary>
+    /// The next rent not booked yet, if the credit covers it: the tenant has probably paid it in advance. A smaller credit is left alone,
+    /// it usually comes from a statement.
+    /// </summary>
+    private static decimal PrepaidRent(Lease lease, DateOnly today, decimal credit)
+    {
+        var next = new DateOnly(today.Year, today.Month, 1).AddMonths(1);
+        var month = lease.Start > next ? lease.Start : next;
+        var rent = ChargeCalculation.Month(lease, month.Year, month.Month).Sum(i => i.Amount);
+        return credit > 0m && credit >= rent ? rent : 0m;
+    }
+
     private async Task<List<Item>> LeaseItemsAsync(CancellationToken cancellationToken)
     {
         var today = GermanTime.Today(clock.GetUtcNow());
-        var leases = await db.Set<Lease>().AsNoTracking().Include(v => v.Parties).ToListAsync(cancellationToken);
+        var leases = await db.Set<Lease>().AsNoTracking().Include(v => v.Parties).Include(v => v.Components).AsSplitQuery().ToListAsync(cancellationToken);
         var personIds = leases.SelectMany(v => v.Tenant.Select(p => p.PersonId)).Distinct().ToList();
         var people = await db.Set<Person>().AsNoTracking().Include(p => p.BankDetails).Where(p => personIds.Contains(p.Id) && p.AnonymizedAt == null).ToDictionaryAsync(p => p.Id, cancellationToken);
         var result = new List<Item>();
@@ -144,12 +157,15 @@ internal sealed class PaymentOrders(
             var payee = tenant?.DisplayName ?? "Mieter";
             var problem = bank is null ? "Für den Mieter ist keine IBAN hinterlegt (Personen → Mieter → Bankverbindung)." : null;
 
-            if (await accounts.GetAsync(lease.Id, cancellationToken) is { Balance: < 0m } account)
+            var account = await accounts.GetAsync(lease.Id, cancellationToken);
+            var credit = -(account?.Balance ?? 0m);
+            var prepaid = PrepaidRent(lease, today, credit);
+            if (account is not null && credit > prepaid)
             {
-                var credit = -account.Balance;
                 result.Add(new Item(
-                    new PaymentCandidate($"credit:{lease.Id}", PaymentSource.TenantCredit, payee, $"Guthaben {account.RentalUnit}", $"{account.RentalUnit}, Mieterkonto", credit, null, problem,
-                        "Das Guthaben steht im Mieterkonto. Nach der Überweisung zeigt der Bankabgleich die Auszahlung; sie dann dem Mietverhältnis zuordnen."),
+                    new PaymentCandidate($"credit:{lease.Id}", PaymentSource.TenantCredit, payee, $"Guthaben {account.RentalUnit}", $"{account.RentalUnit}, Mieterkonto", credit - prepaid, null, problem,
+                        (prepaid > 0m ? $"Die nächste Monatsmiete ({prepaid.ToString("N2", CultureInfo.GetCultureInfo("de-DE"))} €) ist abgezogen, weil sie im Voraus bezahlt sein kann. " : "")
+                        + "Das Guthaben steht im Mieterkonto. Nach der Überweisung zeigt der Bankabgleich die Auszahlung; sie dann dem Mietverhältnis zuordnen."),
                     tenant?.Id, bank?.Iban, bank?.AccountHolder));
             }
 
