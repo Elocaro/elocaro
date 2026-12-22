@@ -1,0 +1,96 @@
+@using MudBlazor
+@* Fields of one part of an assignment: first the kind, then only what belongs to it. Sits in the EditForm of the page. *@
+<fieldset class="field">
+    <legend>Art</legend>
+    <AppRadioGroup @bind-Value="Part.Kind" Items="AssignmentPartForm.Kinds(Options, Income)" Text="@(k => AssignmentPartForm.KindText(k, Income))" />
+</fieldset>
+<p class="help">@Explanation</p>
+
+<div class="form-grid">
+    @if (WithAmount)
+    {
+        <AppNumberField T="decimal?" @bind-Value="Part.Amount" Label="Betrag" Suffix="€" Hint="Leer = Rest" />
+    }
+    @switch (Part.Kind)
+    {
+        case AssignmentPartKind.Tenant:
+            <AppSelect T="string" @bind-Value="Part.Target" Label="@(Income ? "Mietverhältnis, Forderung oder Kaution" : "Mietverhältnis oder Kaution")" Items="AssignmentPartForm.TargetKeys(Options, Income)" Text="@(key => AssignmentPartForm.TargetText(Options, key))" Required="true" />
+            break;
+        case AssignmentPartKind.Return:
+            <OptionSelect @bind-Value="Part.ReversedPaymentId" Label="Stornierte Zahlung" Options="Options.ReversiblePayments.Select(o => (o.Id, o.Text)).ToList()" />
+            <AppNumberField T="decimal?" @bind-Value="Part.ReturnFee" Label="Rücklastschriftgebühr" Suffix="€" Hint="Leer = Betrag der Rückbuchung abzüglich der Zahlung; wird dem Mieter als Forderung berechnet" />
+            break;
+        case AssignmentPartKind.Loan:
+            <OptionSelect @bind-Value="Part.LoanId" Label="Darlehen" Options="Options.Loans.Select(o => (o.Id, o.Text)).ToList()" />
+            <AppNumberField T="decimal?" @bind-Value="Part.LoanInterest" Label="Davon Zinsen" Suffix="€" Hint="Leer = laut Tilgungsplan" />
+            break;
+        case AssignmentPartKind.Receipt:
+            <AppSelect T="Guid?" @bind-Value="Part.ReceiptId" @bind-Value:after="() => Part.ReceiptChosen(Options)" Label="Beleg" Items="Options.Receipts.Select(r => (Guid?)r.Id)" Text="@(id => AssignmentPartForm.ReceiptText(Options, id))" Required="true" />
+            break;
+    }
+</div>
+
+@if (Part.OnlyPayable(Options))
+{
+    <p class="small">Die Kosten dieses Belegs sind schon gebucht. Der Umsatz wird nur als Zahlung vermerkt.</p>
+}
+else if (Part.Kind == AssignmentPartKind.Cost || Part.ReceiptId is not null)
+{
+    @if (Part.ReceiptId is not null)
+    {
+        <p class="small">Ohne Kostenart und Objekt wird nur die Zahlung vermerkt; die Kosten teilen Sie dann im Beleg auf.</p>
+    }
+    <div class="form-grid">
+        <CostTypeSelect @bind-Value="Part.CostType" />
+        <OptionSelect @bind-Value="Part.PropertyId" Label="Objekt" Options="Options.Properties.Select(o => (o.Id, o.Name)).ToList()" />
+        <AppDateField @bind-Value="Part.From" Label="Leistungszeitraum von" Hint="@(Part.ReceiptId is null ? "Leer = Kalenderjahr der Buchung" : "Leer = Leistungszeitraum des Belegs, sonst Kalenderjahr der Rechnung")" />
+        <AppDateField @bind-Value="Part.To" Label="bis" />
+    </div>
+    @if (Part.From is null && BookingDate.Month <= 3 && Part.ReceiptId is null)
+    {
+        <p class="small">Der Umsatz liegt im ersten Quartal. Betrifft er Kosten des Vorjahres (z. B. Jahresabrechnung eines Versorgers), tragen Sie den Leistungszeitraum ein, sonst zählt er in der Betriebskostenabrechnung für @BookingDate.Year.</p>
+    }
+}
+
+<details class="explain">
+    <summary>Weitere Angaben</summary>
+    <div class="form-grid">
+        @if (Part.Kind == AssignmentPartKind.Cost || (Part.ReceiptId is not null && !Part.OnlyPayable(Options)))
+        {
+            <OptionSelect @bind-Value="Part.UnitId" Label="Nur Einheit" Options="Options.Units.Select(o => (o.Id, o.Name)).ToList()" />
+            <AppSelect T="bool?" @bind-Value="Part.Allocable" Label="Umlagefähig" Items="allocableChoices" Text="@(v => v switch { true => "ja", false => "nein", _ => "nach Kostenart" })" EmptyText="nach Kostenart" />
+        }
+        <AppTextField @bind-Value="Part.Note" Label="Interne Notiz (nur Verwaltung)" />
+    </div>
+</details>
+
+@code {
+    private static readonly IReadOnlyList<bool?> allocableChoices = [true, false];
+
+    [Parameter, EditorRequired]
+    public AssignmentPartForm Part { get; set; } = default!;
+
+    [Parameter, EditorRequired]
+    public AssignmentOptions Options { get; set; } = default!;
+
+    [Parameter]
+    public bool Income { get; set; }
+
+    [Parameter]
+    public DateOnly BookingDate { get; set; }
+
+    /// <summary>The transaction is split: every part has its own amount.</summary>
+    [Parameter]
+    public bool WithAmount { get; set; }
+
+    private string Explanation => (Part.Kind, Income) switch
+    {
+        (AssignmentPartKind.Tenant, true) => "Ohne bestimmte Forderung wird die Zahlung in der festgelegten Reihenfolge angerechnet; Teilzahlungen bleiben offen, Überzahlungen werden Guthaben.",
+        (AssignmentPartKind.Tenant, false) => "Auszahlung eines Guthabens oder Rückzahlung der Kaution an den Mieter.",
+        (AssignmentPartKind.Return, _) => "Die Bank hat eine Lastschrift zurückgebucht: Die Zahlung gilt dann als nicht geleistet und die Forderungen sind wieder offen.",
+        (AssignmentPartKind.Loan, _) => "Der Umsatz ist eine Rate und wird in Zinsen und Tilgung geteilt.",
+        (AssignmentPartKind.Receipt, _) => "Die Rechnung ist schon als Beleg erfasst. Der Umsatz bezahlt sie.",
+        (_, true) => "Eingang, der keine Miete ist (z. B. Erstattung eines Versicherers oder Versorgers): Er wird als Gutschrift auf eine Kostenart gebucht.",
+        _ => "Für den Umsatz wird ein neuer Beleg angelegt; die Datei kann später ergänzt werden. Ist die Rechnung schon als Beleg erfasst, wählen Sie „Erfasste Rechnung“, sonst zählen die Kosten doppelt.",
+    };
+}

@@ -38,6 +38,9 @@ public interface IPaymentAssignment
 
     Task<IReadOnlyList<AssignmentView>> AssignmentsAsync(Guid transactionId, CancellationToken cancellationToken = default);
 
+    /// <summary>The open transaction after the given one in the order of the inbox, from the top again after the last; <c>null</c> if none is open.</summary>
+    Task<Guid?> NextOpenAsync(Guid transactionId, Guid? bankAccountId = null, CancellationToken cancellationToken = default);
+
     Task<AssignmentOptions> OptionsAsync(CancellationToken cancellationToken = default);
 }
 

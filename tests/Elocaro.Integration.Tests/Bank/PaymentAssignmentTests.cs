@@ -368,6 +368,23 @@ public class PaymentAssignmentTests(PostgresFixture postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task The_next_open_transaction_follows_the_order_of_the_inbox_and_starts_again_at_the_top()
+    {
+        foreach (var day in new[] { 5, 5, 5, 3 })
+        {
+            await TransactionAsync(new DateOnly(2026, 3, day), -10m, "Händler", null, "Einkauf");
+        }
+
+        var inbox = (await WithAsync<IPaymentAssignment, IReadOnlyList<InboxRow>>(a => a.InboxAsync(account, Ct))).Select(r => r.Transaction.Id).ToList();
+        for (var i = 0; i < inbox.Count; i++)
+        {
+            Assert.Equal(inbox[(i + 1) % inbox.Count], await WithAsync<IPaymentAssignment, Guid?>(a => a.NextOpenAsync(inbox[i], account, Ct)));
+        }
+
+        Assert.Null(await WithAsync<IPaymentAssignment, Guid?>(a => a.NextOpenAsync(inbox[0], Guid.NewGuid(), Ct)));
+    }
+
+    [Fact]
     public async Task Rules_apply_before_scoring_and_can_ignore_transactions()
     {
         var wasser = Validate(await WithAsync<IMatchRules, Result>(r => r.SaveAsync(null, new MatchRuleInput

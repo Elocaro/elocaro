@@ -178,7 +178,7 @@ public class BankBrowserTests(PostgresFixture postgres) : BrowserTestBasis(postg
             await page.GetByRole(AriaRole.Button, new() { Name = "Zuordnung rückgängig machen" }).ClickAsync();
             await page.Locator(".mud-message-box").GetByRole(AriaRole.Button, new() { Name = "Ja, rückgängig machen" }).ClickAsync();
             await ExpectSnackbarAsync(page, "Die Zuordnung wurde rückgängig gemacht.");
-            await Assertions.Expect(page.Locator("main")).ToContainTextAsync("Manuell zuordnen oder aufteilen");
+            await Assertions.Expect(page.Locator("main")).ToContainTextAsync("Selbst zuordnen");
         });
     }
 
@@ -240,25 +240,24 @@ public class BankBrowserTests(PostgresFixture postgres) : BrowserTestBasis(postg
 
         await WithScreenshotOnFailureAsync(page, async () =>
         {
-            var dialog = page.Locator(".mud-dialog");
-            await page.GetByRole(AriaRole.Button, new() { Name = "Teil hinzufügen" }).ClickAsync();
-            await dialog.GetByLabel("Betrag", new() { Exact = true }).FillAsync("200,33");
-            await SelectAsync(page, "Kostenart", "2. Wasserversorgung", dialog);
-            await SelectAsync(page, "Objekt", "Lindenweg 3", dialog);
-            await dialog.GetByRole(AriaRole.Button, new() { Name = "Übernehmen" }).ClickAsync();
-            await Assertions.Expect(page.Locator("#assignment-parts")).ToContainTextAsync("200,33 €");
+            var first = page.Locator("#assignment-part-1");
+            var second = page.Locator("#assignment-part-2");
+            await SelectAsync(page, "Kostenart", "2. Wasserversorgung", first);
+            await SelectAsync(page, "Objekt", "Lindenweg 3", first);
+            await Assertions.Expect(first.GetByLabel("Betrag", new() { Exact = true })).ToHaveCountAsync(0); // the whole transaction until it is split
+            await page.GetByRole(AriaRole.Button, new() { Name = "Aufteilen" }).ClickAsync();
+            await first.GetByLabel("Betrag", new() { Exact = true }).FillAsync("200,33");
+            await second.GetByLabel("Betrag", new() { Exact = true }).FillAsync("100,16");
+            await page.GetByRole(AriaRole.Button, new() { Name = "Zuordnen", Exact = true }).ClickAsync();
+            await Assertions.Expect(page.Locator("main")).ToContainTextAsync("Teil 2: Bitte Kostenart und Objekt wählen.");
+            await Assertions.Expect(page.Locator("#assignment-rest")).ToContainTextAsync("Noch offen: 0,01 €");
 
-            await page.GetByRole(AriaRole.Button, new() { Name = "Teil hinzufügen" }).ClickAsync();
-            await dialog.GetByLabel("Betrag", new() { Exact = true }).FillAsync("100,16");
-            await SelectAsync(page, "Kostenart", "3. Entwässerung", dialog);
-            await SelectAsync(page, "Objekt", "Lindenweg 3", dialog);
-            await dialog.GetByRole(AriaRole.Button, new() { Name = "Übernehmen" }).ClickAsync();
+            await SelectAsync(page, "Kostenart", "3. Entwässerung", second);
+            await SelectAsync(page, "Objekt", "Lindenweg 3", second);
             await page.GetByRole(AriaRole.Button, new() { Name = "Zuordnen", Exact = true }).ClickAsync();
             await Assertions.Expect(page.Locator("main")).ToContainTextAsync("Die Teilbeträge ergeben 300,49 €, der Umsatz beträgt 300,50 € (Differenz 0,01 €)");
 
-            await page.GetByRole(AriaRole.Button, new() { Name = "Teil 2 bearbeiten" }).ClickAsync();
-            await dialog.GetByLabel("Betrag", new() { Exact = true }).FillAsync("");
-            await dialog.GetByRole(AriaRole.Button, new() { Name = "Übernehmen" }).ClickAsync();
+            await second.GetByLabel("Betrag", new() { Exact = true }).FillAsync("");
             await page.GetByRole(AriaRole.Button, new() { Name = "Zuordnen", Exact = true }).ClickAsync();
             await ExpectSnackbarAsync(page, "Der Umsatz wurde zugeordnet.");
             await Assertions.Expect(page.Locator("table.data-table").First).ToContainTextAsync("Wasserversorgung");
@@ -282,14 +281,15 @@ public class BankBrowserTests(PostgresFixture postgres) : BrowserTestBasis(postg
 
         await WithScreenshotOnFailureAsync(page, async () =>
         {
-            var dialog = page.Locator(".mud-dialog");
-            await page.GetByRole(AriaRole.Button, new() { Name = "Teil hinzufügen" }).ClickAsync();
-            await SelectAsync(page, "Kostenart", "2. Wasserversorgung", dialog);
-            await SelectAsync(page, "Beleg", "Dachdecker Roth · 300,50 € vom 01.03.2026 · nur bezahlen, offen 300,50 €", dialog);
-            await Assertions.Expect(dialog).ToContainTextAsync("Die Kosten dieses Belegs sind schon gebucht.");
-            await Assertions.Expect(dialog.GetByLabel("Leistungszeitraum von")).ToHaveCountAsync(0);
-            await dialog.GetByRole(AriaRole.Button, new() { Name = "Übernehmen" }).ClickAsync();
-            await Assertions.Expect(page.Locator("#assignment-parts")).ToContainTextAsync("Rechnung bezahlt: Dachdecker Roth");
+            // The open amount fits, so the recorded receipt is the prefilled kind. Costs entered before must not travel along.
+            var part = page.Locator("#assignment-part-1");
+            await Assertions.Expect(part.GetByRole(AriaRole.Radio, new() { Name = "Erfasste Rechnung" })).ToBeCheckedAsync();
+            await part.GetByText("Neue Kosten", new() { Exact = true }).ClickAsync();
+            await SelectAsync(page, "Kostenart", "2. Wasserversorgung", part);
+            await part.GetByText("Erfasste Rechnung", new() { Exact = true }).ClickAsync();
+            await SelectAsync(page, "Beleg", "Dachdecker Roth · 300,50 € vom 01.03.2026 · nur bezahlen, offen 300,50 €", part);
+            await Assertions.Expect(part).ToContainTextAsync("Die Kosten dieses Belegs sind schon gebucht.");
+            await Assertions.Expect(part.GetByLabel("Leistungszeitraum von")).ToHaveCountAsync(0);
             await page.GetByRole(AriaRole.Button, new() { Name = "Zuordnen", Exact = true }).ClickAsync();
             await ExpectSnackbarAsync(page, "Der Umsatz wurde zugeordnet.");
             await Assertions.Expect(page.Locator("table.data-table").First).ToContainTextAsync("Rechnung bezahlt");
@@ -306,24 +306,50 @@ public class BankBrowserTests(PostgresFixture postgres) : BrowserTestBasis(postg
 
         await WithScreenshotOnFailureAsync(page, async () =>
         {
-            var dialog = page.Locator(".mud-dialog");
+            await page.GetByRole(AriaRole.Button, new() { Name = "Aufteilen" }).ClickAsync();
             foreach (var (amount, index) in new[] { ("650", 0), ("", 1) })
             {
-                await page.GetByRole(AriaRole.Button, new() { Name = "Teil hinzufügen" }).ClickAsync();
+                var part = page.Locator($"#assignment-part-{index + 1}");
                 if (amount.Length > 0)
                 {
-                    await dialog.GetByLabel("Betrag", new() { Exact = true }).FillAsync(amount);
+                    await part.GetByLabel("Betrag", new() { Exact = true }).FillAsync(amount);
                 }
 
-                await dialog.Locator(".mud-select", new() { Has = page.Locator("[aria-label='Mietverhältnis, Forderung oder Kaution']") }).Locator(".mud-input").First.ClickAsync();
+                await part.Locator(".mud-select", new() { Has = page.Locator("[aria-label='Mietverhältnis, Forderung oder Kaution']") }).Locator(".mud-input").First.ClickAsync();
                 await page.Locator(".mud-popover-open .mud-list-item", new() { HasText = "Forderung" }).Nth(index).ClickAsync();
-                await dialog.GetByRole(AriaRole.Button, new() { Name = "Übernehmen" }).ClickAsync();
             }
 
             await page.GetByRole(AriaRole.Button, new() { Name = "Zuordnen", Exact = true }).ClickAsync();
             await ExpectSnackbarAsync(page, "Der Umsatz wurde zugeordnet.");
             await Assertions.Expect(page.Locator("main")).ToContainTextAsync("auf Forderung");
             await Assertions.Expect(page.Locator("tfoot")).ToContainTextAsync("1.300,00 €");
+        });
+    }
+
+    [Fact]
+    public async Task After_an_assignment_the_next_open_transaction_follows()
+    {
+        var (_, account) = await SetupAsync();
+        var first = await TransactionAsync(account, new DateOnly(2026, 3, 5), -88m, "Stadtwerke Musterstadt", null, "Abschlag Strom");
+        var second = await TransactionAsync(account, new DateOnly(2026, 3, 4), -12.50m, "Bäckerei Korn", null, "Einkauf");
+        var page = await OpenAsync($"/verwaltung/bank/umsaetze/{first}/zuordnen?konto={account}");
+
+        await WithScreenshotOnFailureAsync(page, async () =>
+        {
+            var part = page.Locator("#assignment-part-1");
+            await SelectAsync(page, "Kostenart", "11. Beleuchtung (Allgemeinstrom)", part);
+            await SelectAsync(page, "Objekt", "Lindenweg 3", part);
+            await page.GetByRole(AriaRole.Button, new() { Name = "Zuordnen", Exact = true }).ClickAsync();
+
+            await page.WaitForURLAsync($"**/verwaltung/bank/umsaetze/{second}/zuordnen?konto={account}&meldung=zugeordnet");
+            await Assertions.Expect(page.Locator("[data-interactive=true]")).ToHaveCountAsync(1);
+            await ExpectSnackbarAsync(page, "Hier ist der nächste offene Umsatz.");
+            await Assertions.Expect(page.Locator("main")).ToContainTextAsync("Bäckerei Korn");
+
+            // The last one: the page stays and shows the result.
+            await page.GetByRole(AriaRole.Button, new() { Name = "Als privat ignorieren" }).ClickAsync();
+            await ExpectSnackbarAsync(page, "Der Umsatz wird ignoriert.");
+            await Assertions.Expect(page.GetByRole(AriaRole.Button, new() { Name = "Wieder öffnen" })).ToBeVisibleAsync();
         });
     }
 

@@ -1,13 +1,52 @@
 using Elocaro.Application.Bank;
-using Elocaro.Domain.Receipts;
 
 namespace Elocaro.Web.Components.Pages.Admin.Bank;
+
+/// <summary>What a part of a transaction is; decides which fields the form shows.</summary>
+public enum AssignmentPartKind
+{
+    /// <summary>Rent or deposit of a tenant (outflow: paid out to the tenant).</summary>
+    Tenant,
+
+    /// <summary>Pays a recorded receipt.</summary>
+    Receipt,
+
+    /// <summary>New costs (income: refund as a credit note).</summary>
+    Cost,
+
+    Loan,
+
+    /// <summary>Returned direct debit.</summary>
+    Return,
+}
 
 /// <summary>
 /// Form row of an assignment part; <see cref="Target"/> carries "L:&lt;lease&gt;", "C:&lt;charge&gt;" or "D:&lt;lease&gt;" (deposit).
 /// </summary>
 public sealed class AssignmentPartForm
 {
+    /// <summary>Choosing another kind clears its fields, so that nothing hidden travels along; amount and note stay.</summary>
+    public AssignmentPartKind Kind
+    {
+        get;
+        set
+        {
+            if (field == value)
+            {
+                return;
+            }
+
+            field = value;
+            Target = null;
+            ReceiptId = null;
+            LoanId = null;
+            LoanInterest = null;
+            ReversedPaymentId = null;
+            ReturnFee = null;
+            ClearCosts();
+        }
+    }
+
     public decimal? Amount { get; set; }
 
     public string? Target { get; set; }
@@ -40,6 +79,43 @@ public sealed class AssignmentPartForm
 
     public string? Note { get; set; }
 
+    /// <summary>The prefilled part of a transaction: rent for an income; for an expense the recorded receipt if an open amount fits, otherwise new costs.</summary>
+    public static AssignmentPartForm For(AssignmentOptions options, decimal amount)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        return new AssignmentPartForm
+        {
+            Kind = amount > 0 ? AssignmentPartKind.Tenant
+                : options.Receipts.Any(r => r.Open == -amount) ? AssignmentPartKind.Receipt
+                : AssignmentPartKind.Cost,
+        };
+    }
+
+    /// <summary>The kinds that are possible for the transaction, without those that have nothing to choose from.</summary>
+    public static IReadOnlyList<AssignmentPartKind> Kinds(AssignmentOptions options, bool income)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        return income
+            ? [AssignmentPartKind.Tenant, AssignmentPartKind.Cost]
+            : Enum.GetValues<AssignmentPartKind>().Where(k => k switch
+            {
+                AssignmentPartKind.Receipt => options.Receipts.Count > 0,
+                AssignmentPartKind.Loan => options.Loans.Count > 0,
+                AssignmentPartKind.Return => options.ReversiblePayments.Count > 0,
+                AssignmentPartKind.Tenant => options.Leases.Count > 0,
+                _ => true,
+            }).OrderBy(k => k == AssignmentPartKind.Tenant).ToList();
+    }
+
+    public static string KindText(AssignmentPartKind kind, bool income) => kind switch
+    {
+        AssignmentPartKind.Tenant => income ? "Miete oder Kaution" : "Auszahlung an Mieter",
+        AssignmentPartKind.Receipt => "Erfasste Rechnung",
+        AssignmentPartKind.Cost => income ? "Kostenerstattung" : "Neue Kosten",
+        AssignmentPartKind.Loan => "Darlehensrate",
+        _ => "Rücklastschrift",
+    };
+
     /// <summary>The selectable targets: leases, for income also open charges, and the deposits (for a payout only if something is held).</summary>
     public static IReadOnlyList<string> TargetKeys(AssignmentOptions options, bool income)
     {
@@ -68,9 +144,6 @@ public sealed class AssignmentPartForm
             : "Forderung: " + (options.Charges.FirstOrDefault(c => $"C:{c.Id}" == key)?.Text ?? "");
     }
 
-    /// <summary>The part only pays a recorded receipt, whose costs are booked already.</summary>
-    public bool PaysReceipt => ReceiptId is not null && string.IsNullOrWhiteSpace(CostType) && PropertyId is null;
-
     /// <summary>All costs of the chosen receipt are booked already.</summary>
     public bool OnlyPayable(AssignmentOptions options)
     {
@@ -81,11 +154,14 @@ public sealed class AssignmentPartForm
     /// <summary>A receipt whose costs are booked can only be paid: cost fields filled in before must not travel along.</summary>
     public void ReceiptChosen(AssignmentOptions options)
     {
-        if (!OnlyPayable(options))
+        if (OnlyPayable(options))
         {
-            return;
+            ClearCosts();
         }
+    }
 
+    private void ClearCosts()
+    {
         CostType = null;
         PropertyId = null;
         UnitId = null;
@@ -100,52 +176,19 @@ public sealed class AssignmentPartForm
         return options.Receipts.FirstOrDefault(r => r.Id == id)?.Text ?? "";
     }
 
-    /// <summary>Where the part goes, for the list of parts.</summary>
-    public string Text(AssignmentOptions options, bool income)
+    /// <summary>What is still missing for the chosen kind (the service checks again); <c>null</c> if complete.</summary>
+    public string? Missing()
     {
-        ArgumentNullException.ThrowIfNull(options);
-        if (!string.IsNullOrEmpty(Target))
+        var hasCostType = !string.IsNullOrWhiteSpace(CostType);
+        return Kind switch
         {
-            return TargetText(options, Target);
-        }
-
-        var costs = string.Join(" · ", new[] { CostTypeText(CostType), options.Properties.FirstOrDefault(o => o.Id == PropertyId)?.Name }.Where(text => !string.IsNullOrEmpty(text)));
-        if (income)
-        {
-            return string.IsNullOrWhiteSpace(CostType) ? "Nach Verrechnungsreihenfolge" : "Kostenerstattung (Gutschrift): " + costs;
-        }
-
-        if (ReversedPaymentId is { } reversed)
-        {
-            return "Rücklastschrift: " + (options.ReversiblePayments.FirstOrDefault(p => p.Id == reversed)?.Text ?? "");
-        }
-
-        if (LoanId is { } loan)
-        {
-            return "Darlehensrate: " + (options.Loans.FirstOrDefault(l => l.Id == loan)?.Text ?? "");
-        }
-
-        return PaysReceipt ? "Rechnung bezahlt: " + ReceiptText(options, ReceiptId) : costs;
-    }
-
-    private static string CostTypeText(string? key) =>
-        CostTypes.All.FirstOrDefault(k => k.Key == key) is { } kind
-            ? kind.Allocable ? $"{kind.BetrKvNumber}. {kind.Name}" : $"{kind.Name} (nicht umlagefähig)"
-            : "";
-
-    public AssignmentPartForm Copy() => (AssignmentPartForm)MemberwiseClone();
-
-    /// <summary>Checks the required target of a part before it is added (the service checks again).</summary>
-    public Application.Common.Result Validate(bool income)
-    {
-        if (ReversedPaymentId is not null || LoanId is not null || !string.IsNullOrEmpty(Target) || PaysReceipt || (!string.IsNullOrWhiteSpace(CostType) && PropertyId is not null))
-        {
-            return new Application.Common.Result(true, []);
-        }
-
-        return Application.Common.Result.Failed(income
-            ? "Bitte ein Mietverhältnis oder eine Forderung wählen, oder für eine Kostenerstattung Kostenart und Objekt angeben."
-            : "Bitte Kostenart und Objekt oder einen vorhandenen Beleg wählen, eine Rücklastschrift oder ein Darlehen zuordnen, oder einen Mieter für die Auszahlung wählen.");
+            AssignmentPartKind.Tenant => string.IsNullOrEmpty(Target) ? "Bitte das Mietverhältnis, die Forderung oder die Kaution wählen." : null,
+            AssignmentPartKind.Return => ReversedPaymentId is null ? "Bitte die stornierte Zahlung wählen." : null,
+            AssignmentPartKind.Loan => LoanId is null ? "Bitte das Darlehen wählen." : null,
+            AssignmentPartKind.Receipt when ReceiptId is null => "Bitte den Beleg wählen.",
+            AssignmentPartKind.Receipt => hasCostType != (PropertyId is not null) ? "Bitte Kostenart und Objekt angeben oder beides leer lassen." : null,
+            _ => hasCostType && PropertyId is not null ? null : "Bitte Kostenart und Objekt wählen.",
+        };
     }
 
     public AssignmentPartInput ToInput()
@@ -175,18 +218,17 @@ public sealed class AssignmentPartForm
             LeaseId = lease,
             ChargeId = charge,
             DepositLeaseId = deposit,
-            // Cost fields filled in before the target was set to a deposit must not travel along.
-            CostType = deposit is not null || string.IsNullOrWhiteSpace(CostType) ? null : CostType,
-            PropertyId = deposit is null ? PropertyId : null,
-            UnitId = deposit is null ? UnitId : null,
-            From = deposit is null ? From : null,
-            To = deposit is null ? To : null,
-            Allocable = deposit is null ? Allocable : null,
-            ReceiptId = deposit is null ? ReceiptId : null,
+            CostType = string.IsNullOrWhiteSpace(CostType) ? null : CostType,
+            PropertyId = PropertyId,
+            UnitId = UnitId,
+            From = From,
+            To = To,
+            Allocable = Allocable,
+            ReceiptId = ReceiptId,
             LoanId = LoanId,
-            LoanInterest = LoanId is null ? null : LoanInterest,
+            LoanInterest = LoanInterest,
             ReversedPaymentId = ReversedPaymentId,
-            ReturnFee = ReversedPaymentId is null ? null : ReturnFee,
+            ReturnFee = ReturnFee,
             Note = string.IsNullOrWhiteSpace(Note) ? null : Note.Trim(),
         };
     }

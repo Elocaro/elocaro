@@ -79,7 +79,7 @@
                         {
                             <MudButton Variant="@(row.Suggestion.Score >= 70 ? Variant.Filled : Variant.Outlined)" Color="Color.Primary" OnClick="@(() => gate.RunAsync(() => AcceptAsync(u)))" aria-label="@($"Vorschlag für den Umsatz vom {Format.Date(u.BookingDate)} über {Format.Money(u.Amount)} bestätigen")" Disabled="@gate.Busy">Bestätigen</MudButton>
                         }
-                        <MudButton Variant="Variant.Outlined" Href="@($"/verwaltung/bank/umsaetze/{u.Id}/zuordnen")" aria-label="@($"Umsatz vom {Format.Date(u.BookingDate)} über {Format.Money(u.Amount)} ändern oder aufteilen")">Ändern / Aufteilen</MudButton>
+                        <MudButton Variant="Variant.Outlined" Href="@($"/verwaltung/bank/umsaetze/{u.Id}/zuordnen{(accountId is { } account ? $"?konto={account}" : "")}")" aria-label="@($"Umsatz vom {Format.Date(u.BookingDate)} über {Format.Money(u.Amount)} ändern oder aufteilen")">Ändern / Aufteilen</MudButton>
                         <MudButton Variant="Variant.Text" OnClick="@(() => gate.RunAsync(() => IgnoreAsync(u)))" aria-label="@($"Umsatz vom {Format.Date(u.BookingDate)} über {Format.Money(u.Amount)} ignorieren")" Disabled="@gate.Busy">Ignorieren</MudButton>
                     </div>
                 </li>

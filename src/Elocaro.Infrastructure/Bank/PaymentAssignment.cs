@@ -49,6 +49,16 @@ internal sealed class PaymentAssignment(ElocaroDbContext db, IDepositBooking dep
         }).ToList();
     }
 
+    public async Task<Guid?> NextOpenAsync(Guid transactionId, Guid? bankAccountId = null, CancellationToken cancellationToken = default)
+    {
+        var date = await db.Set<Transaction>().Where(u => u.Id == transactionId).Select(u => (DateOnly?)u.BookingDate).SingleOrDefaultAsync(cancellationToken);
+        return await db.Set<Transaction>()
+            .Where(u => u.Status == TransactionStatus.Open && u.Id != transactionId && (bankAccountId == null || u.BankAccountId == bankAccountId))
+            .OrderByDescending(u => u.BookingDate < date || (u.BookingDate == date && u.Id.CompareTo(transactionId) < 0))
+            .ThenByDescending(u => u.BookingDate).ThenByDescending(u => u.Id)
+            .Select(u => (Guid?)u.Id).FirstOrDefaultAsync(cancellationToken);
+    }
+
     public async Task<AssignmentProposal?> ProposalAsync(Guid transactionId, CancellationToken cancellationToken = default)
     {
         var transaction = await db.Set<Transaction>().AsNoTracking().SingleOrDefaultAsync(u => u.Id == transactionId, cancellationToken);
