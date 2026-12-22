@@ -81,6 +81,17 @@ public class MeterTests
     }
 
     [Fact]
+    public void Meter_replacement_with_another_unit_converts_the_old_consumption_to_the_unit_of_the_new_meter()
+    {
+        var old = new Meter(Guid.NewGuid(), MeterType.Heat, "Wärme", "ALT", D(2025, 12, 31), 10m) { MeasurementUnit = MeasurementUnit.MegawattHours };
+        var newItem = old.Replace(D(2026, 6, 30), 14m, "NEU", 0m);
+        newItem.MeasurementUnit = MeasurementUnit.KilowattHours;
+        newItem.RecordReading(D(2026, 12, 31), 3000m, ReadingType.Reading, "Max");
+
+        Assert.Equal(7000m, ConsumptionCalculator.Calculate([old, newItem], Period.CalendarYear(2026)).Quantity); // 4 MWh + 3000 kWh
+    }
+
+    [Fact]
     public void Missing_final_reading_is_named_instead_of_extrapolated()
     {
         var meter = WaterMeter(D(2025, 12, 31), 100m);

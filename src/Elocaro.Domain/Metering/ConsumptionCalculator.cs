@@ -44,6 +44,7 @@ public static class ConsumptionCalculator
     /// <summary>
     /// Consumption of a measuring point (chain of replaced meters, oldest first) from the reading at the end of the day before
     /// <c>zeitraum.Von</c> to the reading at the end of <c>zeitraum.Bis</c>. Readings count as the reading at the end of the day.
+    /// The quantity is in the unit of the newest meter; replaced meters may have counted in another one (MWh, then kWh).
     /// </summary>
     public static Consumption Calculate(IReadOnlyList<Meter> meteringPoint, Period period)
     {
@@ -56,7 +57,8 @@ public static class ConsumptionCalculator
         var start = period.From.AddDays(-1);
         var basis = new List<ReadingOnDay>();
         decimal total = 0;
-        foreach (var meter in meteringPoint.OrderBy(z => z.InstalledOn))
+        var chain = meteringPoint.OrderBy(z => z.InstalledOn).ToList();
+        foreach (var meter in chain)
         {
             // Section of this meter within the period
             var from = start > meter.InstalledOn ? start : meter.InstalledOn;
@@ -76,7 +78,7 @@ public static class ConsumptionCalculator
 
             basis.Add(opening);
             basis.Add(closing);
-            total += closing.Value - opening.Value;
+            total += (closing.Value - opening.Value) * meter.UnitFactor() / chain[^1].UnitFactor();
         }
 
         return basis.Count == 0
