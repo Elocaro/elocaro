@@ -91,14 +91,13 @@
     [Parameter]
     public Guid? Id { get; set; }
 
-    [SupplyParameterFromQuery(Name = "iban")]
-    private string? QueryIban { get; set; }
+    /// <summary>The transaction the new rule is made from.</summary>
+    [SupplyParameterFromQuery(Name = "umsatz")]
+    private Guid? TransactionId { get; set; }
 
-    [SupplyParameterFromQuery(Name = "name")]
-    private string? QueryName { get; set; }
-
-    [SupplyParameterFromQuery(Name = "richtung")]
-    private string? QueryDirection { get; set; }
+    /// <summary>Where the rule was started from. Only a path inside the administration, so the query cannot lead elsewhere.</summary>
+    [SupplyParameterFromQuery(Name = ReturnTarget.QueryName)]
+    private string? ReturnTo { get; set; }
 
     protected override async Task OnInitializedAsync()
     {
@@ -112,12 +111,9 @@
                 data = existing;
             }
         }
-        else
+        else if (TransactionId is { } transaction && await MatchRules.DraftAsync(transaction) is { } draft)
         {
-            data.CounterpartyIban = QueryIban;
-            data.CounterpartyContains = QueryName;
-            data.Name = string.IsNullOrWhiteSpace(QueryName) ? "" : $"Regel für {QueryName}";
-            data.Direction = Enum.TryParse<RuleDirection>(QueryDirection, out var direction) ? direction : RuleDirection.Any;
+            data = draft.Rule;
         }
 
         loaded = true;
@@ -138,7 +134,8 @@
         var result = await MatchRules.SaveAsync(Id, data);
         if (result.Succeeded)
         {
-            Navigation.NavigateTo("/verwaltung/bank/regeln?meldung=gespeichert");
+            var target = ReturnTarget.From(ReturnTo)?.Href ?? "/verwaltung/bank/regeln";
+            Navigation.NavigateTo($"{target}{(target.Contains('?', StringComparison.Ordinal) ? '&' : '?')}meldung=gespeichert");
         }
         else
         {

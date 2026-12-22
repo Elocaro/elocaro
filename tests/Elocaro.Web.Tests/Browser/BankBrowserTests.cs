@@ -341,10 +341,19 @@ public class BankBrowserTests(PostgresFixture postgres) : BrowserTestBasis(postg
             await SelectAsync(page, "Objekt", "Lindenweg 3", part);
             await page.GetByRole(AriaRole.Button, new() { Name = "Zuordnen", Exact = true }).ClickAsync();
 
-            await page.WaitForURLAsync($"**/verwaltung/bank/umsaetze/{second}/zuordnen?konto={account}&meldung=zugeordnet");
+            await page.WaitForURLAsync($"**/verwaltung/bank/umsaetze/{second}/zuordnen?konto={account}&meldung=zugeordnet&zuletzt={first}");
             await Assertions.Expect(page.Locator("[data-interactive=true]")).ToHaveCountAsync(1);
             await ExpectSnackbarAsync(page, "Hier ist der nächste offene Umsatz.");
             await Assertions.Expect(page.Locator("main")).ToContainTextAsync("Bäckerei Korn");
+
+            // The assignment becomes a rule without entering it again, and the way leads back to the open transaction.
+            await page.Locator("#previous-transaction").GetByRole(AriaRole.Link, new() { Name = "Künftig so vorschlagen" }).ClickAsync();
+            await page.WaitForURLAsync("**/verwaltung/bank/regeln/neu?*");
+            await Assertions.Expect(page.Locator("[data-interactive=true]")).ToHaveCountAsync(1);
+            await Assertions.Expect(page.GetByLabel("Name der Gegenseite enthält")).ToHaveValueAsync("Stadtwerke Musterstadt");
+            await page.GetByRole(AriaRole.Button, new() { Name = "Speichern" }).ClickAsync();
+            await page.WaitForURLAsync($"**/verwaltung/bank/umsaetze/{second}/zuordnen?konto={account}&meldung=gespeichert");
+            await Assertions.Expect(page.Locator("[data-interactive=true]")).ToHaveCountAsync(1);
 
             // The last one: the page stays and shows the result.
             await page.GetByRole(AriaRole.Button, new() { Name = "Als privat ignorieren" }).ClickAsync();
@@ -375,7 +384,8 @@ public class BankBrowserTests(PostgresFixture postgres) : BrowserTestBasis(postg
             await SelectAsync(page, "Kostenart (Ausgabe)", "11. Beleuchtung (Allgemeinstrom)");
             await SelectAsync(page, "Objekt (Ausgabe)", "Lindenweg 3");
             await page.GetByRole(AriaRole.Button, new() { Name = "Speichern" }).ClickAsync();
-            await page.WaitForURLAsync("**/verwaltung/bank/regeln?meldung=gespeichert");
+            await page.WaitForURLAsync("**/zuordnen?meldung=gespeichert");
+            await GotoInteractiveAsync(page, "/verwaltung/bank/regeln");
             await Assertions.Expect(page.Locator("main")).ToContainTextAsync("Stadtwerke Allgemeinstrom");
             await Assertions.Expect(page.Locator("main")).ToContainTextAsync("Beleuchtung (Allgemeinstrom)");
 

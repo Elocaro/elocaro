@@ -3,6 +3,7 @@ using Elocaro.Application.Common;
 using Elocaro.Domain.Bank;
 using Elocaro.Domain.Bank.Matching;
 using Elocaro.Domain.Common;
+using Elocaro.Domain.Finance;
 using Elocaro.Domain.Properties;
 using Elocaro.Domain.Receipts;
 using Elocaro.Infrastructure.Common;
@@ -38,6 +39,53 @@ internal sealed class MatchRules(ElocaroDbContext db) : IMatchRules
             Allocable = rule.Allocable,
             LeaseId = rule.LeaseId,
         };
+    }
+
+    public async Task<MatchRuleDraft?> DraftAsync(Guid transactionId, CancellationToken cancellationToken = default)
+    {
+        var transaction = await db.Set<Transaction>().AsNoTracking().SingleOrDefaultAsync(t => t.Id == transactionId, cancellationToken);
+        if (transaction is null)
+        {
+            return null;
+        }
+
+        var income = transaction.Amount > 0;
+        var iban = Iban.IsValid(transaction.CounterpartyIban) ? transaction.CounterpartyIban : null;
+        var name = TrimToNull(transaction.CounterpartyName);
+        var rule = new MatchRuleInput
+        {
+            Name = name is null ? "" : $"Regel für {name}"[..Math.Min(100, name.Length + 10)],
+            Direction = income ? RuleDirection.Income : RuleDirection.Expense,
+            // The IBAN is unambiguous; the name is spelled differently from booking to booking and only stands in for a missing IBAN.
+            CounterpartyIban = iban,
+            CounterpartyContains = iban is null ? name : null,
+            Action = transaction.Status == TransactionStatus.Ignored ? RuleAction.Ignore : income ? RuleAction.Lease : RuleAction.Expense,
+        };
+
+        // Only a transaction with one target says what the next one is; a payment of a recorded receipt must not become new costs every time.
+        var parts = await db.Set<TransactionAssignment>().AsNoTracking().Where(a => a.TransactionId == transactionId).Take(2).ToListAsync(cancellationToken);
+        var part = parts.Count == 1 ? parts[0] : null;
+        if (!income && part is { ReceiptCreated: true, CostItemId: { } itemId })
+        {
+            var item = await db.Set<CostItem>().AsNoTracking().SingleAsync(c => c.Id == itemId, cancellationToken);
+            rule.CostType = item.CostType;
+            rule.PropertyId = item.PropertyId;
+            rule.UnitId = item.UnitId;
+            rule.Allocable = item.Allocable == CostTypes.Find(item.CostType)?.Allocable ? null : item.Allocable;
+        }
+        else if (income && part?.PaymentId is { } paymentId)
+        {
+            rule.LeaseId = await db.Set<Payment>().Where(p => p.Id == paymentId).Select(p => (Guid?)p.LeaseId).SingleAsync(cancellationToken);
+        }
+
+        var worthwhile = rule.Name.Length > 0 && (rule.CostType is not null || rule.LeaseId is not null);
+        if (worthwhile)
+        {
+            var input = new MatchInput(transaction.BookingDate, transaction.Amount, transaction.CounterpartyName, transaction.CounterpartyIban, transaction.Purpose, null);
+            worthwhile = !(await db.Set<MatchRule>().AsNoTracking().ToListAsync(cancellationToken)).Any(r => r.Matches(input));
+        }
+
+        return new MatchRuleDraft(rule, worthwhile);
     }
 
     public Task<Result> SaveAsync(Guid? id, MatchRuleInput data, CancellationToken cancellationToken = default) =>

@@ -51,6 +51,9 @@ public interface IMatchRules
 
     Task<MatchRuleInput?> GetAsync(Guid id, CancellationToken cancellationToken = default);
 
+    /// <summary>A rule prefilled from a transaction and, once it is assigned, from its assignment; <c>null</c> if the transaction does not exist.</summary>
+    Task<MatchRuleDraft?> DraftAsync(Guid transactionId, CancellationToken cancellationToken = default);
+
     Task<Result> SaveAsync(Guid? id, MatchRuleInput data, CancellationToken cancellationToken = default);
 
     Task<Result> DeleteAsync(Guid id, CancellationToken cancellationToken = default);
@@ -209,5 +212,8 @@ public sealed class MatchRuleInput
 
     public Guid? LeaseId { get; set; }
 }
+
+/// <param name="Worthwhile">The rule could be saved as it is and no existing rule covers the transaction yet: the page offers it.</param>
+public sealed record MatchRuleDraft(MatchRuleInput Rule, bool Worthwhile);
 
 public sealed record MatchRuleRow(Guid Id, string Name, int Priority, string Condition, string Target, RuleAction Action);

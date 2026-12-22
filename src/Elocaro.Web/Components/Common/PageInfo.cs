@@ -461,7 +461,7 @@ public static class PageInfoCatalog
                 new("So arbeiten Sie",
                     "Ein Vorschlag nennt seine Begründung, etwa die IBAN oder den Verwendungszweck.",
                     "Eine Sammelzahlung teilen Sie auf mehrere Forderungen auf.",
-                    "Aus einem Umsatz können Sie direkt eine Regel erstellen, damit gleichartige Umsätze künftig automatisch zugeordnet werden."),
+                    "Nach einer eigenen Zuordnung können Sie daraus eine Regel anlegen; gleichartige Umsätze bekommen dann denselben Vorschlag."),
             ],
             [new("Regeln", $"{Admin}/bank/regeln")]), $"{Admin}/bank/zuordnung", $"{Admin}/bank/umsaetze/{{id}}/zuordnen");
 

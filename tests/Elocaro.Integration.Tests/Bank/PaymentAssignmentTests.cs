@@ -385,6 +385,38 @@ public class PaymentAssignmentTests(PostgresFixture postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_rule_draft_takes_its_target_from_the_assignment_and_is_offered_only_when_it_helps()
+    {
+        async Task<MatchRuleDraft> Draft(Guid id) => (await WithAsync<IMatchRules, MatchRuleDraft?>(r => r.DraftAsync(id, Ct)))!;
+        Task<Result> Assign(Guid id, params AssignmentPartInput[] parts) => WithAsync<IPaymentAssignment, Result>(a => a.AssignAsync(id, parts, Ct));
+
+        var expense = await TransactionAsync(new DateOnly(2026, 3, 5), -88m, "Stadtwerke", SupplierIban, "Abschlag");
+        Assert.False((await Draft(expense)).Worthwhile);
+        Validate(await Assign(expense, new AssignmentPartInput { CostType = "betrkv-11", PropertyId = house, Allocable = false }));
+        var draft = await Draft(expense);
+        Assert.True(draft.Worthwhile);
+        Assert.Equal((SupplierIban, null, RuleAction.Expense, "betrkv-11", house, false),
+            (draft.Rule.CounterpartyIban, draft.Rule.CounterpartyContains, draft.Rule.Action, draft.Rule.CostType, draft.Rule.PropertyId!.Value, draft.Rule.Allocable));
+
+        // The draft can be saved as it is; afterwards the rule covers the transaction.
+        Validate(await WithAsync<IMatchRules, Result>(r => r.SaveAsync(null, draft.Rule, Ct)));
+        Assert.False((await Draft(expense)).Worthwhile);
+
+        var rent = await TransactionAsync(new DateOnly(2026, 3, 5), 100m, "Sozialamt", null, "Miete");
+        Validate(await Assign(rent, new AssignmentPartInput { LeaseId = lease }));
+        draft = await Draft(rent);
+        Assert.Equal((true, "Sozialamt", RuleAction.Lease, lease), (draft.Worthwhile, draft.Rule.CounterpartyContains, draft.Rule.Action, draft.Rule.LeaseId!.Value));
+
+        // A split has no single target, and paying a recorded receipt must not create new costs next time.
+        var split = await TransactionAsync(new DateOnly(2026, 3, 6), -30m, "Handwerker", null, "Rechnung");
+        Validate(await Assign(split, new AssignmentPartInput { Amount = 10m, CostType = "betrkv-02", PropertyId = house }, new AssignmentPartInput { CostType = "betrkv-03", PropertyId = house }));
+        Assert.False((await Draft(split)).Worthwhile);
+        var paid = await TransactionAsync(new DateOnly(2026, 3, 6), -50m, "Dachdecker", null, "Rechnung");
+        Validate(await Assign(paid, new AssignmentPartInput { ReceiptId = await SplitReceiptAsync(50m, "R-1") }));
+        Assert.False((await Draft(paid)).Worthwhile);
+    }
+
+    [Fact]
     public async Task Rules_apply_before_scoring_and_can_ignore_transactions()
     {
         var wasser = Validate(await WithAsync<IMatchRules, Result>(r => r.SaveAsync(null, new MatchRuleInput

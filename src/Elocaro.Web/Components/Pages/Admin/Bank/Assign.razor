@@ -3,6 +3,7 @@
 @using MudBlazor
 @inject IPaymentAssignment Assignment
 @inject IBankService Bank
+@inject IMatchRules MatchRules
 @inject Notifier Notify
 @inject Confirmations Confirm
 @inject NavigationManager Navigation
@@ -24,6 +25,17 @@ var income = u.Amount > 0;
 <PageHeader Title="@($"Umsatz {Format.Money(u.Amount)} vom {Format.Date(u.BookingDate)}")" Subtitle="@proposal.Account" Back="@($"/verwaltung/bank/zuordnung{AccountQuery}")" BackText="Zuordnung" />
 
 <ErrorList Errors="errors" />
+
+@if (previous is not null)
+{
+    <Notice Level="NoticeLevel.Info" id="previous-transaction">
+        Zuletzt zugeordnet: <a href="@Page(previous.Id)">@Format.Money(previous.Amount) vom @Format.Date(previous.BookingDate)@(previous.CounterpartyName is null ? "" : $", {previous.CounterpartyName}")</a>.
+        @if (offerRule)
+        {
+            <a href="@RuleLink(previous.Id)">Künftig so vorschlagen (Regel anlegen)</a>
+        }
+    </Notice>
+}
 
 <section>
     <h2>Umsatz</h2>
@@ -61,6 +73,10 @@ var income = u.Amount > 0;
             </table>
         </div>
         <MudButton Variant="Variant.Outlined" Color="Color.Error" OnClick="@(() => gate.RunAsync(UnassignAsync))" Disabled="@gate.Busy">Zuordnung rückgängig machen</MudButton>
+        @if (previous is null && offerRule)
+        {
+            <p><a href="@RuleLink(Id)">Künftig so vorschlagen (Regel anlegen)</a></p>
+        }
     </section>
 }
 else if (u.Status == TransactionStatus.Ignored)
@@ -100,6 +116,7 @@ else if (options is not null)
                 </article>
             }
         }
+        <p><a href="@RuleLink(Id)">Regel aus diesem Umsatz anlegen</a></p>
     </section>
 
     <section>
@@ -153,7 +170,6 @@ else if (options is not null)
             <AppTextField @bind-Value="ignoreNote" Label="Notiz (optional)" Placeholder="z. B. privat, Umbuchung" />
             <MudButton Variant="Variant.Outlined" OnClick="@(() => gate.RunAsync(IgnoreAsync))" Disabled="@gate.Busy">Als privat ignorieren</MudButton>
         </div>
-        <p><a href="@RuleLink(u)">Regel aus diesem Umsatz anlegen</a></p>
     </section>
 }
 
@@ -173,6 +189,8 @@ else if (options is not null)
     private List<AssignmentPartForm> parts = [];
     private IReadOnlyList<string>? partErrors;
     private string? ignoreNote;
+    private TransactionRow? previous;
+    private bool offerRule;
     private bool loaded;
 
     [Parameter]
@@ -182,9 +200,21 @@ else if (options is not null)
     [SupplyParameterFromQuery(Name = "konto")]
     private Guid? Account { get; set; }
 
+    /// <summary>The transaction assigned just before the jump to this one.</summary>
+    [SupplyParameterFromQuery(Name = "zuletzt")]
+    private Guid? PreviousId { get; set; }
+
     private string AccountQuery => Account is { } account ? $"?konto={account}" : "";
 
-    protected override async Task OnInitializedAsync() => await LoadAsync();
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+        if (PreviousId is { } id && await Assignment.ProposalAsync(id) is { Transaction: { Status: TransactionStatus.Assigned } transaction })
+        {
+            previous = transaction;
+            offerRule = await MatchRules.DraftAsync(id) is { Worthwhile: true };
+        }
+    }
 
     private async Task LoadAsync()
     {
@@ -192,6 +222,8 @@ else if (options is not null)
         if (proposal is not null)
         {
             assignments = await Assignment.AssignmentsAsync(Id);
+            previous = null;
+            offerRule = await MatchRules.DraftAsync(Id) is { Worthwhile: true };
             if (proposal.Transaction.Status == TransactionStatus.Open)
             {
                 options = await Assignment.OptionsAsync();
@@ -211,22 +243,9 @@ else if (options is not null)
         }
     }
 
-    private static string RuleLink(TransactionRow u)
-    {
-        var query = new List<string>();
-        if (!string.IsNullOrWhiteSpace(u.CounterpartyIban))
-        {
-            query.Add("iban=" + Uri.EscapeDataString(u.CounterpartyIban));
-        }
+    private string Page(Guid id) => $"/verwaltung/bank/umsaetze/{id}/zuordnen{AccountQuery}";
 
-        if (!string.IsNullOrWhiteSpace(u.CounterpartyName))
-        {
-            query.Add("name=" + Uri.EscapeDataString(u.CounterpartyName));
-        }
-
-        query.Add("richtung=" + (u.Amount > 0 ? "Income" : "Expense"));
-        return "/verwaltung/bank/regeln/neu?" + string.Join('&', query);
-    }
+    private string RuleLink(Guid id) => ReturnTarget.AppendTo($"/verwaltung/bank/regeln/neu?umsatz={id}", Page(Id));
 
     private async Task AssignAsync()
     {
@@ -239,7 +258,7 @@ else if (options is not null)
 
         var result = await Assignment.AssignAsync(Id, parts.Select(p => p.ToInput()).ToList());
         partErrors = result.Errors;
-        await ContinueAsync(result, "Der Umsatz wurde zugeordnet.", "zugeordnet");
+        await ContinueAsync(result, "Der Umsatz wurde zugeordnet.", $"zugeordnet&zuletzt={Id}");
     }
 
     private async Task AcceptAsync(int rank)
@@ -267,7 +286,7 @@ else if (options is not null)
         if (await Assignment.NextOpenAsync(Id, Account) is { } next)
         {
             // Same page with another id: only a full load starts it afresh.
-            Navigation.NavigateTo($"/verwaltung/bank/umsaetze/{next}/zuordnen?{(Account is { } account ? $"konto={account}&" : "")}meldung={key}", forceLoad: true);
+            Navigation.NavigateTo($"{Page(next)}{(Account is null ? '?' : '&')}meldung={key}", forceLoad: true);
             return;
         }
 
