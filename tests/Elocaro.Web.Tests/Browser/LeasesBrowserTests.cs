@@ -252,6 +252,25 @@ public class LeasesBrowserTests(PostgresFixture postgres) : BrowserTestBasis(pos
     }
 
     [Fact]
+    public async Task A_termination_is_recorded_in_the_tenant_change_and_sets_the_last_day()
+    {
+        var (apartment, anna, _) = await MasterDataAsync();
+        var id = await LeaseAsync(apartment, anna, Today.AddMonths(-12));
+        var page = await OpenAsync($"/verwaltung/vertraege/{id}/auszug");
+
+        await WithScreenshotOnFailureAsync(page, async () =>
+        {
+            await page.GetByLabel("Eingegangen am").FillAsync(German(Today));
+            await page.GetByRole(AriaRole.Button, new() { Name = "Kündigung erfassen" }).ClickAsync();
+
+            await page.WaitForURLAsync("**/auszug?meldung=kuendigung-erfasst");
+            await Assertions.Expect(page.Locator("main")).ToContainTextAsync($"endet am {German(Elocaro.Domain.Leases.Lease.TerminationDateForTenant(Today))}");
+            await Assertions.Expect(page.Locator("#tenancy-change .process-step.is-done", new() { HasText = "Kündigung" })).ToHaveCountAsync(1);
+            await Assertions.Expect(page.Locator("#termination")).ToHaveCountAsync(0);
+        });
+    }
+
+    [Fact]
     public async Task A_page_opened_out_of_a_process_offers_the_way_back_but_never_outside_the_administration()
     {
         var (apartment, anna, _) = await MasterDataAsync();

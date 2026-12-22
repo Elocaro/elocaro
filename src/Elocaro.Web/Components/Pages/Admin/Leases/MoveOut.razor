@@ -39,7 +39,19 @@
                 <Notice Level="NoticeLevel.Info">Das Mietverhältnis ist befristet bis @Format.Date(fixedEnd). Ein Auszug ist noch nicht erfasst; ziehen die Mieter früher oder später aus, tragen Sie hier den tatsächlich letzten Tag ein.</Notice>
             }
 
-            @MoveOutForm
+            @if (lease.TerminationReceivedOn is null)
+            {
+                <section id="termination">
+                    <h2>Kündigung</h2>
+                    <p class="help">Wurde gekündigt, erfassen Sie zuerst die Kündigung: Daraus ergibt sich der letzte Tag. Ohne Kündigung (einvernehmliches Ende) geht es direkt mit dem Auszug weiter.</p>
+                    <TerminationForm Lease="lease" OnTerminated="Reload" />
+                </section>
+            }
+
+            <section>
+                <h2>Auszug</h2>
+                @MoveOutForm
+            </section>
         }
     }
 </InteractiveShell>
@@ -64,10 +76,10 @@
         <AppDateField @bind-Value="input.End" Label="Letzter Tag des Mietverhältnisses" Required="true" />
         @if (lease?.TerminationReceivedOn is null)
         {
-            <p class="small">Es ist keine Kündigung erfasst: der Auszug wird als einvernehmliches Ende gespeichert. Wer gekündigt hat, tragen Sie vorher im Vertrag unter „Kündigung“ ein.</p>
+            <p class="small">Es ist keine Kündigung erfasst: der Auszug wird als einvernehmliches Ende gespeichert.</p>
         }
 
-        <h2>Neue Anschrift der Mieter</h2>
+        <h3>Neue Anschrift der Mieter</h3>
         <p class="small">Für die Zustellung der Nebenkostenabrechnung und der Kautionsabrechnung. Gilt ab dem Tag nach dem Auszug.</p>
         <div class="form-grid">
             <AppTextField @bind-Value="input.NewStreet" Label="Straße und Hausnummer" />
@@ -83,6 +95,9 @@
         input.End ??= lease?.Term.To ?? End;
         loaded = true;
     }
+
+    // The track of the tenant change reads its state when the page loads.
+    private void Reload() => Navigation.NavigateTo($"/verwaltung/vertraege/{Id}/auszug?meldung=kuendigung-erfasst", forceLoad: true);
 
     private async Task MoveOutAsync()
     {
