@@ -126,6 +126,28 @@ public class RentIncreasesTests(PostgresFixture postgres, GotenbergFixture goten
     }
 
     [Fact]
+    public async Task The_comparative_rent_of_a_lease_on_several_rooms_counts_the_area_of_all_of_them()
+    {
+        var house = (await WithAsync<IPropertyService, IReadOnlyList<PropertyOverview>>(p => p.ListAsync(null, Ct))).Single().Id;
+        var flat = Validate(await WithAsync<IPropertyService, Result>(p => p.CreateUnitAsync(house, new UnitInput { Name = "WG Süd" }, Ct)));
+        var rooms = new List<Guid>();
+        foreach (var (name, area) in new[] { ("Zimmer 1", 14m), ("Zimmer 2", 16m) })
+        {
+            var room = Validate(await WithAsync<IPropertyService, Result>(p => p.CreateRoomAsync(flat, new RoomInput { Name = name }, Ct)));
+            Validate(await WithAsync<IPropertyService, Result>(p => p.SetRoomAreaAsync(room, new AreaInput { From = new DateOnly(2020, 1, 1), Area = area }, Ct)));
+            rooms.Add(room);
+        }
+
+        var tenant = Validate(await WithAsync<IPersonService, Result>(p => p.CreateAsync(new PersonInput { FirstName = "Test", LastName = "Zweizimmer" }, null, Ct)));
+        var lease = Validate(await WithAsync<ILeaseService, Result>(l => l.CreateAsync(
+            new LeaseCreation { RentalUnitId = rooms[0], AdditionalRoomIds = [rooms[1]], Start = new DateOnly(2022, 4, 1), TenantIds = [tenant], BaseRent = 250m }, Ct)));
+
+        var check = await WithAsync<IRentIncreases, RentIncreaseCheck>(r => r.CheckAsync(lease, ComparativeInput(), Ct));
+
+        Assert.Equal(279m, check.ComparativeRent); // 9.30 €/m² × (14 + 16) m²
+    }
+
+    [Fact]
     public async Task Demands_above_the_cap_limit_or_the_comparative_rent_and_during_a_graduated_or_index_rent_are_refused()
     {
         var tooHigh = ComparativeInput();

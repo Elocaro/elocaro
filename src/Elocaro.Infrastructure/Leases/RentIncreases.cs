@@ -701,24 +701,26 @@ internal sealed class RentIncreases(ElocaroDbContext db, IPdfGenerator pdf, IDoc
 
     private async Task<Context?> LoadAsync(Guid leaseId, CancellationToken cancellationToken)
     {
-        var lease = await db.Set<Lease>().Include(v => v.Parties).Include(v => v.Components).Include(v => v.RentSteps).Include(v => v.People).AsSplitQuery()
+        var lease = await db.Set<Lease>().Include(v => v.Parties).Include(v => v.Components).Include(v => v.RentSteps).Include(v => v.People).Include(v => v.ExtraRooms).AsSplitQuery()
             .SingleOrDefaultAsync(v => v.Id == leaseId, cancellationToken);
         if (lease is null)
         {
             return null;
         }
 
-        var rentalUnit = (await RentalUnit.GetAsync(db, cancellationToken)).GetValueOrDefault(lease.RentalUnitId);
-        if (rentalUnit is null)
+        var rentalUnits = await RentalUnit.GetAsync(db, cancellationToken);
+        if (rentalUnits.GetValueOrDefault(lease.RentalUnitId) is not { } rentalUnit)
         {
             return null;
         }
 
+        rentalUnit = rentalUnit with { Name = RentalUnit.LabelOf(lease.RentalUnitId, lease.ExtraRooms.Select(r => r.RoomId), rentalUnits) };
+
         var property = await db.Set<Property>().AsNoTracking().SingleAsync(o => o.Id == rentalUnit.PropertyId, cancellationToken);
         var unit = await db.Set<Unit>().AsNoTracking().Include(e => e.Areas).Include(e => e.Room).ThenInclude(z => z.Areas).AsSplitQuery().SingleAsync(e => e.Id == lease.UnitId, cancellationToken);
-        var room = lease.RoomId is { } roomId ? unit.Room.SingleOrDefault(z => z.Id == roomId) : null;
         var today = Today;
-        decimal? area = room is not null ? room.AreaOn(today)?.AllocationArea : unit.AreaOn(today)?.LivingArea;
+        var roomAreas = unit.Room.Where(z => lease.RoomIds.Contains(z.Id)).Select(z => z.AreaOn(today)?.AllocationArea).ToList();
+        var area = roomAreas.Count == 0 ? unit.AreaOn(today)?.LivingArea : roomAreas.Contains(null) ? null : roomAreas.Sum(); // a missing area must not shrink the sum unnoticed
         var ids = lease.Tenant.Select(p => p.PersonId).ToList();
         var people = await db.Set<Person>().AsNoTracking().Include(p => p.Addresses).Where(p => ids.Contains(p.Id)).ToListAsync(cancellationToken);
         var tenants = ids.Select(i => people.First(p => p.Id == i)).ToList();

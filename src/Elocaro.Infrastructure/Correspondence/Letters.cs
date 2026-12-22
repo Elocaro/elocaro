@@ -179,13 +179,14 @@ internal sealed class Letters(ElocaroDbContext db, IPdfGenerator pdf, IDocumentL
     private async Task<Prepared> PrepareAsync(DocumentTemplate template, Guid leaseId, CancellationToken cancellationToken)
     {
         var today = GermanTime.Today(clock.GetUtcNow());
-        var lease = await db.Set<Lease>().AsNoTracking().Include(v => v.Parties).Include(v => v.Components).SingleOrDefaultAsync(v => v.Id == leaseId, cancellationToken)
+        var lease = await db.Set<Lease>().AsNoTracking().Include(v => v.Parties).Include(v => v.Components).Include(v => v.ExtraRooms).AsSplitQuery().SingleOrDefaultAsync(v => v.Id == leaseId, cancellationToken)
             ?? throw new RuleViolationException("Der Mietvertrag wurde nicht gefunden.");
         var landlord = await SenderProfiles.ForUnitAsync(db, lease.UnitId, cancellationToken)
             ?? throw new RuleViolationException("Es ist noch kein Vermieterprofil hinterlegt (Einstellungen → Vermieter). Es wird für Briefkopf und Absender benötigt.");
         var people = TenantsOf(lease, await PeopleAsync([lease], cancellationToken));
-        var rentalUnit = (await RentalUnit.GetAsync(db, cancellationToken)).GetValueOrDefault(lease.RentalUnitId)
-            ?? throw new RuleViolationException("Die Mietsache wurde nicht gefunden.");
+        var rentalUnits = await RentalUnit.GetAsync(db, cancellationToken);
+        var rentalUnit = rentalUnits.GetValueOrDefault(lease.RentalUnitId) ?? throw new RuleViolationException("Die Mietsache wurde nicht gefunden.");
+        rentalUnit = rentalUnit with { Name = RentalUnit.LabelOf(lease.RentalUnitId, lease.ExtraRooms.Select(r => r.RoomId), rentalUnits) };
         var property = await db.Set<Property>().AsNoTracking().SingleAsync(o => o.Id == rentalUnit.PropertyId, cancellationToken);
 
         var baseRent = lease.AmountAt(RentComponentType.BaseRent, today) ?? 0;
@@ -193,8 +194,10 @@ internal sealed class Letters(ElocaroDbContext db, IPdfGenerator pdf, IDocumentL
         var heating = lease.AmountAt(RentComponentType.HeatingCostPrepayment, today) ?? 0;
         var account = await tenantAccounts.GetAsync(leaseId, cancellationToken);
         var deposit = await deposits.GetAsync(leaseId, cancellationToken);
-        decimal? area = lease.RoomId is { } roomId
-            ? (await db.Set<Room>().AsNoTracking().Include(r => r.Areas).SingleOrDefaultAsync(r => r.Id == roomId, cancellationToken))?.AreaOn(today)?.Area
+        var roomIds = lease.RoomIds;
+        var roomAreas = (await db.Set<Room>().AsNoTracking().Include(r => r.Areas).Where(r => roomIds.Contains(r.Id)).ToListAsync(cancellationToken)).Select(r => r.AreaOn(today)?.Area).ToList();
+        var area = roomAreas.Count > 0
+            ? roomAreas.Contains(null) ? null : roomAreas.Sum()
             : (await db.Set<Unit>().AsNoTracking().Include(e => e.Areas).SingleOrDefaultAsync(e => e.Id == lease.UnitId, cancellationToken))?.AreaOn(today)?.LivingArea;
         var salutation = LetterParts.SalutationOf(people);
         var mandate = (await db.Set<DirectDebitMandate>().AsNoTracking().Where(m => m.LeaseId == leaseId).ToListAsync(cancellationToken)).Where(m => m.IsActiveOn(today)).MaxBy(m => m.SignedOn);
