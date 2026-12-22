@@ -23,7 +23,7 @@
     }
     else if (transactions is not null)
     {
-        <p class="small">@transactions.Count Umsätze · Eingänge @Format.Money(transactions.Where(u => u.Amount > 0).Sum(u => u.Amount)) · Ausgänge @Format.Money(transactions.Where(u => u.Amount < 0).Sum(u => u.Amount))</p>
+        <p class="small">@transactions.Count @(transactions.Count == 1 ? "Umsatz" : "Umsätze") · Eingänge @Format.Money(transactions.Where(u => u.Amount > 0).Sum(u => u.Amount)) · Ausgänge @Format.Money(transactions.Where(u => u.Amount < 0).Sum(u => u.Amount))</p>
         @if (SelectedOpen.Count > 0)
         {
             <div class="bulk-bar" role="group" aria-label="Auswahl" id="bulk-bar">
@@ -130,7 +130,7 @@
     private async Task IgnoreSelectedAsync()
     {
         var ids = SelectedOpen;
-        var dialog = await Dialogs.ShowAsync<IgnoreDialog>($"{ids.Count} Umsätze ignorieren", new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true, BackdropClick = false });
+        var dialog = await Dialogs.ShowAsync<IgnoreDialog>(ids.Count == 1 ? "Umsatz ignorieren" : $"{ids.Count} Umsätze ignorieren", new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true, BackdropClick = false });
         if (await dialog.Result is not { Canceled: false, Data: string note })
         {
             return;

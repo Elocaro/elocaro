@@ -408,7 +408,7 @@ internal sealed class BankTodos(ElocaroDbContext db) : ITodoSource
         }
 
         var open = await db.Set<Transaction>().CountAsync(u => u.Status == TransactionStatus.Open, cancellationToken);
-        return open == 0 ? [] : [new TodoItem("Bank", $"{open} Umsätze ohne Zuordnung", "/verwaltung/bank/zuordnung", Urgency.Soon,
+        return open == 0 ? [] : [new TodoItem("Bank", open == 1 ? "1 Umsatz ohne Zuordnung" : $"{open} Umsätze ohne Zuordnung", "/verwaltung/bank/zuordnung", Urgency.Soon,
             "Mieteingängen das Mietverhältnis zuordnen, private oder doppelte Umsätze ignorieren.")];
     }
 }

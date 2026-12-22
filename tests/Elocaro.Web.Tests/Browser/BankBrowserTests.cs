@@ -153,7 +153,7 @@ public class BankBrowserTests(PostgresFixture postgres) : BrowserTestBasis(postg
             await SelectAsync(page, "CSV-Profil", "Hausbank");
             await page.GetByRole(AriaRole.Button, new() { Name = "Vorschau anzeigen" }).ClickAsync();
             await page.WaitForURLAsync("**/verwaltung/bank/importe/*");
-            await Assertions.Expect(page.Locator("main")).ToContainTextAsync("1 neue Umsätze");
+            await Assertions.Expect(page.Locator("main")).ToContainTextAsync("1 neuer Umsatz");
             await Assertions.Expect(page.Locator("main")).ToContainTextAsync("CSV (Hausbank)");
         });
     }
@@ -179,6 +179,23 @@ public class BankBrowserTests(PostgresFixture postgres) : BrowserTestBasis(postg
             await page.Locator(".mud-message-box").GetByRole(AriaRole.Button, new() { Name = "Ja, rückgängig machen" }).ClickAsync();
             await ExpectSnackbarAsync(page, "Die Zuordnung wurde rückgängig gemacht.");
             await Assertions.Expect(page.Locator("main")).ToContainTextAsync("Selbst zuordnen");
+        });
+    }
+
+    [Fact]
+    public async Task An_error_when_confirming_stands_at_its_transaction()
+    {
+        var (_, account) = await SetupAsync();
+        var today = GermanTime.Today(App.Clock.GetUtcNow());
+        var id = await TransactionAsync(account, today, 650m, "SCHMIDT, ANNA", TenantIban, $"Miete {today:MM}/{today:yy} Wohnung 1");
+        var page = await OpenAsync("/verwaltung/bank/zuordnung");
+
+        await WithScreenshotOnFailureAsync(page, async () =>
+        {
+            await Assertions.Expect(page.Locator("main")).ToContainTextAsync("1 offener Umsatz");
+            await App.WithScopeAsync(sp => sp.GetRequiredService<IBankService>().IgnoreAsync(id, null, TestContext.Current.CancellationToken)); // meanwhile in another tab
+            await page.GetByRole(AriaRole.Button, new() { Name = "bestätigen" }).ClickAsync();
+            await Assertions.Expect(page.Locator(".work-card [role=alert]")).ToHaveCountAsync(1);
         });
     }
 

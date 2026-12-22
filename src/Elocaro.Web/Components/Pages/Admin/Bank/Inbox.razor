@@ -32,7 +32,7 @@
     }
     else if (rows is not null)
     {
-        <p class="small">@rows.Count offene Umsätze · @rows.Count(r => r.Suggestion is not null) mit Vorschlag</p>
+        <p class="small">@rows.Count @(rows.Count == 1 ? "offener Umsatz" : "offene Umsätze") · @rows.Count(r => r.Suggestion is not null) mit Vorschlag</p>
         <ul class="work-list">
             @foreach (var row in rows.Take(visible))
             {
@@ -66,12 +66,16 @@
                             }
                             @if (row.Alternatives > 0)
                             {
-                                <div class="small">+ @row.Alternatives weitere Vorschläge</div>
+                                <div class="small">+ @row.Alternatives @(row.Alternatives == 1 ? "weiterer Vorschlag" : "weitere Vorschläge")</div>
                             }
                         }
                         else
                         {
                             <span class="small">kein Vorschlag</span>
+                        }
+                        @if (failedId == u.Id)
+                        {
+                            <ErrorList Errors="rowErrors" />
                         }
                     </div>
                     <div class="row-actions">
@@ -107,6 +111,8 @@
     private IReadOnlyList<Guid?> accountIds = [];
     private IReadOnlyList<InboxRow>? rows;
     private IReadOnlyList<string>? errors;
+    private Guid? failedId;
+    private IReadOnlyList<string>? rowErrors;
     private Guid? accountId;
 
     // The query string only provides the start value (see ADR 0005).
@@ -180,26 +186,29 @@
         errors = failed.Count == 0 ? null : failed;
         if (accepted > 0)
         {
-            Notify.Success(accepted == certain.Count ? $"{certain.Count} Vorschläge wurden übernommen." : $"{accepted} von {certain.Count} Vorschlägen wurden übernommen, die übrigen stehen unten als Fehler.");
+            Notify.Success(accepted == certain.Count ? $"{certain.Count} Vorschläge wurden übernommen." : $"{accepted} von {certain.Count} Vorschlägen wurden übernommen, die übrigen stehen oben als Fehler.");
         }
 
         await LoadAsync();
     }
 
-    private async Task AcceptAsync(TransactionRow transaction) => await ChangeAsync(await Assignment.AcceptAsync(transaction.Id, 0), "Der Vorschlag wurde übernommen.");
+    private async Task AcceptAsync(TransactionRow transaction) => await ChangeAsync(transaction.Id, await Assignment.AcceptAsync(transaction.Id, 0), "Der Vorschlag wurde übernommen.");
 
     private async Task IgnoreAsync(TransactionRow transaction)
     {
         var dialog = await Dialogs.ShowAsync<IgnoreDialog>("Umsatz ignorieren", new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true, BackdropClick = false });
         if (await dialog.Result is { Canceled: false, Data: string note })
         {
-            await ChangeAsync(await Bank.IgnoreAsync(transaction.Id, note.Length == 0 ? null : note), "Der Umsatz wird ignoriert.");
+            await ChangeAsync(transaction.Id, await Bank.IgnoreAsync(transaction.Id, note.Length == 0 ? null : note), "Der Umsatz wird ignoriert.");
         }
     }
 
-    private async Task ChangeAsync(Result result, string success)
+    /// <summary>An error stands at its transaction: at the top of a long list nobody would see it.</summary>
+    private async Task ChangeAsync(Guid transactionId, Result result, string success)
     {
-        errors = result.Succeeded ? null : result.Errors;
+        errors = null;
+        failedId = result.Succeeded ? null : transactionId;
+        rowErrors = result.Errors;
         if (result.Succeeded)
         {
             Notify.Success(success);
