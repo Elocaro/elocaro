@@ -107,7 +107,7 @@ public abstract partial class AccountTestBase(PostgresFixture postgres) : IAsync
     }
 
     /// <summary>Reads the key from the setup page, enables 2FA and returns the key and recovery codes.</summary>
-    protected async Task<(string Key, IReadOnlyList<string> Codes, Page Page)> EnableTwoFactorAsync(TestBrowser browser)
+    protected static async Task<(string Key, IReadOnlyList<string> Codes, Page Page)> EnableTwoFactorAsync(TestBrowser browser)
     {
         var page = await browser.GetAsync("/konto/sicherheit/zwei-faktor");
         var key = page.Document.QuerySelector("code.key")!.TextContent.Replace(" ", "", StringComparison.Ordinal).ToUpperInvariant();
@@ -116,7 +116,8 @@ public abstract partial class AccountTestBase(PostgresFixture postgres) : IAsync
         return (key, codes, result);
     }
 
-    protected string Code(string key) => Totp.Code(key, App.Clock.GetUtcNow());
+    /// <summary>ASP.NET Core Identity checks the codes against the real time, not against the clock of the test.</summary>
+    protected static string Code(string key) => Totp.Code(key, DateTimeOffset.UtcNow);
 
     protected static async Task<Page> SignInAsync(TestBrowser browser, string email, string password, string? returnUrl = null)
     {

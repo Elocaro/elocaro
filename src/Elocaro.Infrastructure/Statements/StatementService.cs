@@ -50,6 +50,12 @@ internal sealed class StatementService(ElocaroDbContext db, IOperatingCosts oper
         findings.AddRange(await ObjectionFindingsAsync(preview.Result, cancellationToken));
 
         var today = GermanTime.Today(clock.GetUtcNow());
+        if (end >= today)
+        {
+            findings.Add(new PlausibilityFinding(WizardStep.PeriodAndProperty, FindingSeverity.Error,
+                $"Der Abrechnungszeitraum läuft noch bis {end:dd.MM.yyyy}. Freigeben können Sie die Abrechnung ab dem Tag danach; vorher fehlen Kosten, Vorauszahlungen und Zählerstände."));
+        }
+
         var current = (await ListAsync(propertyId, cancellationToken)).Where(s => s.Current).ToList();
         var released = current.FirstOrDefault(s => s.BillingPeriod == billingPeriod);
         findings.AddRange(ContinuityFindings(billingPeriod, [.. current.Select(s => s.BillingPeriod).Where(p => p != billingPeriod)]));

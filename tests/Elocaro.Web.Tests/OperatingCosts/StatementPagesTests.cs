@@ -25,6 +25,13 @@ public class StatementPagesTests(PostgresFixture postgres) : AccountTestBase(pos
 
     private async Task SeedAsync()
     {
+        // The billing year 2026 must be over before its statement can be released, whenever the test runs.
+        var afterTheYear = new DateTimeOffset(2027, 2, 1, 12, 0, 0, TimeSpan.Zero);
+        if (App.Clock.GetUtcNow() < afterTheYear)
+        {
+            App.Clock.SetUtcNow(afterTheYear);
+        }
+
         await App.WithScopeAsync<bool>(async sp =>
         {
             var properties = sp.GetRequiredService<IPropertyService>();

@@ -362,7 +362,7 @@ public class StatementPortalPagesTests(PostgresFixture postgres) : AccountTestBa
     private static string[] RowTexts(AngleSharp.Dom.IElement chart) =>
         [.. chart.QuerySelectorAll(".cost-chart-row").Select(r => string.Join(' ', $"{r.QuerySelector(".cost-chart-label")!.TextContent} {r.QuerySelector(".cost-chart-value")!.TextContent}".Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)))];
 
-    /// <summary>Every month of 2026 has its charge, whenever the test runs. Sign in after this: the one-time codes follow the clock.</summary>
+    /// <summary>Every month of 2026 has its charge, and the year is over (only then can it be released), whenever the test runs. Sign in after this, or the session has expired.</summary>
     private void MoveClockBehindTheBillingYear()
     {
         var end = new DateTimeOffset(2027, 2, 1, 12, 0, 0, TimeSpan.Zero);
@@ -417,6 +417,7 @@ public class StatementPortalPagesTests(PostgresFixture postgres) : AccountTestBa
     /// <param name="beforeRelease">Runs with the house and the own lease before the statement of 2026 is released (more costs, payments, earlier statements).</param>
     private async Task<Setup> SetUpAsync(Func<IServiceProvider, Guid, Guid, Task>? beforeRelease = null)
     {
+        MoveClockBehindTheBillingYear();
         var (tenant, userId) = await SignedInAsAsync(Roles.Tenant);
         var ids = await App.WithScopeAsync(async sp =>
         {

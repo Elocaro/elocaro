@@ -54,6 +54,7 @@ public class StatementServiceTests(PostgresFixture postgres) : IAsyncLifetime
     [Fact]
     public async Task Wizard_checks_costs_against_previous_year_meters_and_occupancy()
     {
+        environment.Clock.SetUtcNow(new DateTimeOffset(2027, 1, 20, 10, 0, 0, TimeSpan.Zero));
         await ReceiptAsync(2025, "betrkv-01", 500m);
         await ReceiptAsync(2025, "betrkv-02", 200m);
         await ReceiptAsync(2026, "betrkv-01", 900m);
@@ -80,6 +81,7 @@ public class StatementServiceTests(PostgresFixture postgres) : IAsyncLifetime
     [Fact]
     public async Task A_period_across_two_calendar_years_is_released_and_the_next_one_and_its_reminder_follow_it()
     {
+        environment.Clock.SetUtcNow(new DateTimeOffset(2027, 7, 5, 10, 0, 0, TimeSpan.Zero));
         await ReceiptAsync(2025, "betrkv-01", 500m);
         var first = new Period(new DateOnly(2025, 7, 1), new DateOnly(2026, 6, 30));
         Validate(await WithAsync<IStatements, Result>(s => s.ReleaseAsync(house, first, true, null, Ct)));
@@ -117,6 +119,7 @@ public class StatementServiceTests(PostgresFixture postgres) : IAsyncLifetime
     [Fact]
     public async Task Release_needs_acknowledged_warnings_and_is_blocked_by_errors()
     {
+        environment.Clock.SetUtcNow(new DateTimeOffset(2027, 1, 20, 10, 0, 0, TimeSpan.Zero));
         await ReceiptAsync(2026, "betrkv-01", 900m);
 
         var withoutAcknowledgement = await WithAsync<IStatements, Result>(s => s.ReleaseAsync(house, Year(2026), false, null, Ct));
@@ -145,6 +148,19 @@ public class StatementServiceTests(PostgresFixture postgres) : IAsyncLifetime
         var hint = await WithAsync<IStatements, string?>(s => s.StaleHintAsync(id, Ct));
         Assert.Contains("Mietverträge", hint, StringComparison.Ordinal);
         Assert.Contains("veraltet", hint, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_period_that_has_not_ended_yet_cannot_be_released()
+    {
+        await ReceiptAsync(2026, "betrkv-01", 900m);
+
+        environment.Clock.SetUtcNow(new DateTimeOffset(2026, 12, 31, 10, 0, 0, TimeSpan.Zero));
+        var running = await WithAsync<IStatements, Result>(s => s.ReleaseAsync(house, Year(2026), true, null, Ct));
+        Assert.Contains(running.Errors, e => e.Contains("läuft noch bis 31.12.2026", StringComparison.Ordinal));
+
+        environment.Clock.SetUtcNow(new DateTimeOffset(2027, 1, 1, 10, 0, 0, TimeSpan.Zero));
+        Validate(await WithAsync<IStatements, Result>(s => s.ReleaseAsync(house, Year(2026), true, null, Ct)));
     }
 
     [Fact]
@@ -299,6 +315,7 @@ public class StatementServiceTests(PostgresFixture postgres) : IAsyncLifetime
     [Fact]
     public async Task Positions_without_a_receipt_file_are_a_note_and_documented_ones_are_not()
     {
+        environment.Clock.SetUtcNow(new DateTimeOffset(2027, 1, 20, 10, 0, 0, TimeSpan.Zero));
         await ReceiptAsync(2026, "betrkv-01", 900m); // no file
         var fileId = await WithAsync<IFileStore, Guid>(async s => (await s.SaveAsync(new MemoryStream(TestFiles.Pdf("Beleg")), "beleg.pdf", Ct)).Id);
         Validate(await WithAsync<IReceiptService, Result>(s => s.CreateAsync(
