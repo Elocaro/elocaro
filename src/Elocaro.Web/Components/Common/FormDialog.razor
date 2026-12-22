@@ -2,7 +2,7 @@
 @using Elocaro.Application.Common
 
 @* Generic dialog around a small form: the page supplies the model, the fields and the save call (see FormDialogExtensions.ShowFormAsync). *@
-<EditForm Model="Model" OnValidSubmit="SaveAsync" novalidate class="dialog-form">
+<EditForm EditContext="editContext" OnValidSubmit="SaveAsync" novalidate class="dialog-form">
     <DataAnnotationsValidator />
     <MudDialog>
         <DialogContent>
@@ -22,6 +22,7 @@
 @code {
     private IReadOnlyList<string>? errors;
     private bool saving;
+    private EditContext editContext = default!;
 
     [Parameter, EditorRequired]
     public object Model { get; set; } = default!;
@@ -41,6 +42,13 @@
 
     [CascadingParameter]
     private IMudDialogInstance MudDialog { get; set; } = default!;
+
+    // The fields belong to the page that opened the dialog, so a change renders the page, not the dialog: fields that depend on others need this.
+    protected override void OnInitialized()
+    {
+        editContext = new EditContext(Model);
+        editContext.OnFieldChanged += (_, _) => StateHasChanged();
+    }
 
     private void Cancel() => MudDialog.Cancel();
 

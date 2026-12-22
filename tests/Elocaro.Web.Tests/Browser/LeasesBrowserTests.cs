@@ -126,6 +126,26 @@ public class LeasesBrowserTests(PostgresFixture postgres) : BrowserTestBasis(pos
     }
 
     [Fact]
+    public async Task Index_rent_is_chosen_in_the_dialog_and_the_base_month_is_picked_from_the_calendar()
+    {
+        var (apartment, anna, _) = await MasterDataAsync();
+        var lease = await LeaseAsync(apartment, anna, new DateOnly(Today.Year - 1, 1, 1));
+        var page = await OpenAsync($"/verwaltung/vertraege/{lease}?bereich=miete");
+
+        await WithScreenshotOnFailureAsync(page, async () =>
+        {
+            await page.GetByRole(AriaRole.Button, new() { Name = "Mietmodell ändern" }).ClickAsync();
+            await SelectAsync(page, "Mietmodell", "Indexmiete");
+            var dialog = page.Locator(".mud-dialog");
+            await dialog.Locator(".app-field").Filter(new() { HasText = "Ausgangsmonat" }).GetByRole(AriaRole.Button, new() { Name = "Open" }).ClickAsync();
+            await page.Locator(".mud-popover-open .mud-picker-month").Last.ClickAsync(new() { Timeout = 5000 });
+            await dialog.GetByLabel("Indexmiete: Ausgangswert").FillAsync("117,4");
+            await dialog.GetByRole(AriaRole.Button, new() { Name = "Mietmodell speichern" }).ClickAsync();
+            await Assertions.Expect(page.Locator("main")).ToContainTextAsync("Mietmodell: Indexmiete");
+        });
+    }
+
+    [Fact]
     public async Task Graduated_rent_is_entered_validated_and_removed_after_confirmation()
     {
         var (apartment, anna, _) = await MasterDataAsync();

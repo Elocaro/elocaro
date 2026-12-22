@@ -1541,6 +1541,8 @@ fieldset { min-width: 0; }
 /* Popovers of MudBlazor (selection lists, menus, calendar) in the app's surface instead of plain white */
 .mud-popover .mud-paper, .mud-picker-paper { background-color: var(--md-surface-container-high); color: var(--md-on-surface); border-radius: var(--shape-lg); }
 .mud-picker-paper { border-radius: var(--shape-xl); overflow: hidden; border: 1px solid var(--md-outline-variant); box-shadow: 0 8px 24px rgb(0 0 0 / 22%); }
+/* Three months per row: with the padding of our buttons only two would fit, and the taller calendar would run out of the window in dialogs */
+.mud-picker-month-container .mud-picker-month { flex-basis: 30%; min-width: 0; padding-inline: 0; height: 3rem; }
 .mud-picker-toolbar { min-height: 3.25rem; }
 .mud-picker-toolbar.mud-theme-primary { background-color: transparent !important; color: var(--md-on-surface) !important; border-bottom: 1px solid var(--md-outline-variant); border-radius: 0; }
 .mud-picker-paper .mud-icon-button { background-color: transparent; }
