@@ -5,6 +5,20 @@ namespace Elocaro.Domain.Tests.Finance;
 
 public class DunningTests
 {
+    [Fact]
+    public void Only_interest_since_the_last_demand_is_new_and_only_for_claims_dunned_then()
+    {
+        var rules = DunningRules.Default with { ChargeInterest = true, BaseRate = 2.27m };
+        var demanded = new DateOnly(2026, 4, 10);
+        var today = new DateOnly(2026, 5, 10);
+        var old = new DunningClaim(Guid.NewGuid(), ChargeType.Rent, "März", new DateOnly(2026, 3, 4), 770m, 770m);
+        var inGrace = new DunningClaim(Guid.NewGuid(), ChargeType.Rent, "April", new DateOnly(2026, 4, 6), 770m, 770m);
+        static decimal Interest(DateOnly from, DateOnly until) => DefaultInterest.Calculate(770m, from, until, 7.27m);
+
+        Assert.Equal(Interest(old.Due, today), DefaultInterest.NotYetDemanded(rules, [old], today, null));
+        Assert.Equal(Interest(old.Due, today) - Interest(old.Due, demanded) + Interest(inGrace.Due, today), DefaultInterest.NotYetDemanded(rules, [old, inGrace], today, demanded));
+    }
+
     private static readonly DateOnly Today = new(2026, 4, 30);
 
     private static readonly DunningRules Rules = DunningRules.Default with

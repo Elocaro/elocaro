@@ -211,6 +211,18 @@ public static class DefaultInterest
             : 0m;
     }
 
+    /// <summary>
+    /// The part of <see cref="Total"/> that was not demanded yet: from the interest of each claim, the interest up to the last dunning with
+    /// interest (<paramref name="demandedOn"/>) is left out, if the claim was already dunned then. Interest demanded for claims paid since does not count.
+    /// </summary>
+    public static decimal NotYetDemanded(DunningRules rules, IReadOnlyCollection<DunningClaim> claims, DateOnly until, DateOnly? demandedOn)
+    {
+        var total = Total(rules, claims, until);
+        return demandedOn is { } day
+            ? Math.Max(0m, total - Total(rules, claims.Where(c => day.DayNumber - c.Due.DayNumber > rules.GraceDays), day))
+            : total;
+    }
+
     private static decimal Round(decimal amountDays, decimal annualPercent) =>
         decimal.Round(amountDays * annualPercent / 100m / 365m, 2, MidpointRounding.AwayFromZero);
 }

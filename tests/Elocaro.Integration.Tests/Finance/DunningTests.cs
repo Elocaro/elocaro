@@ -273,6 +273,33 @@ public class DunningTests(PostgresFixture postgres, GotenbergFixture gotenberg) 
     }
 
     [Fact]
+    public async Task Interest_of_new_arrears_is_not_reduced_by_the_interest_of_paid_ones()
+    {
+        await SaveSettingsAsync(new FinanceSettingsInput { AccountingStart = new DateOnly(2026, 3, 1), ChargeDefaultInterest = true, BaseRate = 2.27m, BaseRateAsOf = new DateOnly(2026, 3, 1) });
+        Now(2026, 3, 20);
+        await GenerateChargesAsync();
+        await IssueAsync(sendByMail: false);
+        Now(2026, 4, 3);
+        Assert.True((await IssueAsync(sendByMail: false)).Interest > 0);
+
+        // Everything is paid, then the rent of May stays open.
+        Now(2026, 4, 12);
+        await GenerateChargesAsync();
+        var balance = (await WithAsync<ITenantAccounts, TenantAccount?>(a => a.GetAsync(lease, Ct)))!.Balance;
+        Validate(await WithAsync<ITenantAccounts, Result>(a => a.RecordPaymentAsync(lease, new PaymentInput { Date = new DateOnly(2026, 4, 12), Amount = balance }, Ct)));
+        Now(2026, 5, 20);
+        await GenerateChargesAsync();
+        await IssueAsync(sendByMail: false);
+        Now(2026, 6, 3);
+        await GenerateChargesAsync();
+
+        var proposal = (await WithAsync(d => d.OverviewAsync(Ct))).Proposals.Single();
+        var due = (await WithAsync<ITenantAccounts, IReadOnlyList<OpenItem>>(a => a.OpenItemsAsync(Ct))).Min(o => o.Due);
+        Assert.Equal((DunningLevel.FirstNotice, 5), (proposal.Level, due.Month));
+        Assert.Equal(DefaultInterest.Calculate(620m, due, new DateOnly(2026, 6, 3), 7.27m) + DefaultInterest.Calculate(150m, due, new DateOnly(2026, 6, 3), 7.27m), proposal.Interest);
+    }
+
+    [Fact]
     public async Task Hold_suppresses_proposals_and_removes_an_open_one()
     {
         Now(2026, 3, 20);

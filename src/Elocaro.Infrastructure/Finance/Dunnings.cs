@@ -360,8 +360,8 @@ internal sealed class DunningService(
             return null;
         }
 
-        var demandedBefore = past.Where(m => m.Status == DunningStatus.Issued && m.InterestChargeId is not null).Sum(m => m.Interest);
-        return (plan, Math.Max(0m, plan.Interest - demandedBefore));
+        var demandedOn = past.Where(m => m.Status == DunningStatus.Issued && m.InterestChargeId is not null).Max(m => m.DecidedOn);
+        return (plan, plan.Interest == 0m ? 0m : DefaultInterest.NotYetDemanded(rules, plan.Claims, today, demandedOn));
     }
 
     private static TerminationRelevance RelevanceOf(Lease lease, IEnumerable<OpenItem> open, DateOnly today) =>
@@ -446,9 +446,8 @@ internal sealed class DunningService(
         var rentalUnit = rentalUnits.GetValueOrDefault(lease.RentalUnitId);
         var property = rentalUnit is null ? null : await db.Set<Property>().AsNoTracking().SingleOrDefaultAsync(o => o.Id == rentalUnit.PropertyId, cancellationToken);
         var others = open.Where(o => Charge.RankOf(o.Kind) != AllocationRank.PrincipalClaim).OrderBy(o => o.Due).ToList();
-        var demandedBefore = past.Where(m => m.Status == DunningStatus.Issued && m.InterestChargeId is not null).Sum(m => m.Interest);
         return new Prepared(
-            rules, plan, interest, demandedBefore, others,
+            rules, plan, interest, plan.Interest - interest, others,
             people.Select(p => p.Email).Where(e => !string.IsNullOrWhiteSpace(e)).Select(e => e!.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).ToList(),
             new PostalAddress(LetterParts.AddressRowsOf(people, rentalUnit?.Name, property, today, lease.End)),
             LetterParts.SalutationOf(people),
