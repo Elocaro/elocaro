@@ -20,14 +20,14 @@ services:
 
   # Catches all mails: web UI http://localhost:8025, SMTP localhost:1025
   mailpit:
-    image: axllent/mailpit:v1.34.0
+    image: axllent/mailpit:v1.35.1
     ports:
       - "1025:1025"
       - "8025:8025"
 
   # HTML → PDF (Chromium); API http://localhost:3000
   gotenberg:
-    image: gotenberg/gotenberg:9.10.1
+    image: gotenberg/gotenberg:9.15.0
     command: ["gotenberg", "--chromium-deny-private-ips"]
     ports:
       - "3000:3000"
