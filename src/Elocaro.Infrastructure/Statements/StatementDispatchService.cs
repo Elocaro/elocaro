@@ -1,6 +1,7 @@
 using Elocaro.Application.Common;
 using Elocaro.Application.Communication;
 using Elocaro.Application.Documents;
+using Elocaro.Application.Finance;
 using Elocaro.Application.Leases;
 using Elocaro.Application.Statements;
 using Elocaro.Domain.Admin;
@@ -35,6 +36,7 @@ internal sealed class StatementDispatchService(
     IMailSender mail,
     IDocumentLibrary documents,
     ILeaseService leases,
+    ITenantAccounts accounts,
     IOptions<StatementOptions> options,
     IOptions<ApplicationOptions> application,
     TimeProvider clock) : IStatementDispatch
@@ -224,6 +226,7 @@ internal sealed class StatementDispatchService(
 
             proposal.Apply(GermanTime.Today(clock.GetUtcNow()));
             await db.SaveChangesAsync(cancellationToken);
+            await accounts.GenerateChargesAsync(proposal.LeaseId, cancellationToken);
             return proposal.Id;
         });
 

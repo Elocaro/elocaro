@@ -435,6 +435,8 @@ internal sealed class DataImport(
                 }, cancellationToken), Where("Saldovortrag"));
             }
         }
+
+        await accounts.GenerateChargesAsync(null, cancellationToken);
     }
 
     private static Guid Require(Elocaro.Application.Common.Result result, string context) =>

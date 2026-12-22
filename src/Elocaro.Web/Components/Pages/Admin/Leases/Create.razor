@@ -2,9 +2,11 @@
 @rendermode InteractiveServer
 @using MudBlazor
 @using Elocaro.Application.Admin
+@using Elocaro.Application.Finance
 @using Elocaro.Application.Leases
 @using Elocaro.Application.Prospects
 @inject ILeaseService Admin
+@inject ITenantAccounts Accounts
 @inject IModuleState State
 @inject IPersonService People
 @inject NavigationManager Navigation
@@ -212,6 +214,7 @@
         var result = await Admin.CreateAsync(form.ToCreation());
         if (result.Succeeded)
         {
+            await Accounts.GenerateChargesAsync(result.Id);
             Navigation.NavigateTo($"/verwaltung/vertraege/{result.Id}?meldung=angelegt");
         }
         else

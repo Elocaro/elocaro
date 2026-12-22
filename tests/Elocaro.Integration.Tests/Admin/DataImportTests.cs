@@ -49,6 +49,19 @@ public class DataImportTests(PostgresFixture postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Imported_leases_have_their_monthly_rents_at_once()
+    {
+        await using var scope = environment.Services.CreateAsyncScope();
+        var today = Elocaro.Domain.Common.GermanTime.Today(environment.Clock.GetUtcNow());
+        await scope.ServiceProvider.GetRequiredService<Elocaro.Application.Finance.IFinanceSettings>().SaveAsync(new Elocaro.Application.Finance.FinanceSettingsInput { AccountingStart = new DateOnly(today.Year, today.Month, 1) }, Ct);
+
+        Assert.True((await WithAsync(i => i.ImportAsync(i.TemplateCsv(), Ct))).Succeeded);
+
+        var rents = await scope.ServiceProvider.GetRequiredService<ElocaroDbContext>().Set<Elocaro.Domain.Finance.Charge>().Where(c => c.Kind == Elocaro.Domain.Finance.ChargeType.Rent).SumAsync(c => c.Amount, Ct);
+        Assert.Equal(650m + 150m + 80m, rents);
+    }
+
+    [Fact]
     public async Task The_import_is_one_operation_with_the_channel_import()
     {
         var template = await WithAsync(i => Task.FromResult(i.TemplateCsv()));

@@ -183,7 +183,15 @@ public class StatementDispatchTests(PostgresFixture postgres, GotenbergFixture g
         Assert.Contains("Anpassung Ihrer Vorauszahlungen", await PdfTextAsync(row.FileId), StringComparison.Ordinal);
         Assert.Equal(100m, (await LeaseAsync()).AmountAt(RentComponentType.OperatingCostPrepayment, new DateOnly(2027, 4, 1)));
 
+        // Confirmed in the month it applies from: the rent of that month is booked with the new amount at once.
+        environment.Clock.SetUtcNow(new DateTimeOffset(2027, 4, 15, 8, 0, 0, TimeSpan.Zero));
+        await WithAsync<IFinanceSettings, bool>(async s =>
+        {
+            await s.SaveAsync(new FinanceSettingsInput { AccountingStart = new DateOnly(2027, 4, 1) }, Ct);
+            return true;
+        });
         Validate(await WithAsync<IStatementDispatch, Result>(s => s.ApplyProposalAsync(proposal.Id, 110m, Ct)));
+        Assert.Contains((await WithAsync<ITenantAccounts, TenantAccount?>(s => s.GetAsync(leaseAnna, Ct)))!.Entries, e => e.Automatic && e.Debit == 110m);
 
         var lease = await LeaseAsync();
         Assert.Equal(110m, lease.AmountAt(RentComponentType.OperatingCostPrepayment, new DateOnly(2027, 4, 1)));

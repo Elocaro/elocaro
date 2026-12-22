@@ -98,11 +98,9 @@ public class FirstHourBrowserTests(PostgresFixture postgres) : BrowserTestBasis(
             await NoErrorAsync(page);
             var leaseUrl = new Uri(page.Url).AbsolutePath;
 
-            // 4. Monthly rents exist from the accounting start on.
+            // 4. Monthly rents exist from the accounting start on, without any further step.
             await GotoInteractiveAsync(page, leaseUrl + "/konto");
-            await page.GetByRole(AriaRole.Button, new() { Name = "Weitere Aktionen" }).ClickAsync();
-            await page.GetByRole(AriaRole.Menuitem, new() { Name = "Fehlende Monatsmieten nachtragen" }).ClickAsync();
-            await ExpectSnackbarAsync(page, "Forderungen angelegt");
+            await Assertions.Expect(page.Locator("main")).ToContainTextAsync($"Kaltmiete {firstOfLastMonth.ToString("MM/yyyy", CultureInfo.InvariantCulture)}");
 
             // 5. Contract document: nothing missing, so the draft can be created at once.
             await GotoInteractiveAsync(page, leaseUrl + "/vertragsdokument");
