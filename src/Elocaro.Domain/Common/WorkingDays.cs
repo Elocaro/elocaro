@@ -2,7 +2,7 @@ namespace Elocaro.Domain.Common;
 
 /// <summary>
 /// Working days for rental deadlines: Monday to Friday excluding nationwide public holidays. Saturday does not count as a
-/// working day for rent and notice periods (BGH VIII ZR 291/09 on rent payment, § 573c BGB applied by analogy).
+/// working day for the rent (BGH VIII ZR 291/09), but it does for the notice period (<see cref="LastDayOfNotice"/>).
 /// State holidays are not considered (safe side: rather one day earlier).
 /// </summary>
 public static class WorkingDays
@@ -24,6 +24,22 @@ public static class WorkingDays
             }
 
             day = day.AddDays(1);
+        }
+    }
+
+    /// <summary>
+    /// Last day of a month on which a notice still counts for that month: the 3rd working day (§ 573c Abs. 1 BGB), with Saturday as a working day
+    /// (BGH VIII ZR 206/04). If the 3rd one is itself a Saturday, the BGH left open whether § 193 BGB applies; the next working day is taken then.
+    /// </summary>
+    public static DateOnly LastDayOfNotice(int year, int month)
+    {
+        var day = new DateOnly(year, month, 1);
+        for (var counted = 0; ; day = day.AddDays(1))
+        {
+            if (day.DayOfWeek != DayOfWeek.Sunday && !IsNationwideHoliday(day) && ++counted >= 3 && day.DayOfWeek != DayOfWeek.Saturday)
+            {
+                return day;
+            }
         }
     }
 

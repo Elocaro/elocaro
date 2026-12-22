@@ -52,7 +52,7 @@ Konto ─ Umsatz ─ Zuordnung ─ Sollstellung (Offener Posten)
   - Plausibilität (Hinweis, kein Fehler): Σ Wohnflächen + Gemeinschaftsfläche ≤ Gesamtfläche; Σ Zimmer-Umlageflächen ≤ Wohnfläche der WG.
 - Vermietbar ist eine Einheit ohne Zimmer oder ein einzelnes WG-Zimmer. Hat eine Einheit Zimmer, wird sie nur noch zimmerweise vermietet.
 - **Mietvertrag:** 1..n Mieter (gesamtschuldnerisch) und optional Bürgen; Beginn, Befristung (§ 575 BGB) oder Ende nach Kündigung; Fälligkeit am n-ten Werktag (Standard 3., § 556b), Zahlungsart, Kaution (Betrag + Notiz).
-- **Kündigung (§ 573c BGB):** Zugang bis zum 3. Werktag zählt den Monat mit; Mieter 3 Monate (vertraglich änderbar), Vermieter 3/6/9 Monate nach 0/5/8 Jahren. Werktage: Mo–Fr ohne bundesweite Feiertage (Samstag zählt nicht).
+- **Kündigung (§ 573c BGB):** Zugang bis zum 3. Werktag zählt den Monat mit; Mieter 3 Monate (vertraglich änderbar), Vermieter 3/6/9 Monate nach 0/5/8 Jahren. Für diese Frist zählt der Samstag als Werktag (BGH, Urteil vom 27.4.2005, VIII ZR 206/04). Fällt der 3. Werktag selbst auf einen Samstag, rechnet Elocaro bis zum nächsten Werktag (§ 193 BGB); der BGH hat das offengelassen, sicher ist nur der Zugang bis zum Samstag. Bei der Fälligkeit der Miete zählt der Samstag nicht (BGH VIII ZR 291/09). Bundesweite Feiertage sind nie Werktage.
 - **Mieterwechsel:** Auszug (letzter Tag, neue Anschrift der Mieter ab dem Folgetag) → Zählerstände → neuer Vertrag ab dem Folgetag. Zeiten ohne Vertrag sind Leerstand.
 - Alle Werte mit **Gültigkeitszeitraum** (Fläche, Miete, Personen, Schlüssel), damit Abrechnungen historisch korrekt sind.
 - Geld als `decimal`, Rundung kaufmännisch auf Cent erst am Ende einer Position.

@@ -469,8 +469,7 @@ public sealed class Lease : Entity
     public static DateOnly TerminationDateForTenant(DateOnly incoming, int noticeMonths = 3)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(noticeMonths, 1);
-        var thirdWorkingDay = WorkingDays.NthWorkingDay(incoming.Year, incoming.Month, 3);
-        var months = incoming <= thirdWorkingDay ? noticeMonths - 1 : noticeMonths;
+        var months = incoming <= WorkingDays.LastDayOfNotice(incoming.Year, incoming.Month) ? noticeMonths - 1 : noticeMonths;
         var month = new DateOnly(incoming.Year, incoming.Month, 1).AddMonths(months);
         return new DateOnly(month.Year, month.Month, DateTime.DaysInMonth(month.Year, month.Month));
     }

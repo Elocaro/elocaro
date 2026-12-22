@@ -184,7 +184,7 @@ else
             <AppDateField @bind-Value="termination.EffectiveDate" Label="Zum" Hint="@($"Leer = gesetzliche Frist (Mieter {lease.Data.NoticePeriodMonths}, Vermieter derzeit {lease.LandlordNoticePeriodMonths} Monate).")" />
             <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" Disabled="@gate.Busy">Kündigung erfassen</MudButton>
         </EditForm>
-        <p class="small">Frist nach § 573c BGB: Geht die Kündigung bis zum 3. Werktag eines Monats zu, zählt dieser Monat mit. Vermieter brauchen zudem einen Kündigungsgrund (§ 573 BGB).</p>
+        <p class="small">Frist nach § 573c BGB: Geht die Kündigung bis zum 3. Werktag eines Monats zu, zählt dieser Monat mit. Samstage sind dabei Werktage. Fällt der 3. Werktag selbst auf einen Samstag, rechnet Elocaro bis zum nächsten Werktag; der BGH hat das offengelassen (VIII ZR 206/04), sicher ist nur der Zugang bis zum Samstag. Vermieter brauchen zudem einen Kündigungsgrund (§ 573 BGB).</p>
     }
     else
     {

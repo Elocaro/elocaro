@@ -60,6 +60,12 @@ public class LeaseTests
     [InlineData(2026, 10, 6, 2027, 1, 31)] // one day later → one more month
     [InlineData(2026, 2, 3, 2026, 4, 30)]
     [InlineData(2026, 2, 28, 2026, 5, 31)]
+    [InlineData(2026, 8, 4, 2026, 10, 31)] // Saturday the 1st counts (BGH VIII ZR 206/04): the 3rd working day is Tuesday
+    [InlineData(2026, 8, 5, 2026, 11, 30)]
+    [InlineData(2026, 9, 3, 2026, 11, 30)]
+    [InlineData(2027, 7, 5, 2027, 9, 30)] // the 3rd working day is Saturday the 3rd: the next working day is still in time
+    [InlineData(2027, 7, 6, 2027, 10, 31)]
+    [InlineData(2026, 4, 7, 2026, 6, 30)] // Saturday between Good Friday and Easter Monday
     public void Termination_date_for_the_tenant(int j, int m, int t, int ej, int em, int et) =>
         Assert.Equal(new DateOnly(ej, em, et), Lease.TerminationDateForTenant(new DateOnly(j, m, t)));
 
