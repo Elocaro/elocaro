@@ -9,6 +9,7 @@ public static class QuartzSchemaExtensions
     private const string Script = "Persistence/Sql/quartz_3_22_6_postgres.sql";
     private const string UpgradeScript = "Persistence/Sql/quartz_4_6_upgrade_postgres.sql";
     private const string Upgrade47Script = "Persistence/Sql/quartz_4_7_upgrade_postgres.sql";
+    private const string Upgrade49Script = "Persistence/Sql/quartz_4_9_upgrade_postgres.sql";
     private const string IndexScript = "Persistence/Sql/quartz_4_0_indexes_postgres.sql";
 
     private static readonly string[] Tables =
@@ -59,6 +60,20 @@ public static class QuartzSchemaExtensions
     {
         ArgumentNullException.ThrowIfNull(migrationBuilder);
         migrationBuilder.Sql("ALTER TABLE qrtz_triggers DROP COLUMN IF EXISTS fixed_delay;");
+    }
+
+    /// <summary>Adds the columns Quartz.NET 4.9 writes on every firing (<c>occurrence_time</c>, <c>retry_attempt</c>); the scheduler does not start without them.</summary>
+    public static void UpgradeQuartzSchemaTo49(this MigrationBuilder migrationBuilder)
+    {
+        ArgumentNullException.ThrowIfNull(migrationBuilder);
+        migrationBuilder.Sql(EmbeddedResource.ReadText(Upgrade49Script));
+    }
+
+    /// <summary>Removes what the 4.9 upgrade added.</summary>
+    public static void DowngradeQuartzSchemaFrom49(this MigrationBuilder migrationBuilder)
+    {
+        ArgumentNullException.ThrowIfNull(migrationBuilder);
+        migrationBuilder.Sql("ALTER TABLE qrtz_fired_triggers DROP COLUMN IF EXISTS occurrence_time, DROP COLUMN IF EXISTS retry_attempt;");
     }
 
     public static void DropQuartzSchema(this MigrationBuilder migrationBuilder)
