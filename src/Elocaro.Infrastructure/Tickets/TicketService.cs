@@ -52,7 +52,7 @@ internal sealed class TicketService(ElocaroDbContext db, IMailSender mail, IOpti
 
         var row = (await RowsAsync([ticket], cancellationToken))[0];
         var hideReporter = HidesReporter(viewer, user);
-        var reporterUser = hideReporter ? await TicketPrivacy.ReporterUserAsync(db, ticket, cancellationToken) : null;
+        var tenantUsers = hideReporter ? await TicketPrivacy.TenantUsersAsync(db, ticket, cancellationToken) : [];
         if (hideReporter)
         {
             row = TicketPrivacy.ForService(row);
@@ -62,7 +62,7 @@ internal sealed class TicketService(ElocaroDbContext db, IMailSender mail, IOpti
             .Where(c => c.TicketId == id && (viewer == Viewer.Admin || !c.IsInternal)).OrderBy(c => c.CreatedAt).ToListAsync(cancellationToken);
         var photos = await db.Set<TicketPhoto>().AsNoTracking().Where(p => p.TicketId == id).OrderBy(p => p.CreatedAt).ToListAsync(cancellationToken);
         var commentIds = comments.Select(c => c.Id).ToHashSet();
-        var views = comments.Select(c => new TicketCommentView(c.Id, hideReporter ? TicketPrivacy.AuthorFor(c, reporterUser) : c.AuthorName, c.Text, c.IsInternal, c.CreatedAt, photos.Where(p => p.CommentId == c.Id).Select(p => p.FileId).ToList())).ToList();
+        var views = comments.Select(c => new TicketCommentView(c.Id, hideReporter ? TicketPrivacy.AuthorFor(c, tenantUsers) : c.AuthorName, c.Text, c.IsInternal, c.CreatedAt, photos.Where(p => p.CommentId == c.Id).Select(p => p.FileId).ToList())).ToList();
         var canComment = ticket.Status != TicketStatus.Closed;
         IReadOnlyList<TicketStatus> statuses = viewer switch
         {
@@ -202,7 +202,9 @@ internal sealed class TicketService(ElocaroDbContext db, IMailSender mail, IOpti
 
             if (!isInternal)
             {
-                await NotifyAsync(ticket, $"{name} hat einen Kommentar hinzugefügt: „{comment.Text}“", viewer, cancellationToken);
+                // A comment of a tenant is only mailed to the assignee; tradespeople do not learn the name (TicketPrivacy).
+                var hideName = viewer == Viewer.Tenant && await db.Set<Person>().AnyAsync(p => p.Id == ticket.AssigneeId && p.ContactType == ContactType.Tradesperson, cancellationToken);
+                await NotifyAsync(ticket, $"{(hideName ? TicketPrivacy.Tenant : name)} hat einen Kommentar hinzugefügt: „{comment.Text}“", viewer, cancellationToken);
             }
 
             await db.SaveChangesAsync(cancellationToken);
