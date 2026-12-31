@@ -486,6 +486,7 @@ data/
 
 # Production secrets
 deploy/.env
+deploy/.env.bak*
 deploy/backup-repo/
 deploy/backup-status/
 deploy/backup-ssh/

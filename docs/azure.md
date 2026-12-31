@@ -104,13 +104,16 @@ C=$(git rev-parse --short v$V)
 
 # 2. Quelltext in ein neues Verzeichnis hochladen (alte Dateien bleiben nicht liegen),
 #    .env übernehmen, vorher Sicherung anstoßen und das alte Image als Rückfallebene taggen
-git archive --format=tar v$V | ssh azureuser@<ip> "set -e
+git archive --format=tar v$V | ssh azureuser@<ip> "set -eo pipefail
   rm -rf ~/Elocaro.neu ~/Elocaro.alt; mkdir ~/Elocaro.neu
   tar -x -C ~/Elocaro.neu; echo $C > ~/Elocaro.neu/.deployed-commit
   cp -p ~/Elocaro/deploy/.env ~/Elocaro.neu/deploy/.env
   cd ~/Elocaro/deploy && docker compose --env-file .env run --rm backup backup | tail -3
   docker tag \$(docker inspect -f '{{.Image}}' elocaro-app-1) elocaro:vorher
-  cd ~ && mv Elocaro Elocaro.alt && mv Elocaro.neu Elocaro"
+  cd ~ && mv Elocaro Elocaro.alt && mv Elocaro.neu Elocaro
+  for d in backup-repo backup-ssh; do
+    if [ -e Elocaro.alt/deploy/\$d ]; then sudo mv Elocaro.alt/deploy/\$d Elocaro/deploy/; fi
+  done"
 
 # 3. Versionen in der .env setzen, Images aus GHCR ziehen (auf der VM wird nichts gebaut) und neu starten
 ssh azureuser@<ip> "cd ~/Elocaro \
@@ -126,6 +129,7 @@ Hinweise:
 - Das Verzeichnis muss `Elocaro` heißen: Daraus leitet Compose den Projektnamen und damit die Namen der Volumes ab.
 - Der Server baut nichts selbst: Die Images kommen aus GHCR (`ghcr.io/elocaro/elocaro` und `…/elocaro-backup`, öffentlich). Ein Build auf der VM (2 Kerne, 4 GB RAM, kein Swap) hat sie schon einmal so überlastet, dass sie nicht mehr antwortete. Der Quelltext wird nur für `docker-compose.yml`, Caddyfile und Skripte hochgeladen. Hat sich nur die Caddyfile geändert (sie ist als einzelne Datei eingebunden), zusätzlich `$DC up -d --force-recreate caddy`.
 - Nach dem Start meldet Caddy `503`, bis die nächste Gesundheitsprüfung durch ist (`health_interval 30s`). Das ist normal und vergeht nach höchstens einer halben Minute.
+- `deploy/backup-repo` (Sicherungen auf demselben Server) und `deploy/backup-ssh` (SFTP-Schlüssel) ziehen in das neue Verzeichnis um: `Elocaro.alt` wird beim nächsten Update gelöscht. Beim Zurückgehen auf `Elocaro.alt` beide Ordner vorher zurückschieben.
 - Datenbankmigrationen laufen beim Start der App, deshalb vorher die Sicherung (Schritt 2).
 - Rückgängig machen: `cd ~/Elocaro.alt && $DC up -d --no-build` (die `.env` dort nennt die frühere Version; deren Images liegen noch auf der VM). Bei Modelländerungen mit Migration zusätzlich die Datenbank aus der Sicherung zurückspielen.
 - Prüfen: `docker ps` (alle Container `healthy`/`Up`), `docker exec elocaro-caddy-1 wget -qO- http://app:8080/health` (`{"status":"Healthy"}`; welche Prüfung abweicht, steht im App-Log), außerhalb `https://<ihre-domain>/_framework/blazor.web.js` muss `200` liefern (fehlt die Datei, funktioniert keine interaktive Seite).

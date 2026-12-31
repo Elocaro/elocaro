@@ -8,7 +8,7 @@
 
 **Die Vermieterverwaltung, die dir gehört.** Elocaro ist eine selbst betriebene Verwaltung für private Vermieter: Objekte, Mieter und Verträge, Mieteingänge, Nebenkosten- und Heizkostenabrechnung, Steuerunterlagen und ein Mieterportal. Alle Daten liegen bei dir, jederzeit vollständig exportierbar, ohne Abo und ohne Module hinter einer Bezahlschranke.
 
-*In English: Elocaro is a free, self-hosted property management system for private landlords (leases, rent collection, German utility and heating cost statements, tax documents, tenant portal). The interface and documentation are currently German only and tailored to German rental law; see [#165](https://github.com/Elocaro/elocaro/issues/165) for internationalization.*
+*In English: Elocaro is a free, self-hosted property management system for private landlords (leases, rent collection, German utility and heating cost statements, tax documents, tenant portal). The interface and documentation are currently German only (parts of the tenant portal are also available in English) and tailored to German rental law; see [#165](https://github.com/Elocaro/elocaro/issues/165) for internationalization.*
 
 ![Haus heute: Wohnungen, WG-Zimmer und Belegung auf einen Blick](docs/bilder/haus-belegung.png)
 

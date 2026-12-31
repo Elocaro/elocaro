@@ -44,7 +44,7 @@ Der empfohlene Weg für den dauerhaften Betrieb.
    Das Skript fragt Domain, Kontakt-Mail und SMTP-Zugang ab, erzeugt die Passwörter, schreibt `deploy/.env` (Rechte 600), startet den Stack und wartet, bis die Adresse antwortet.
 3. **Ersteinrichtung:** `https://<domain>` öffnen, Einrichtungscode eingeben (`ELOCARO_SETUP_CODE` in `deploy/.env`; ist er leer, steht ein Code im Protokoll: `docker compose -f deploy/docker-compose.yml --env-file deploy/.env logs app | grep Einrichtungscode`), Administrator anlegen, Zwei-Faktor-Anmeldung einrichten und dem Einrichtungsassistenten folgen.
 
-Für Automatisierung lassen sich alle Fragen vorab über Umgebungsvariablen beantworten (`ELOCARO_DOMAIN`, `ACME_EMAIL`, `MAIL_SENDER`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURITY`, `SMTP_USER`, `SMTP_PASSWORD`); mit `ELOCARO_NONINTERACTIVE=1` wird nichts gefragt. `--nur-env` schreibt nur die Datei, `--force` ersetzt eine vorhandene (die alte bleibt als `.env.bak`).
+Für Automatisierung lassen sich alle Fragen vorab über Umgebungsvariablen beantworten (`ELOCARO_DOMAIN`, `ACME_EMAIL`, `MAIL_SENDER`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURITY`, `SMTP_USER`, `SMTP_PASSWORD`); mit `ELOCARO_NONINTERACTIVE=1` wird nichts gefragt. `--nur-env` schreibt nur die Datei, `--force` ersetzt eine vorhandene (die alte bleibt als `.env.bak`, die erzeugten Passwörter gelten weiter).
 
 ## 3. Von Hand mit Docker Compose
 
