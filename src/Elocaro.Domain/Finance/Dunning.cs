@@ -60,7 +60,8 @@ public sealed record DunningRules(
 /// <summary>An overdue claim as input for the dunning planning.</summary>
 /// <param name="Open">Still unpaid part after allocation of the payments.</param>
 /// <param name="Settlements">Part payments already allocated to the claim; the interest runs on the settled part until the day of payment.</param>
-public sealed record DunningClaim(Guid ChargeId, ChargeType Kind, string Text, DateOnly Due, decimal Amount, decimal Open, IReadOnlyList<Settlement>? Settlements = null)
+/// <param name="Disputed">Part withheld because of a disputed rent reduction (not contained in <paramref name="Open"/>); it bears no interest.</param>
+public sealed record DunningClaim(Guid ChargeId, ChargeType Kind, string Text, DateOnly Due, decimal Amount, decimal Open, IReadOnlyList<Settlement>? Settlements = null, decimal Disputed = 0m)
 {
     /// <summary>Only principal claims are dunned; fees and interest are not themselves a reason (no interest on interest).</summary>
     public bool IsPrincipal => Charge.RankOf(Kind) == AllocationRank.PrincipalClaim;
@@ -125,7 +126,8 @@ public static class DunningPlanner
         var last = history.Where(h => h.Status == DunningStatus.Issued && (final is null || h.Date > final)).OrderByDescending(h => h.Date).ThenByDescending(h => h.Level).FirstOrDefault();
 
         // Escalate only if arrears already existed at the last dunning; new arrears start again with the reminder.
-        if (last is not null && arrears.Any(c => c.Due < last.Date))
+        // A claim that was still in its grace period then was not part of that letter.
+        if (last is not null && arrears.Any(c => last.Date.DayNumber - c.Due.DayNumber > rules.GraceDays))
         {
             var next = last.Level + 1;
             var wait = next == DunningLevel.FirstNotice ? rules.DaysUntilFirstNotice : rules.DaysUntilSecondNotice;
@@ -204,7 +206,7 @@ public static class DefaultInterest
         ArgumentNullException.ThrowIfNull(claims);
         return rules.InterestRate is { } rate
             ? claims.Where(c => c.IsPrincipal).Sum(c => c.Settlements is { Count: > 0 } settlements
-                ? Calculate(c.Amount, c.Due, settlements, until, rate)
+                ? Calculate(c.Amount - c.Disputed, c.Due, settlements, until, rate)
                 : Calculate(c.Open, c.Due, until, rate))
             : 0m;
     }
