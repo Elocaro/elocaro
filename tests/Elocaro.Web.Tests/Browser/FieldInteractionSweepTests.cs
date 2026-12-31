@@ -12,6 +12,9 @@ public abstract class FieldSweepBase(PostgresFixture postgres) : PageSweepBase(p
     protected async Task FieldsTakeTheirValuesAsync(int part)
     {
         var page = await SignedInAsAdminAsync(mobile: false);
+
+        // The sweep leaves pages while their cross-fade still runs; the browser reports each skipped view transition as a script error.
+        await page.EmulateMediaAsync(new() { ReducedMotion = ReducedMotion.Reduce });
         await SeedAsync();
         var problems = new List<string>();
         var current = "";
