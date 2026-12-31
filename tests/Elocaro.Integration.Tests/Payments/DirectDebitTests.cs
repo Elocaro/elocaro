@@ -187,6 +187,23 @@ public class DirectDebitTests(PostgresFixture postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_part_payment_does_not_offer_the_rest_of_a_rent_that_is_already_in_a_file()
+    {
+        Validate(await With<IDirectDebitMandates, Result>(s => s.CreateAsync(lease, Mandate(), Ct)));
+        async Task<DebitCandidate> NextAsync() => (await With<IDirectDebits, IReadOnlyList<DebitCandidate>>(s => s.CandidatesAsync(Ct))).Single(c => c.Due.Year == 2026 && c.Due.Month == 12);
+        var next = await NextAsync();
+        Assert.True((await With<IDirectDebits, PaymentOrderResult>(s => s.CreateFileAsync([next.Key], next.Due, Ct))).Succeeded);
+        var charge = await With<ElocaroDbContext, Guid>(db => db.Set<Domain.Finance.Charge>().Where(c => c.LeaseId == lease && c.Due == next.Due).OrderByDescending(c => c.Amount).Select(c => c.Id).FirstAsync(Ct));
+
+        Validate(await With<ITenantAccounts, Result>(s => s.RecordPaymentAsync(lease, new PaymentInput { Date = Today, Amount = 100m, ChargeId = charge }, Ct)));
+
+        var rest = await NextAsync();
+        Assert.Equal(550m, rest.Amount);
+        Assert.NotNull(rest.InFile);
+        Assert.False((await With<IDirectDebits, PaymentOrderResult>(s => s.CreateFileAsync([rest.Key], rest.Due, Ct))).Succeeded);
+    }
+
+    [Fact]
     public async Task A_one_off_mandate_is_used_up_by_its_first_collection_and_free_again_after_the_file_is_discarded()
     {
         var input = Mandate("MND-OOFF");

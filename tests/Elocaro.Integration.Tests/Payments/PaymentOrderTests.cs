@@ -9,6 +9,7 @@ using Elocaro.Application.Payments;
 using Elocaro.Application.People;
 using Elocaro.Application.Properties;
 using Elocaro.Application.Receipts;
+using Elocaro.Domain.Bank;
 using Elocaro.Domain.Finance;
 using Elocaro.Infrastructure.Audit;
 using Elocaro.Infrastructure.Persistence;
@@ -158,6 +159,22 @@ public class PaymentOrderTests(PostgresFixture postgres) : IAsyncLifetime
 
         Assert.Null(Assert.Single(await With<IPaymentOrders, IReadOnlyList<PaymentCandidate>>(s => s.CandidatesAsync(Ct)), c => c.Key == $"receipt:{receipt}").InFile);
         Assert.True((await With<IPaymentOrders, PaymentOrderResult>(s => s.CreateFileAsync([$"receipt:{receipt}"], Today, Ct))).Succeeded);
+    }
+
+    [Fact]
+    public async Task Instalments_already_paid_by_bank_transactions_are_not_transferred_again()
+    {
+        await With<ElocaroDbContext, int>(db =>
+        {
+            var account = new BankAccount("Mietkonto", "DE12500105170648489890", default);
+            var transaction = new Transaction(account.Id, null, new ParsedTransaction(Today, -200m, "Rate 1"), "rate-1");
+            db.AddRange(account, transaction, new TransactionAssignment(transaction.Id, -200m) { ReceiptId = receipt });
+            return db.SaveChangesAsync(Ct);
+        });
+
+        var candidate = Assert.Single(await With<IPaymentOrders, IReadOnlyList<PaymentCandidate>>(s => s.CandidatesAsync(Ct)), c => c.Source == PaymentSource.Receipt);
+
+        Assert.Equal(395m, candidate.Amount);
     }
 
     [Fact]

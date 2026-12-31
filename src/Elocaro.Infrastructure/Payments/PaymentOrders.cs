@@ -4,6 +4,7 @@ using Elocaro.Application.Audit;
 using Elocaro.Application.Finance;
 using Elocaro.Application.Leases;
 using Elocaro.Application.Payments;
+using Elocaro.Domain.Bank;
 using Elocaro.Domain.Common;
 using Elocaro.Domain.Finance;
 using Elocaro.Domain.Leases;
@@ -113,18 +114,29 @@ internal sealed class PaymentOrders(
     private async Task<List<Item>> ReceiptsAsync(CancellationToken cancellationToken)
     {
         var receipts = await db.Set<Receipt>().AsNoTracking().Where(r => r.PaidOn == null && r.Gross > 0).ToListAsync(cancellationToken);
+
+        // Instalments already paid by assigned transactions (negative amounts) reduce what is left to transfer.
+        var receiptIds = receipts.Select(r => r.Id).ToList();
+        var paid = await db.Set<TransactionAssignment>().AsNoTracking().Where(a => a.ReceiptId != null && receiptIds.Contains(a.ReceiptId.Value))
+            .GroupBy(a => a.ReceiptId!.Value).Select(g => new { g.Key, Sum = g.Sum(a => a.Amount) }).ToDictionaryAsync(g => g.Key, g => g.Sum, cancellationToken);
         var supplierIds = receipts.Where(r => r.SupplierId != null).Select(r => r.SupplierId!.Value).Distinct().ToList();
         var suppliers = await db.Set<Person>().AsNoTracking().Include(p => p.BankDetails).Where(p => supplierIds.Contains(p.Id) && p.AnonymizedAt == null).ToDictionaryAsync(p => p.Id, cancellationToken);
         var result = new List<Item>();
         foreach (var receipt in receipts)
         {
+            var open = receipt.Gross + paid.GetValueOrDefault(receipt.Id);
+            if (open <= 0m)
+            {
+                continue;
+            }
+
             suppliers.TryGetValue(receipt.SupplierId ?? Guid.Empty, out var supplier);
             var payee = supplier?.DisplayName ?? receipt.SupplierName ?? "Lieferant";
             var bank = supplier?.BankDetails.FirstOrDefault(b => !b.Deleted);
             var number = string.IsNullOrWhiteSpace(receipt.InvoiceNumber) ? $"vom {receipt.InvoiceDate:dd.MM.yyyy}" : receipt.InvoiceNumber;
             var problem = bank is null ? "Für den Lieferanten ist keine IBAN hinterlegt (Personen → Kontakt → Bankverbindung)." : null;
             result.Add(new Item(
-                new PaymentCandidate($"receipt:{receipt.Id}", PaymentSource.Receipt, payee, $"Rechnung {number}", $"Rechnung {number}", receipt.Gross, receipt.DueOn, problem),
+                new PaymentCandidate($"receipt:{receipt.Id}", PaymentSource.Receipt, payee, $"Rechnung {number}", $"Rechnung {number}", open, receipt.DueOn, problem),
                 supplier?.Id, bank?.Iban, bank?.AccountHolder));
         }
 

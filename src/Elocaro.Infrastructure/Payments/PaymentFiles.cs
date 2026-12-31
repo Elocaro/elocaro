@@ -43,4 +43,11 @@ internal sealed class PaymentFiles(ElocaroDbContext db, TimeProvider clock) : IP
     /// <summary>The file holding this key with this amount; a different amount under the same key is a new case (e.g. a new credit).</summary>
     internal static PaymentFileRef? Find(ILookup<string, (PaymentFileRef File, decimal Amount)> inFiles, string key, decimal amount) =>
         inFiles[key].Where(x => x.Amount == amount).Select(x => x.File).FirstOrDefault();
+
+    /// <summary>
+    /// The file holding this key, whatever the amount: a rent that was submitted stays blocked even if a part payment lowers the open
+    /// amount before the collection is booked, otherwise the remainder would be collected on top.
+    /// </summary>
+    internal static PaymentFileRef? FindAnyAmount(ILookup<string, (PaymentFileRef File, decimal Amount)> inFiles, string key) =>
+        inFiles[key].Select(x => x.File).FirstOrDefault();
 }
