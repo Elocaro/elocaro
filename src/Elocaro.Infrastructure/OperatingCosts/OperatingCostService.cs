@@ -144,8 +144,8 @@ internal sealed class OperatingCostService(ElocaroDbContext db) : IOperatingCost
             }
             else
             {
-                var opening = ConsumptionCalculator.ReadingAt(tank.Readings, period.From.AddDays(-1));
-                var closing = ConsumptionCalculator.ReadingAt(tank.Readings, period.To!.Value);
+                var opening = OilStockAt(tank, period.From.AddDays(-1));
+                var closing = OilStockAt(tank, period.To!.Value);
                 var missing = (opening is null ? $"zum {period.From.AddDays(-1):dd.MM.yyyy}" : null) ?? (closing is null ? $"zum {period.To:dd.MM.yyyy}" : null);
                 oil = new OilStock(
                     opening?.Value,
@@ -172,6 +172,17 @@ internal sealed class OperatingCostService(ElocaroDbContext db) : IOperatingCost
             ApplyCarbonCosts = settings.ApplyCarbonCosts,
             CarbonSpecialCase = settings.CarbonSpecialCase,
         };
+    }
+
+    /// <summary>
+    /// The stock on a day. Between two readings it is interpolated only while it falls: if it rises, oil was delivered in between and
+    /// a straight line would show a stock that was never there, so the reading counts as missing.
+    /// </summary>
+    private static ReadingOnDay? OilStockAt(Meter tank, DateOnly day)
+    {
+        var stock = ConsumptionCalculator.ReadingAt(tank.Readings, day);
+        var next = tank.Readings.Where(r => r.Date > day).MinBy(r => r.Date);
+        return stock is { Interpolated: true } && next is not null && next.Value > stock.Value ? null : stock;
     }
 
     private static BillingUnit ToBillingUnit(Unit unit) =>

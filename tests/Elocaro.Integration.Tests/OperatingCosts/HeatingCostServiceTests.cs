@@ -167,6 +167,21 @@ public class HeatingCostServiceTests(PostgresFixture postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Tank_stock_is_not_interpolated_across_a_delivery()
+    {
+        environment.Clock.SetUtcNow(new DateTimeOffset(2027, 2, 10, 10, 0, 0, TimeSpan.Zero));
+        var tank = await MeterAsync(null, MeterType.OilTank, "TANK-1", 1000m, "Öltank");
+        await ReadingAsync(tank, new DateOnly(2026, 11, 30), 500m);
+        await ReadingAsync(tank, new DateOnly(2027, 1, 31), 3000m); // filled up in between: 31.12.2026 is unknown, not 1,750 l
+        await OilReceiptAsync(new DateOnly(2026, 3, 15), 2000m, 1900m);
+        Validate(await SaveSettingsAsync(new HeatingSettingsInput { Fuel = HeatingFuel.Oil, ConsumptionPercent = 70m, JointPlant = false, OilTankMeterId = tank, OilOpeningPricePerLiter = 0.90m, ApplyCarbonCosts = true }));
+
+        var result = (await PreviewAsync()).Result;
+
+        Assert.Contains(result.Problems, p => p.Text.Contains("fehlt der Bestand zum 31.12.2026", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task Missing_oil_tank_is_reported()
     {
         await OilReceiptAsync(new DateOnly(2026, 3, 15), 2000m, 1900m);

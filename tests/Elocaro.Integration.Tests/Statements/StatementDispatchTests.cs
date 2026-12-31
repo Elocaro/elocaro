@@ -415,6 +415,37 @@ public class StatementDispatchTests(PostgresFixture postgres, GotenbergFixture g
     }
 
     [Fact]
+    public async Task The_letter_shows_a_new_tenant_only_the_meter_readings_since_the_move_in()
+    {
+        Validate(await WithAsync<ILeaseService, Result>(s => s.MoveOutAsync(leaseAnna, new MoveOutInput { End = new DateOnly(2026, 6, 30) }, Ct)));
+        var ben = Validate(await WithAsync<IPersonService, Result>(s => s.CreateAsync(new PersonInput { FirstName = "Ben", LastName = "Weber", Email = "ben@example.de" }, null, Ct)));
+        var leaseBen = Validate(await WithAsync<ILeaseService, Result>(s => s.CreateAsync(
+            new LeaseCreation { RentalUnitId = apartment, Start = new DateOnly(2026, 7, 1), TenantIds = [ben], BaseRent = 500m, OperatingCostPrepayment = 100m, HeatingCostPrepayment = 50m, People = 1 }, Ct)));
+        await ReceiptAsync(1200m);
+        Validate(await WithAsync<IReceiptService, Result>(s => s.CreateAsync(
+            new ReceiptInput { SupplierName = "Stadtwerke", InvoiceNumber = "G-2026", InvoiceDate = new DateOnly(2026, 12, 15), Gross = 1200m, FuelQuantity = 12000m, FuelUnit = "kWh", Co2Kg = 2400m },
+            [],
+            new CostItemInput { CostType = "betrkv-06", PropertyId = house, HeatingKind = HeatingCostKind.Fuel, From = new DateOnly(2026, 1, 1), To = new DateOnly(2026, 12, 31) },
+            Ct)));
+        var heat = await MeterAsync(apartment, MeterType.Heat, "WMZ-1", 0m);
+        await ReadingAsync(heat, 3000m, new DateOnly(2026, 6, 30));
+        await ReadingAsync(heat, 5000m);
+        var water = await MeterAsync(apartment, MeterType.HotWater, "WW-1", 0m);
+        await ReadingAsync(water, 10m, new DateOnly(2026, 6, 30));
+        await ReadingAsync(water, 30m);
+        Validate(await WithAsync<IHeatingSettings, Result>(s => s.SaveAsync(house, new HeatingSettingsInput { ConsumptionPercent = 60m, JointPlant = true, ApplyCarbonCosts = false }, Ct)));
+        var statementId = await ReleaseAsync();
+
+        Validate(await WithAsync<IStatementDispatch, Result>(s => s.DispatchAsync(statementId, leaseBen, new DispatchInput { ProposePrepayments = false }, Ct)));
+
+        var overview = (await WithAsync<IStatementDispatch, DispatchOverview?>(s => s.OverviewAsync(statementId, Ct)))!;
+        var text = await PdfTextAsync(overview.Tenancies.Single(t => t.LeaseId == leaseBen).Dispatch!.FileId);
+        Assert.Contains("3.000,000 am 30.06.2026", text, StringComparison.Ordinal);
+        Assert.Contains("5.000,000 am 31.12.2026", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("0,000 am 31.12.2025", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Open_prepayments_are_settled_with_the_statement_and_not_claimed_on_top_of_the_additional_payment()
     {
         await ReceiptAsync(1300m);
@@ -577,9 +608,9 @@ public class StatementDispatchTests(PostgresFixture postgres, GotenbergFixture g
             new MeterCreation { Data = new MeterInput { Type = type, Name = type.ToString(), Number = number, AssignmentId = assignment }, InstalledOn = new DateOnly(2025, 12, 31), InitialReading = initial },
             Ct)));
 
-    private async Task ReadingAsync(Guid meter, decimal value)
+    private async Task ReadingAsync(Guid meter, decimal value, DateOnly? day = null)
     {
-        var result = await WithAsync<IMeterService, ReadingResult>(s => s.RecordReadingAsync(meter, new ReadingInput { Date = new DateOnly(2026, 12, 31), Value = value, Confirmed = true }, null, Ct));
+        var result = await WithAsync<IMeterService, ReadingResult>(s => s.RecordReadingAsync(meter, new ReadingInput { Date = day ?? new DateOnly(2026, 12, 31), Value = value, Confirmed = true }, null, Ct));
         Assert.True(result.Succeeded, string.Join(", ", result.Errors));
     }
 
