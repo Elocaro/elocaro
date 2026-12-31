@@ -196,6 +196,9 @@ internal sealed partial class HeatingRun
         }
 
         var outcome = new Outcome(typeKey, new CostTypeResult(typeKey, name, CostGroup.Heating, cents, keyText, itemLines, tenantTotal, landlordTotal, landlordAggregated), exact);
+        decimal LaborShare(LineBuilder builder, Section35a section) =>
+            cents == 0m ? 0m : CentDistribution.Cents(Labor(items, section, target, split.Ratio) * builder.Share / cents);
+
         foreach (var builder in builders.Values)
         {
             var party = parties.First(p => p.Lease?.Id == builder.Lease.Id);
@@ -209,8 +212,8 @@ internal sealed partial class HeatingRun
                 builder.Share,
                 builder.Exact,
                 builder.NotAgreed,
-                0m,
-                0m,
+                LaborShare(builder, Section35a.HouseholdService),
+                LaborShare(builder, Section35a.TradesmanService),
                 builder.Protocol);
             if (builder.NotAgreed == 0m)
             {

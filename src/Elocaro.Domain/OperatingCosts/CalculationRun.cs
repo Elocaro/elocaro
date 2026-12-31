@@ -149,6 +149,11 @@ internal sealed class CalculationRun
 
         public decimal NotAgreed { get; set; }
 
+        /// <summary>Labor costs under § 35a EStG in the share, before rounding.</summary>
+        public decimal HouseholdLabor { get; set; }
+
+        public decimal TradesmanLabor { get; set; }
+
         public List<ProtocolEntry> Protocol { get; } = [];
 
         public List<string> Keys { get; } = [];
@@ -699,9 +704,6 @@ internal sealed class CalculationRun
         var builders = new Dictionary<Guid, LineBuilder>();
         var landlordHere = new List<LandlordPosition>();
         var keyTexts = new List<string>();
-        var labor = (
-            Household: parts.Where(p => p.Cost.Section35a == Section35a.HouseholdService).Sum(p => Labor(p)),
-            Tradesman: parts.Where(p => p.Cost.Section35a == Section35a.TradesmanService).Sum(p => Labor(p)));
 
         for (var i = 0; i < pieces.Count; i++)
         {
@@ -726,11 +728,10 @@ internal sealed class CalculationRun
         var tenantTotal = 0m;
         foreach (var builder in builders.Values.OrderBy(b => b.Lease.Term.From).ThenBy(b => b.Lease.Id))
         {
-            var household = total == 0 ? 0m : CentDistribution.Cents(labor.Household * builder.Share / total);
-            var tradesman = total == 0 ? 0m : CentDistribution.Cents(labor.Tradesman * builder.Share / total);
             var line = new TenantCostLine(
                 type, name, CostGroup.Operating, total, string.Join(", ", builder.Keys.Distinct()), string.Join("; ", builder.Bases),
-                builder.Share, builder.Exact, builder.NotAgreed, household, tradesman, builder.Protocol);
+                builder.Share, builder.Exact, builder.NotAgreed,
+                CentDistribution.Cents(builder.HouseholdLabor), CentDistribution.Cents(builder.TradesmanLabor), builder.Protocol);
             if (!linesByLease.TryGetValue(builder.Lease.Id, out var lines))
             {
                 lines = [];
@@ -750,8 +751,10 @@ internal sealed class CalculationRun
         costTypes.Add(new CostTypeResult(type, name, CostGroup.Operating, total, key, itemLines, tenantTotal, landlordTotal, landlordAggregated));
     }
 
-    private static decimal Labor(CostPart part) =>
-        (part.Cost.LaborCosts ?? 0m) * (part.Prorated == 0m || part.Cost.Amount == 0m ? 0m : part.Prorated / part.Cost.Amount);
+    /// <summary>Labor costs of the piece only: direct costs of one unit must not appear in the certificate of another.</summary>
+    private static decimal Labor(Piece piece, Section35a kind) =>
+        piece.Parts.Where(p => p.Cost.Section35a == kind)
+            .Sum(p => (p.Cost.LaborCosts ?? 0m) * p.Cost.BillingPeriod.DaysIn(piece.Slice.Span) / p.Cost.BillingPeriod.Days);
 
     private static Piece NewPiece(RuleSlice slice, BillingRule rule, Guid? directUnit, List<CostPart> parts)
     {
@@ -894,6 +897,12 @@ internal sealed class CalculationRun
             else
             {
                 builder.Share += share;
+                if (cents != 0m)
+                {
+                    builder.HouseholdLabor += Labor(piece, Section35a.HouseholdService) * share / cents;
+                    builder.TradesmanLabor += Labor(piece, Section35a.TradesmanService) * share / cents;
+                }
+
                 builder.Protocol.Add(new ProtocolEntry(
                     "Rundung auf Cent (Restcent-Verteilung)",
                     "Anteile werden auf Cent abgerundet; fehlende Cents erhalten die größten Nachkommastellen, damit die Summe aller Anteile genau den Kosten entspricht",

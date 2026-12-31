@@ -206,11 +206,17 @@ internal sealed partial class HeatingRun
         return list;
     }
 
-    private static decimal Part(Item item, Pool target, decimal ratio) => item.Pool switch
+    private static decimal Part(Item item, Pool target, decimal ratio) => item.Prorated * Fraction(item, target, ratio);
+
+    /// <summary>Labor costs under § 35a EStG in the pool.</summary>
+    private static decimal Labor(List<Item> items, Section35a section, Pool target, decimal ratio) =>
+        items.Where(i => i.Cost.Section35a == section).Sum(i => (i.Cost.LaborCosts ?? 0m) * i.Factor * Fraction(i, target, ratio));
+
+    private static decimal Fraction(Item item, Pool target, decimal ratio) => item.Pool switch
     {
-        Pool.Joint => item.Prorated * (target == Pool.Heat ? 1m - ratio : ratio),
-        Pool.HotWater => target == Pool.HotWater ? item.Prorated : 0m,
-        _ => target == Pool.Heat ? item.Prorated : 0m,
+        Pool.Joint => target == Pool.Heat ? 1m - ratio : ratio,
+        Pool.HotWater => target == Pool.HotWater ? 1m : 0m,
+        _ => target == Pool.Heat ? 1m : 0m,
     };
 
     /// <summary>Receipt data (fuel quantity, CO₂) counts once per receipt, prorated like the cost item it is read from.</summary>

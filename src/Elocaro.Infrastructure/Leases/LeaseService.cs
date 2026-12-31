@@ -228,7 +228,7 @@ internal sealed class LeaseService(ElocaroDbContext db, TimeProvider clock, IMod
             lease.AddRoom(roomId);
             await db.SaveChangesAsync(cancellationToken);
             return id;
-        });
+        }, Overlap);
 
     public Task<Result> RemoveRoomAsync(Guid id, Guid roomId, CancellationToken cancellationToken = default) =>
         WithLeaseAsync(id, lease => lease.RemoveRoom(roomId), cancellationToken);
@@ -256,8 +256,8 @@ internal sealed class LeaseService(ElocaroDbContext db, TimeProvider clock, IMod
     }
 
     /// <summary>
-    /// A longer term (corrected, termination withdrawn, later move-out) must not run into another lease of a further room. The database
-    /// checks this for the rented unit itself only.
+    /// A longer term (corrected, termination withdrawn, later move-out) must not run into another lease of a further room. Checked here
+    /// for the message; the database (trigger <c>check_lease_rooms_free</c>) stops what two users do at the same time.
     /// </summary>
     private async Task EnsureExtraRoomsFreeAsync(Lease lease, Period before, CancellationToken cancellationToken)
     {

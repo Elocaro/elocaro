@@ -398,6 +398,18 @@ public class OperatingCostCalculatorTests
     }
 
     [Fact]
+    public void Section_35a_labor_costs_of_a_direct_cost_belong_to_the_tenant_of_that_unit_only()
+    {
+        var repair = new BillingCost(Id(1), "betrkv-17", "Wartung Wohnung 1", 1000m, Year2026, true, Id(1), Section35a.TradesmanService, 600m);
+        var material = new BillingCost(Id(2), "betrkv-17", "Filter Wohnung 2", 1000m, Year2026, true, Id(2));
+
+        var result = Calculate(BothAllYear(), [repair, material], [Rule("betrkv-17", AllocationKey.Direct)]);
+
+        Assert.Equal((1000m, 600m), (Line(result, 11, "betrkv-17").Share, Statement(result, 11).TradesmanLabor));
+        Assert.Equal((1000m, 0m), (Line(result, 12, "betrkv-17").Share, Statement(result, 12).TradesmanLabor));
+    }
+
+    [Fact]
     public void Section_35a_labor_costs_are_split_by_the_share_of_the_tenant()
     {
         var gardening = new BillingCost(Id(1), "betrkv-10", "Gärtner", 1000m, Year2026, true, null, Section35a.HouseholdService, 800m);

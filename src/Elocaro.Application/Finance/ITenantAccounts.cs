@@ -175,6 +175,7 @@ public sealed record TenantAccount(
     AllocationOrder Allocation);
 
 /// <param name="Disputed">Part of the original open amount that is withheld under a disputed rent reduction and not included in <paramref name="Open"/>.</param>
+/// <param name="Reopened">Set if the claim was settled and a returned direct debit opened it again.</param>
 public sealed record OpenItem(
     Guid ChargeId,
     Guid LeaseId,
@@ -187,4 +188,5 @@ public sealed record OpenItem(
     decimal Open,
     int DaysOverdue,
     IReadOnlyList<Settlement>? Settlements = null,
-    decimal Disputed = 0m);
+    decimal Disputed = 0m,
+    Reopening? Reopened = null);
