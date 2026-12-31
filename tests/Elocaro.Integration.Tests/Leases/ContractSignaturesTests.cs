@@ -105,6 +105,26 @@ public class ContractSignaturesTests(PostgresFixture postgres, GotenbergFixture 
     }
 
     [Fact]
+    public async Task Signatures_are_part_of_the_access_request_and_lose_name_and_address_with_the_anonymization()
+    {
+        var links = (await WithAsync<IContractSignatures, SignatureLinks>(s => s.StartAsync(contract, false, Ct))).Links;
+        Assert.True((await WithAsync<IContractSignatures, SigningResult>(s => s.SignAsync(TokenOf(links.Single(l => l.SignerName == "Anna Schmidt")), Input("Anna Schmidt"), Evidence, Ct))).Succeeded);
+        var anna = await WithDbAsync(db => db.Set<SignatureRequest>().Where(s => s.SignerName == "Anna Schmidt").Select(s => s.PersonId!.Value).SingleAsync(Ct));
+
+        await using var scope = environment.Services.CreateAsyncScope();
+        var source = scope.ServiceProvider.GetServices<IPersonalDataSource>().Single(s => s.Section == "signatures");
+        Assert.Contains(Evidence.IpAddress!, System.Text.Json.JsonSerializer.Serialize(await source.DataAsync(anna, Ct)), StringComparison.Ordinal);
+
+        await source.AnonymizeAsync(new PersonIdentity(anna, null, ["Anna Schmidt"]), Ct);
+
+        var requests = await WithDbAsync(db => db.Set<SignatureRequest>().AsNoTracking().ToListAsync(Ct));
+        var signed = requests.Single(s => s.PersonId == anna);
+        Assert.Equal((PersonIdentity.Placeholder, null, null, null, null), (signed.SignerName, signed.Email, signed.TypedName, signed.IpAddress, signed.UserAgent));
+        Assert.True(signed.IsSigned);
+        Assert.Contains(requests, s => s.SignerName == "Ben Weber");
+    }
+
+    [Fact]
     public async Task Two_tenants_signing_at_the_same_time_close_the_contract_exactly_once()
     {
         var links = (await WithAsync<IContractSignatures, SignatureLinks>(s => s.StartAsync(contract, false, Ct))).Links;

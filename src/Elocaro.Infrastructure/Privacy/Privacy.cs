@@ -8,6 +8,7 @@ using Elocaro.Application.People;
 using Elocaro.Application.Privacy;
 using Elocaro.Domain.Common;
 using Elocaro.Domain.Documents;
+using Elocaro.Domain.Notifications;
 using Elocaro.Domain.People;
 using Elocaro.Infrastructure.Accounts;
 using Elocaro.Infrastructure.Audit;
@@ -158,11 +159,9 @@ internal sealed class Privacy(
         }
 
         var accountId = person.UserId;
-        if (accountId is { } lastAdminCheck && await userManager.FindByIdAsync(lastAdminCheck.ToString()) is { } account
-            && await userManager.IsInRoleAsync(account, Roles.Admin)
-            && !(await userManager.GetUsersInRoleAsync(Roles.Admin)).Any(a => a.Id != account.Id && !a.Locked))
+        if (accountId is { } linked && await userManager.FindByIdAsync(linked.ToString()) is { } account && await StaffAccounts.IsStaffAsync(userManager, account))
         {
-            return Result.Failed("Das Benutzerkonto der Person ist das des letzten aktiven Administrators und kann nicht gelöscht werden.");
+            return Result.Failed("Das Benutzerkonto der Person gehört zur Verwaltung und kann hier nicht gelöscht werden. Bitte zuerst unter Einstellungen → Benutzer eine andere Rolle vergeben.");
         }
 
         // Read before the person loses the address.
@@ -171,6 +170,12 @@ internal sealed class Privacy(
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         var names = new[] { person.DisplayName, string.Join(' ', new[] { person.FirstName, person.LastName }.Where(n => !string.IsNullOrWhiteSpace(n))) }
             .Where(n => n.Length >= 3).Distinct(StringComparer.Ordinal).OrderByDescending(n => n.Length).ToList();
+        var moduleIds = new List<Guid>();
+        foreach (var source in dataSources)
+        {
+            moduleIds.AddRange(await source.AnonymizeAsync(new PersonIdentity(personId, accountId, names), cancellationToken));
+        }
+
         person.Anonymize(clock.GetUtcNow());
 
         // Titles that were generated from the name (e.g. "Übergabeprotokoll Einzug – Anna Schmidt") would keep it; titles typed freely are not recognised.
@@ -178,8 +183,8 @@ internal sealed class Privacy(
         {
             foreach (var document in await db.Set<Document>().Where(d => d.Title.Contains(name) || (d.Note != null && d.Note.Contains(name))).ToListAsync(cancellationToken))
             {
-                document.Title = document.Title.Replace(name, "(anonymisiert)", StringComparison.Ordinal);
-                document.Note = document.Note?.Replace(name, "(anonymisiert)", StringComparison.Ordinal);
+                document.Title = document.Title.Replace(name, PersonIdentity.Placeholder, StringComparison.Ordinal);
+                document.Note = document.Note?.Replace(name, PersonIdentity.Placeholder, StringComparison.Ordinal);
             }
         }
 
@@ -199,6 +204,9 @@ internal sealed class Privacy(
                 throw new InvalidOperationException("Account could not be deleted: " + string.Join(", ", deleted.Errors.Select(e => e.Code)));
             }
 
+            // Devices for push messages have no foreign key to the account.
+            await db.Set<PushSubscription>().IgnoreQueryFilters().Where(s => s.UserId == userId).ExecuteDeleteAsync(cancellationToken);
+            await db.Set<PushMessage>().IgnoreQueryFilters().Where(m => m.UserId == userId).ExecuteDeleteAsync(cancellationToken);
             db.Add(new AuditEntry(clock.GetUtcNow(), currentUser.Identifier, nameof(ApplicationUser), userId, AuditAction.Deleted, "[]", "Benutzerkonto bei Anonymisierung gelöscht (DSGVO)"));
         }
 
@@ -208,6 +216,7 @@ internal sealed class Privacy(
         var accounts = db.Set<BankDetails>().IgnoreQueryFilters().Where(b => b.PersonId == personId);
         var ids = await addresses.Select(a => a.Id).Concat(accounts.Select(b => b.Id)).ToListAsync(cancellationToken);
         ids.Add(personId);
+        ids.AddRange(moduleIds);
         if (accountId is { } accountEntityId)
         {
             ids.Add(accountEntityId);

@@ -128,7 +128,7 @@ zu kennen. Jedes Modul liefert seine Implementierung und registriert sie in sein
 | `ITodoSource` | Hinweise für „Was ist zu tun?“ | Dashboard |
 | `IDeadlineSource` | Termine aus Verträgen, Zählern, Darlehen … | Fristenkalender |
 | `IPersonReference` | In welcher Rolle eine Person vorkommt; verhindert Löschen | Personen |
-| `IPersonalDataSource` | Daten zu einer Person für die DSGVO-Auskunft | Datenschutz |
+| `IPersonalDataSource` | Daten zu einer Person für die DSGVO-Auskunft, Entfernen beim Anonymisieren | Datenschutz |
 | `IFileShare` | Gibt eine Datei für andere Rollen frei | Dateiablage |
 | `IOptionUsageSource` | Zählt, ob eine abschaltbare Option noch verwendet wird | Modulschalter |
 | `IModuleDataSource` | Zählt die Datensätze eines Moduls (Rückfrage beim Abschalten) | Modulschalter |
@@ -180,7 +180,7 @@ Quelltext, brauchen weder Docker noch Datenbank und laufen in Sekunden.
 | Web und Infrastructure | `AccessRulesTests` | Seiten sprechen mit Application-Schnittstellen. Infrastructure-Typen kennt das Web nur in Start und Konto (feste Liste, darf schrumpfen, nicht wachsen). Jede Erwähnung zählt, auch ohne `using` |
 | Module | `ModuleRulesTests` | Je Schicht (Domain, Application, Infrastructure): keine neuen Zyklen, Bausteine verweisen auf kein Fachmodul, oberste Module verwendet niemand. Bestehende Verstöße sind als Listen eingefroren, die nur schrumpfen dürfen. Gezählt wird jede Erwähnung eines Modul-Namensraums im Code: `using` (auch `static`, `global`, Alias) und ausgeschriebene Namen |
 | Erweiterungspunkte | `ExtensionPointRulesTests` | Jede Implementierung eines Erweiterungspunkts ist registriert; eine neue als Liste abgefragte Schnittstelle muss in die Liste |
-| Zugriff auf Seiten | `AccessRulesTests` | Jede Seite mit `@page` nennt ihren Zugriff ausdrücklich (`[Authorize(Policy = …)]` an der Seite oder in der `_Imports.razor` des Ordners, sonst `[AllowAnonymous]`). Anonym sind nur die aufgelisteten Seiten. Jeder Bereich verlangt seine Richtlinie (Verwaltung, Eigentümer, Portal, Service). Die Fallback-Richtlinie („angemeldet“) ist nur das Netz darunter |
+| Zugriff auf Seiten | `AccessRulesTests` | Jede Seite mit `@page` nennt ihren Zugriff ausdrücklich (`[Authorize(Policy = …)]` an der Seite oder in der `_Imports.razor` des Ordners, sonst `[AllowAnonymous]`). Anonym sind nur die aufgelisteten Seiten, und sie sind statisch (`/_blazor` ist ohne Anmeldung gesperrt; einzige Ausnahme ist die Wiederherstellung vor dem ersten Konto). Jeder Bereich verlangt seine Richtlinie (Verwaltung, Eigentümer, Portal, Service). Die Fallback-Richtlinie („angemeldet“) ist nur das Netz darunter |
 | Zugriff auf Endpunkte | `EndpointRulesTests` | Jeder Minimal-API-Endpunkt nennt eine Richtlinie mit Namen oder steht in einer von zwei Listen: anonym (Links mit Token, Health, Wiederherstellung vor dem ersten Konto) oder „angemeldet genügt“ (Datei mit eigener Prüfung, Abmelden, Darstellung, Web-Push des eigenen Kontos). Ein `RequireAuthorization()` ohne Richtlinie zählt als „angemeldet“. Endpunkte unter `/verwaltung`, `/portal`, `/eigentuemer`, `/service` verlangen die Richtlinie ihres Bereichs |
 | MCP | `McpRulesTests` | Jedes Tool hinter einer Richtlinie; lesende Tools rufen nichts Änderndes auf; schreibende nur Dienste mit wiederherstellbaren Typen; jeder Aufruf in einer Operation |
 | Rückgängig | `UndoRulesTests` | Jeder Entitätstyp ist in `UndoPolicy` eingeordnet; Typen mit Geheimnissen oder Außenwirkung sind nicht wiederherstellbar |

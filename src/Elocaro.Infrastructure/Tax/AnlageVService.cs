@@ -253,7 +253,14 @@ internal sealed class AnlageVService(
 
             foreach (var payout in leasePayments.Where(z => z.Amount < 0 && !z.IsReversal && z.Date.Year == year))
             {
-                postings.Add(new AnlageVPosting(AnlageVCategory.Refunds, payout.Date, payout.Purpose ?? "Auszahlung an Mieter", payout.Amount, AnlageVSource.Payment, payout.Id, leaseId));
+                // An overpayment paid back was never income, so only the rest (e.g. a credit from a statement) reduces it.
+                var refund = -payout.Amount - result.Shares.Where(a => a.ClaimId == payout.Id && positive.ContainsKey(a.CreditId)).Sum(a => a.Amount);
+                if (refund <= 0m)
+                {
+                    continue;
+                }
+
+                postings.Add(new AnlageVPosting(AnlageVCategory.Refunds, payout.Date, payout.Purpose ?? "Auszahlung an Mieter", -refund, AnlageVSource.Payment, payout.Id, leaseId));
             }
         }
 

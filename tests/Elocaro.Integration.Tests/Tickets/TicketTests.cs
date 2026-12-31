@@ -7,6 +7,7 @@ using Elocaro.Application.People;
 using Elocaro.Application.Properties;
 using Elocaro.Application.Tickets;
 using Elocaro.Domain.Communication;
+using Elocaro.Domain.Leases;
 using Elocaro.Domain.People;
 using Elocaro.Domain.Tickets;
 using Elocaro.Infrastructure.Accounts;
@@ -189,6 +190,27 @@ public class TicketTests(PostgresFixture postgres) : IAsyncLifetime
         Validate(await With<ITickets, Result>(t => t.AssignAsync(admin, viaTradesperson, tradespersonPerson, null, Ct)));
         var asTradesperson = (await With<ITickets, TicketView?>(t => t.GetAsync(otherCaretaker, viaTradesperson, Ct)))!;
         Assert.Equal("Mieter", asTradesperson.Row.Reporter);
+    }
+
+    [Fact]
+    public async Task Co_tenants_stay_unnamed_for_tradespeople_in_comments_and_mails()
+    {
+        await WithDbAsync(async db =>
+        {
+            var benPerson = await db.Set<Person>().Where(p => p.LastName == "Weber").Select(p => p.Id).SingleAsync(Ct);
+            var lease = await db.Set<Lease>().Include(l => l.Parties).SingleAsync(l => l.Parties.Any(p => p.PersonId != benPerson), Ct);
+            lease.AddParty(benPerson, PartyRole.Tenant);
+            return await db.SaveChangesAsync(Ct);
+        });
+        var id = Validate(await With<ITickets, Result>(t => t.ReportAsync(anna, Report("Heizung kalt"), [], Ct)));
+        Validate(await With<ITickets, Result>(t => t.AssignAsync(admin, id, tradespersonPerson, null, Ct)));
+
+        Validate(await With<ITickets, Result>(t => t.CommentAsync(ben, id, "Bitte klingeln.", false, [], Ct)));
+
+        Assert.Equal("Mieter", Assert.Single((await With<ITickets, TicketView?>(t => t.GetAsync(otherCaretaker, id, Ct)))!.Comments).Author);
+        var mail = Assert.Single(await WithDbAsync(db => db.Set<OutgoingMail>().Where(m => m.Template == "ticket-update").ToListAsync(Ct)), m => m.Html.Contains("Bitte klingeln.", StringComparison.Ordinal));
+        Assert.DoesNotContain("ben@example.de", mail.Html, StringComparison.Ordinal);
+        Assert.Contains("Mieter hat einen Kommentar", mail.Html, StringComparison.Ordinal);
     }
 
     [Fact]

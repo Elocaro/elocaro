@@ -86,6 +86,22 @@ public class AnlageVServiceTests(PostgresFixture postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task An_overpayment_paid_back_does_not_reduce_the_income()
+    {
+        await using (var scope = environment.Services.CreateAsyncScope())
+        {
+            var accounts = scope.ServiceProvider.GetRequiredService<ITenantAccounts>();
+            Validate(await accounts.RecordPaymentAsync(lease, new PaymentInput { Date = new DateOnly(2027, 2, 5), Amount = 2 * 770m }, Ct)); // February and once too much
+            Validate(await accounts.RecordPaymentAsync(lease, new PaymentInput { Date = new DateOnly(2027, 2, 8), Amount = -770m }, Ct));
+        }
+
+        var report = await ReportAsync(2027);
+
+        Assert.Equal(2 * 620m, report.Result.Income.Single(l => l.Info.Category == AnlageVCategory.BaseRent).Amount); // January and February
+        Assert.DoesNotContain(report.Result.Income, l => l.Info.Category == AnlageVCategory.Refunds && l.Amount != 0m);
+    }
+
+    [Fact]
     public async Task Interest_as_receipt_and_as_loan_in_the_same_year_is_warned_about_and_not_changed()
     {
         await AddReceiptAsync("schuldzinsen", 700m, new DateOnly(2026, 6, 1));

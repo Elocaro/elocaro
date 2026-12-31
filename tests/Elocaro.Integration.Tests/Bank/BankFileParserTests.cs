@@ -141,6 +141,19 @@ public class BankFileParserTests
         Assert.Throws<BankFileErrorException>(() => BankFileReader.Read([], CsvDefaults.All));
     }
 
+    [Theory]
+    [InlineData("camt053_v02.xml", "</Stmt>", "</Stmt><Stmt><Acct><Id><IBAN>DE12500105170648489890</IBAN></Id></Acct></Stmt>")]
+    [InlineData("mt940.sta", "\n-", "\n-\n:20:STARTUMSE\n:25:50010517/0648489890\n:28C:00001/001\n-")]
+    public void Statements_of_several_accounts_in_one_file_are_refused(string file, string after, string second)
+    {
+        var text = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Bank", "TestFiles", file)).Replace("\r", "", StringComparison.Ordinal);
+        var content = System.Text.Encoding.UTF8.GetBytes(text.Replace(after, second, StringComparison.Ordinal));
+
+        var error = Assert.Throws<BankFileErrorException>(() => BankFileReader.Read(content, CsvDefaults.All));
+
+        Assert.Contains("mehrerer Konten", error.Message, StringComparison.Ordinal);
+    }
+
     private static ParsedFile Read(string file) =>
         BankFileReader.Read(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Bank", "TestFiles", file)), CsvDefaults.All);
 }

@@ -50,6 +50,11 @@ public class DepreciationCalculatorTests
     }
 
     [Fact]
+    public void Special_depreciation_is_not_reduced_to_the_months_of_the_first_year() =>
+        // Purchase in July: 4 % for 6 of 12 months, but the full 5 % of § 7b EStG
+        Assert.Equal(264_000m * 0.07m, Plan(Building() with { RateOverridePercent = 4m, SpecialRatePercent = 5m }, 2024).Years[0].Building);
+
+    [Fact]
     public void Plan_stops_when_the_base_is_used_up()
     {
         var acquisition = Building(new DateOnly(2024, 1, 1)) with { RateOverridePercent = 50m };

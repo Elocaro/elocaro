@@ -142,7 +142,7 @@ public class PropertiesBrowserTests(PostgresFixture postgres) : BrowserTestBasis
         {
             await OpenTabAsync(page, "Foto");
             var input = page.Locator("input[type=file]");
-            await input.SetInputFilesAsync(new FilePayload { Name = "plan.pdf", MimeType = "application/pdf", Buffer = "%PDF-1.4"u8.ToArray() });
+            await UploadFileAsync(page, "plan.pdf", "%PDF-1.4"u8.ToArray(), "application/pdf");
             await Assertions.Expect(page.Locator("main")).ToContainTextAsync("Das Foto muss ein Bild sein.");
 
             await input.SetInputFilesAsync(new FilePayload { Name = "house.jpg", MimeType = "image/jpeg", Buffer = Jpeg() });

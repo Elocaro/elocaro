@@ -230,6 +230,20 @@
         });
     }
 
+    // File fields of static forms (data-max-bytes, all files of the field together): a selection above the limit is refused before it is
+    // sent. The web server would cut the request off with an empty page, and everything typed would be lost. Checked again on submit,
+    // because Blazor sets novalidate on forms it validates itself.
+    const fitsLimit = (field) => {
+        const size = Array.from(field.files).reduce((sum, file) => sum + file.size, 0);
+        field.setCustomValidity(size > Number(field.dataset.maxBytes) ? field.dataset.maxBytesText : '');
+        return field.reportValidity();
+    };
+    document.addEventListener('change', (event) => {
+        if (event.target instanceof HTMLInputElement && event.target.matches('input[type=file][data-max-bytes]')) {
+            fitsLimit(event.target);
+        }
+    });
+
     // Static forms (method="post", no circuit): a second submit - double click, Enter plus click - would run the action twice
     // (book a payment, send a mail, delete). The first submit locks the form and disables the button that triggered it, after the
     // browser has taken the button's name/value for the request. The form is released again when the page was replaced by an enhanced
@@ -254,6 +268,12 @@
             return;
         }
 
+        if (!Array.from(form.querySelectorAll('input[type=file][data-max-bytes]')).every(fitsLimit)) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            return;
+        }
+
         if (form.hasAttribute('data-submitting')) {
             event.preventDefault();
             event.stopImmediatePropagation();
@@ -264,6 +284,12 @@
         lockedForms.add(form);
         const submitter = event.submitter;
         setTimeout(() => {
+            // Nothing was sent: Blazor's validation in the browser refused the form. (An enhanced form is always sent by script.)
+            if (event.defaultPrevented && !form.hasAttribute('data-enhance')) {
+                releaseForm(form);
+                return;
+            }
+
             if (submitter instanceof HTMLElement && 'disabled' in submitter && !submitter.disabled) {
                 submitter.disabled = true;
                 submitter.setAttribute('data-locked-by-submit', '');

@@ -2,6 +2,8 @@
 @using Microsoft.AspNetCore.WebUtilities
 @inject NavigationManager Navigation
 @inject Notifier Notify
+@inject AuthenticationStateProvider Authentication
+@implements IDisposable
 @* Frame of an interactive page: the providers MudBlazor needs (theme, dialogs, snackbars) and the light/dark mode of the site.
    Use as the outermost element of every page with @rendermode InteractiveServer. The parameters contain no MudBlazor types. *@
 <MudThemeProvider @ref="provider" Theme="M3Theme.Theme" @bind-IsDarkMode="dark" ObserveSystemDarkModeChange="@(Preference is null)" />
@@ -15,6 +17,7 @@
     private MudThemeProvider? provider;
     private bool dark;
     private bool interactive;
+    private bool signedIn;
 
     [Parameter]
     public RenderFragment? ChildContent { get; set; }
@@ -55,7 +58,22 @@
             Notify.Success(text);
         }
 
+        signedIn = (await Authentication.GetAuthenticationStateAsync()).User.Identity?.IsAuthenticated == true;
+        Authentication.AuthenticationStateChanged += OnAuthenticationChanged;
         interactive = true;
         StateHasChanged();
     }
+
+    // The account was locked, lost its rights or signed out everywhere (RevalidatingAuthenticationStateProvider): [Authorize] is only
+    // checked when a page is loaded, so load it again; the server then asks for the sign-in.
+    private void OnAuthenticationChanged(Task<AuthenticationState> change) => _ = InvokeAsync(async () =>
+    {
+        if (signedIn && (await change).User.Identity?.IsAuthenticated != true)
+        {
+            signedIn = false;
+            Navigation.Refresh(forceReload: true);
+        }
+    });
+
+    public void Dispose() => Authentication.AuthenticationStateChanged -= OnAuthenticationChanged;
 }

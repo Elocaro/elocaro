@@ -1,7 +1,7 @@
 @page "/konto/link/{Token}"
 @inject IAccountService Accounts
 @inject UserManager<ApplicationUser> UserManager
-@inject SignInManager<ApplicationUser> Login
+@inject ElocaroSignInManager Login
 @inject Redirector Redirector
 @inject Elocaro.Application.Audit.ISecurityAudit SecurityLog
 
@@ -40,7 +40,13 @@ else
             return;
         }
 
-        await Login.SignInAsync(user, isPersistent: true);
+        var result = await Login.LinkSignInAsync(user);
+        if (result.RequiresTwoFactor)
+        {
+            Redirector.To("/konto/anmelden/zwei-faktor", new Dictionary<string, object?> { ["AngemeldetBleiben"] = true });
+            return;
+        }
+
         await SecurityLog.LogAsync(Elocaro.Application.Audit.SecurityEvent.MagicLinkSignedIn, user.Email, user.Id);
         Redirector.To("/");
     }

@@ -111,7 +111,8 @@ public static class DepreciationCalculator
                 buildingAmount += Annual(buildingBase, rate, acquisition.PurchaseDate, year);
                 if (acquisition.SpecialRatePercent is > 0 && year < acquisition.PurchaseDate.Year + acquisition.SpecialYears)
                 {
-                    buildingAmount += Annual(buildingBase, acquisition.SpecialRatePercent.Value, acquisition.PurchaseDate, year);
+                    // § 7b EStG: a yearly amount, not reduced to the months of the acquisition year
+                    buildingAmount += buildingBase * acquisition.SpecialRatePercent.Value / 100m;
                 }
 
                 foreach (var cost in subsequentCosts.Where(k => !k.IsMaintenance && k.Date.Year <= year))

@@ -189,13 +189,47 @@ public sealed class BackupEngineTests : IDisposable
             return new ProcessResult(0, string.Empty);
         };
 
+        environment.Runner.Script["cp -a"] = args =>
+        {
+            Directory.CreateDirectory(Path.Combine(args[2], "ab"));
+            File.WriteAllText(Path.Combine(args[2], "ab", "new.pdf"), "new");
+            return new ProcessResult(0, string.Empty);
+        };
+
         await environment.Engine.RestoreAsync(BackupTestEnvironment.Target, "latest", force: true, Ct);
 
-        Assert.Equal(["restic cat", "restic restore", "psql -d", "pg_restore --exit-on-error", "cp -a", "chown -R"], environment.Runner.Commands);
+        Assert.Equal(["restic cat", "restic restore", "psql -d", "pg_restore --exit-on-error", "cp -a", "chown -R", "psql -d"], environment.Runner.Commands);
+        Assert.Contains("--dbname=elocaro_restore", environment.Runner.Calls.Single(c => c.File == "pg_restore").Arguments);
+        Assert.Contains("ALTER DATABASE \"elocaro_restore\" RENAME TO \"elocaro\"", environment.Runner.Calls[^1].Arguments);
+        Assert.Equal("new", await File.ReadAllTextAsync(Path.Combine(environment.Settings.DataPath, "ab", "new.pdf"), Ct));
+        Assert.Equal([Path.Combine(environment.Settings.DataPath, "ab")], Directory.GetFileSystemEntries(environment.Settings.DataPath));
         Assert.False(File.Exists(Path.Combine(environment.Settings.DataPath, "old.pdf")));
         Assert.False(Directory.Exists(environment.Settings.RestoreDir));
         var chown = environment.Runner.Calls.Single(c => c.File == "chown");
         Assert.Equal("1654:1654", chown.Arguments[1]);
+    }
+
+    [Theory]
+    [InlineData("pg_restore --exit-on-error")]
+    [InlineData("cp -a")]
+    public async Task A_failed_restore_leaves_database_and_files_as_they_were(string failing)
+    {
+        var old = Path.Combine(environment.Settings.DataPath, "old.pdf");
+        await File.WriteAllTextAsync(old, "old", Ct);
+        environment.Runner.Script["restic restore"] = _ =>
+        {
+            var dump = BackupEngine.RestoredPath(environment.Settings.RestoreDir, Path.Combine(environment.Settings.WorkDir, "elocaro.dump"));
+            Directory.CreateDirectory(Path.GetDirectoryName(dump)!);
+            File.WriteAllText(dump, "dump");
+            Directory.CreateDirectory(BackupEngine.RestoredPath(environment.Settings.RestoreDir, environment.Settings.DataPath));
+            return new ProcessResult(0, string.Empty);
+        };
+        environment.Runner.Script[failing] = _ => new ProcessResult(1, "damaged");
+
+        await Assert.ThrowsAsync<BackupException>(() => environment.Engine.RestoreAsync(BackupTestEnvironment.Target, "latest", force: true, Ct));
+
+        Assert.Equal([old], Directory.GetFileSystemEntries(environment.Settings.DataPath));
+        Assert.DoesNotContain(environment.Runner.Calls.SelectMany(c => c.Arguments), a => a.Contains("DATABASE IF EXISTS \"elocaro\"", StringComparison.Ordinal));
     }
 
     [Fact]

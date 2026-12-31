@@ -221,6 +221,7 @@ internal sealed class DatevExportService(ElocaroDbContext db, TimeProvider clock
         var payments = (await db.Set<Payment>().AsNoTracking().ToListAsync(cancellationToken)).ToLookup(p => p.LeaseId);
         var withoutClaim = 0;
         var setOffs = 0;
+        var returnedOverpayments = 0;
         foreach (var leaseId in payments.Select(g => g.Key))
         {
             var leaseCharges = charges[leaseId].ToList();
@@ -272,7 +273,19 @@ internal sealed class DatevExportService(ElocaroDbContext db, TimeProvider clock
 
             foreach (var payout in leasePayments.Where(p => p.Amount < 0 && !p.IsReversal && p.Date >= from && p.Date <= to))
             {
-                bookings.Add(new DatevBooking(payout.Date, -payout.Amount, false, bank, accounts[DatevAccountKeys.Income(AnlageVCategory.Refunds)], "", payout.Purpose ?? "Auszahlung an Mieter", $"payout:{payout.Id}", DatevAccountKeys.Income(AnlageVCategory.Refunds)));
+                // The part that returns an overpayment is no loss of revenue: the overpayment was not exported as revenue either.
+                var returned = result.Shares.Where(a => a.ClaimId == payout.Id && positive.Contains(a.CreditId)).Sum(a => a.Amount);
+                if (returned > 0m)
+                {
+                    returnedOverpayments++;
+                }
+
+                if (-payout.Amount - returned <= 0m)
+                {
+                    continue;
+                }
+
+                bookings.Add(new DatevBooking(payout.Date, -payout.Amount - returned, false, bank, accounts[DatevAccountKeys.Income(AnlageVCategory.Refunds)], "", payout.Purpose ?? "Auszahlung an Mieter", $"payout:{payout.Id}", DatevAccountKeys.Income(AnlageVCategory.Refunds)));
             }
 
             if (result.Overpayment > 0)
@@ -284,6 +297,11 @@ internal sealed class DatevExportService(ElocaroDbContext db, TimeProvider clock
         if (setOffs > 0)
         {
             warnings.Add($"{setOffs} Verrechnung(en) mit der Kaution fehlen im Export, weil dabei kein Geld über das Bankkonto läuft. Bitte vom Steuerberater von der Kaution auf die Erlöse umbuchen lassen.");
+        }
+
+        if (returnedOverpayments > 0)
+        {
+            warnings.Add($"{returnedOverpayments} Auszahlung(en) geben eine Überzahlung oder Kaution zurück. Dieser Teil fehlt im Export wie schon der Eingang, weil er keine Einnahme war; das Bankkonto stimmt dadurch in der Summe.");
         }
 
         if (withoutClaim > 0)

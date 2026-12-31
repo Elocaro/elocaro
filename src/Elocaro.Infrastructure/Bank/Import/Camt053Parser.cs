@@ -40,6 +40,7 @@ internal static class Camt053Parser
         }
 
         var iban = Text(statements[0], "Acct", "Id", "IBAN");
+        SingleAccount.Ensure(statements.Select(s => Text(s, "Acct", "Id", "IBAN")));
         var transactions = new List<ParsedTransaction>();
         var hints = new List<string>();
         foreach (var entry in statements.SelectMany(a => Children(a, "Ntry")))

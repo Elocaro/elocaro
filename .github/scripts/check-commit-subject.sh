@@ -10,6 +10,8 @@ case "$subject" in
   "Merge "*|"Revert \""*) exit 0 ;;
   # Dependabot (Präfix in .github/dependabot.yml): Bereich Intern, wird aus den Release-Notes gefiltert.
   "Intern: Bump "*) exit 0 ;;
+  # Wöchentliches Skill-Update (.github/workflows/skill-update.yml), ebenfalls ohne Issue.
+  "Intern: Skill unslop aktualisiert ("*) exit 0 ;;
 esac
 
 fail() {

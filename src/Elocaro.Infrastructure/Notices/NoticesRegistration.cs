@@ -1,6 +1,7 @@
 using Elocaro.Application.Admin;
 using Elocaro.Application.Files;
 using Elocaro.Application.Notices;
+using Elocaro.Application.People;
 using Elocaro.Application.Todos;
 using Elocaro.Infrastructure.Common;
 using Microsoft.Extensions.DependencyInjection;
@@ -14,6 +15,7 @@ internal static class NoticesRegistration
     {
         services.AddScoped<INotices, NoticeService>();
         services.AddScoped<IMessages, MessageService>();
+        services.AddScoped<IPersonalDataSource, MessagePersonalData>();
         services.AddScoped<IFileShare, NoticeFileShare>();
         services.AddScoped<ITodoSource, MessageTodos>();
         services.AddScoped<ITodoSource, NoticeAcknowledgementTodos>();

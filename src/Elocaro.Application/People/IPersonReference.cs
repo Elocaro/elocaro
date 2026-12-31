@@ -28,7 +28,7 @@ public enum PersonRelationKind
     PropertyOwner = 2,
 }
 
-/// <summary>Extension point for the GDPR data access request: each module provides the data stored about the person.</summary>
+/// <summary>Extension point for the GDPR: each module provides the data stored about the person and removes it when the person is anonymized.</summary>
 public interface IPersonalDataSource
 {
     /// <summary>Section name in the response, e.g. "mietvertraege".</summary>
@@ -36,4 +36,19 @@ public interface IPersonalDataSource
 
     /// <returns>Serializable data, or <c>null</c> if the module stores nothing about the person.</returns>
     Task<object?> DataAsync(Guid personId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Removes what identifies the person from the records of the module (called inside the transaction of the anonymization).
+    /// Update in bulk (<c>ExecuteUpdate</c>), so that the old values do not end up in the change log.
+    /// </summary>
+    /// <returns>Ids of the affected records; their old values in the change log are removed as well.</returns>
+    Task<IReadOnlyCollection<Guid>> AnonymizeAsync(PersonIdentity person, CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyCollection<Guid>>([]);
+}
+
+/// <summary>What the records of a module can carry of a person who is being anonymized.</summary>
+/// <param name="Names">Spellings of the name, the longest first.</param>
+public sealed record PersonIdentity(Guid PersonId, Guid? UserId, IReadOnlyList<string> Names)
+{
+    /// <summary>Text that takes the place of a removed name or text.</summary>
+    public const string Placeholder = "(anonymisiert)";
 }

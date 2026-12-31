@@ -400,7 +400,7 @@ internal sealed class StatementDispatchService(
             }
         }
 
-        var meters = await MeterRowsAsync(lease, period, cancellationToken);
+        var meters = await MeterRowsAsync(lease, lease.Term.Intersect(period) ?? period, cancellationToken);
         // A lease with an operating cost flat rate receives only the heating statement: the group may be missing.
         var operating = tenant.Groups.FirstOrDefault(g => g.Group == CostGroup.Operating);
         var heating = tenant.Groups.FirstOrDefault(g => g.Group == CostGroup.Heating && g.Calculated
@@ -468,7 +468,7 @@ internal sealed class StatementDispatchService(
         BalanceAbs = Math.Abs(g.Balance),
     };
 
-    /// <summary>Meters of the rented unit with readings at the start and end of the period.</summary>
+    /// <summary>Meters of the rented unit with readings at the start and end of the period (the part of it in which the lease ran: earlier consumption belongs to the previous tenant).</summary>
     private async Task<List<object>> MeterRowsAsync(Lease lease, Period period, CancellationToken cancellationToken)
     {
         var unitId = lease.UnitId;

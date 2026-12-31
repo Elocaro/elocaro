@@ -44,6 +44,27 @@ public class OccupancyPlanTests(PostgresFixture postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Withdrawing_a_termination_does_not_take_back_a_further_room_let_since()
+    {
+        var house = Validate(await WithAsync<IPropertyService, Result>(s => s.CreateAsync(new PropertyInput { Name = "Lindenweg 3", Street = "Lindenweg 3", PostalCode = "50667", City = "Köln" }, Ct)));
+        var wg = Validate(await WithAsync<IPropertyService, Result>(s => s.CreateUnitAsync(house, new UnitInput { Name = "WG" }, Ct)));
+        var room1 = Validate(await WithAsync<IPropertyService, Result>(s => s.CreateRoomAsync(wg, new RoomInput { Name = "Zimmer 1" }, Ct)));
+        var room2 = Validate(await WithAsync<IPropertyService, Result>(s => s.CreateRoomAsync(wg, new RoomInput { Name = "Zimmer 2" }, Ct)));
+        var anna = Validate(await WithAsync<IPersonService, Result>(s => s.CreateAsync(new PersonInput { FirstName = "Anna", LastName = "Schmidt" }, null, Ct)));
+        var ben = Validate(await WithAsync<IPersonService, Result>(s => s.CreateAsync(new PersonInput { FirstName = "Ben", LastName = "Meier" }, null, Ct)));
+        var lease = Validate(await WithAsync<ILeaseService, Result>(s => s.CreateAsync(new LeaseCreation { RentalUnitId = room1, AdditionalRoomIds = [room2], Start = new DateOnly(2026, 1, 1), TenantIds = [anna], BaseRent = 500m }, Ct)));
+        Validate(await WithAsync<ILeaseService, Result>(s => s.MoveOutAsync(lease, new MoveOutInput { End = new DateOnly(2026, 6, 30) }, Ct)));
+        Validate(await WithAsync<ILeaseService, Result>(s => s.CreateAsync(new LeaseCreation { RentalUnitId = room2, Start = new DateOnly(2026, 7, 1), TenantIds = [ben], BaseRent = 300m }, Ct)));
+
+        var withdrawn = await WithAsync<ILeaseService, Result>(s => s.RevokeTerminationAsync(lease, Ct));
+        var later = await WithAsync<ILeaseService, Result>(s => s.MoveOutAsync(lease, new MoveOutInput { End = new DateOnly(2026, 7, 31) }, Ct));
+
+        Assert.Contains("schon vermietet", Assert.Single(withdrawn.Errors), StringComparison.Ordinal);
+        Assert.Contains("schon vermietet", Assert.Single(later.Errors), StringComparison.Ordinal);
+        Validate(await WithAsync<ILeaseService, Result>(s => s.MoveOutAsync(lease, new MoveOutInput { End = new DateOnly(2026, 5, 31) }, Ct))); // earlier is no problem
+    }
+
+    [Fact]
     public async Task One_lease_can_cover_several_rooms_and_a_room_cannot_be_rented_twice()
     {
         var house = Validate(await WithAsync<IPropertyService, Result>(s => s.CreateAsync(new PropertyInput { Name = "Lindenweg 3", Street = "Lindenweg 3", PostalCode = "50667", City = "Köln" }, Ct)));

@@ -219,4 +219,4 @@ Jedes MCP-SDK mit Streamable-HTTP-Client funktioniert: URL `https://…/mcp`, He
 
 ## Für Entwickler
 
-Siehe [entwicklung.md](entwicklung.md#mcp-schnittstelle).
+Siehe [entwicklung.md](entwicklung.md#zugriffstoken-und-mcp-schnittstelle).

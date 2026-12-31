@@ -104,6 +104,23 @@ public class DatevExportTests(PostgresFixture postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task An_overpayment_paid_back_is_not_booked_as_a_loss_of_revenue()
+    {
+        await using (var scope = environment.Services.CreateAsyncScope())
+        {
+            var accounts = scope.ServiceProvider.GetRequiredService<ITenantAccounts>();
+            Validate(await accounts.RecordPaymentAsync(lease, new PaymentInput { Date = new DateOnly(2027, 2, 5), Amount = 2 * 770m }, Ct)); // February and once too much
+            Validate(await accounts.RecordPaymentAsync(lease, new PaymentInput { Date = new DateOnly(2027, 2, 8), Amount = -770m }, Ct));
+        }
+
+        var preview = await With(d => d.PreviewAsync(new DateOnly(2027, 1, 1), new DateOnly(2027, 2, 28), false, Ct));
+
+        Assert.Equal(770m, preview.Bookings.Where(b => b.SourceKey.StartsWith("payment:", StringComparison.Ordinal)).Sum(b => b.Amount));
+        Assert.DoesNotContain(preview.Bookings, b => b.SourceKey.StartsWith("payout:", StringComparison.Ordinal));
+        Assert.Contains(preview.Warnings, w => w.Contains("geben eine Überzahlung", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task Export_needs_the_client_data_stays_in_the_fiscal_year_and_is_logged()
     {
         await AddReceiptAsync("betrkv-01", 300m, new DateOnly(2026, 12, 3));

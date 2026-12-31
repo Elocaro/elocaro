@@ -36,6 +36,25 @@ public class MagicLinkAndInvitationTests(PostgresFixture postgres) : AccountTest
     }
 
     [Fact]
+    public async Task Magic_link_still_asks_for_the_second_factor_the_tenant_has_set_up()
+    {
+        await InviteAsync(TenantEmail, Roles.Tenant);
+        using var first = App.Browser();
+        await first.SubmitAsync(await first.GetAsync(ExtractLink((await LastMailToAsync(TenantEmail))!)), "link-redeem");
+        var (key, _, _) = await EnableTwoFactorAsync(first);
+
+        using var browser = App.Browser();
+        await browser.SubmitAsync(await browser.GetAsync("/konto/link"), "magic-link", new Dictionary<string, string> { ["Input.Email"] = TenantEmail });
+        var asked = await browser.SubmitAsync(await browser.GetAsync(ExtractLink((await LastMailToAsync(TenantEmail))!)), "link-redeem");
+
+        Assert.Equal("/konto/anmelden/zwei-faktor", asked.Path);
+        Assert.StartsWith("/konto/anmelden", (await browser.GetAsync("/portal")).Path, StringComparison.Ordinal);
+
+        var signedIn = await browser.SubmitAsync(asked, "two-factor", new Dictionary<string, string> { ["Input.Code"] = Code(key) });
+        Assert.Equal("/portal", signedIn.Path);
+    }
+
+    [Fact]
     public async Task Requested_magic_link_expires_after_15_minutes()
     {
         await InviteAsync(TenantEmail, Roles.Tenant);

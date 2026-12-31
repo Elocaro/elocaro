@@ -255,6 +255,24 @@ internal sealed class LeaseService(ElocaroDbContext db, TimeProvider clock, IMod
         }
     }
 
+    /// <summary>
+    /// A longer term (corrected, termination withdrawn, later move-out) must not run into another lease of a further room. The database
+    /// checks this for the rented unit itself only.
+    /// </summary>
+    private async Task EnsureExtraRoomsFreeAsync(Lease lease, Period before, CancellationToken cancellationToken)
+    {
+        var longer = lease.Term.From < before.From || (before.To is { } previous && (lease.Term.To is not { } to || to > previous));
+        if (!longer)
+        {
+            return;
+        }
+
+        foreach (var room in lease.ExtraRooms)
+        {
+            await EnsureRoomFreeAsync(room.RoomId, lease.Term, lease.Id, cancellationToken);
+        }
+    }
+
     public Task<Result> CorrectTermAsync(Guid id, LeaseTermInput input, CancellationToken cancellationToken = default) =>
         WithLeaseAsync(id, lease =>
         {
@@ -356,6 +374,7 @@ internal sealed class LeaseService(ElocaroDbContext db, TimeProvider clock, IMod
         {
             var lease = await WithDetails().SingleOrDefaultAsync(v => v.Id == id, cancellationToken) ?? throw new NotFoundException();
             var end = input.End ?? throw new RuleViolationException("Bitte den letzten Tag des Mietverhältnisses angeben.");
+            var before = lease.Term;
             if (lease.TerminationReceivedOn is { } incoming && lease.TerminatedBy is { } by)
             {
                 lease.Terminate(incoming <= end ? incoming : end, by, end);
@@ -365,6 +384,7 @@ internal sealed class LeaseService(ElocaroDbContext db, TimeProvider clock, IMod
                 lease.Terminate(end, TerminatingParty.Mutual, end);
             }
 
+            await EnsureExtraRoomsFreeAsync(lease, before, cancellationToken);
             if (withAddress)
             {
                 var tenantIds = lease.Tenant.Select(m => m.PersonId).ToList();
@@ -505,7 +525,9 @@ internal sealed class LeaseService(ElocaroDbContext db, TimeProvider clock, IMod
         {
             var lease = await WithDetails().SingleOrDefaultAsync(v => v.Id == id, cancellationToken) ?? throw new NotFoundException();
             attempted = lease;
+            var before = lease.Term;
             action(lease);
+            await EnsureExtraRoomsFreeAsync(lease, before, cancellationToken);
             await db.SaveChangesAsync(cancellationToken);
             await modules.RefreshUsageAsync(cancellationToken);
             return id;

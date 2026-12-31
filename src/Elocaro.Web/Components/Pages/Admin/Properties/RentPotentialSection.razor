@@ -1,7 +1,7 @@
 @using Elocaro.Application.Portfolio
 @using Elocaro.Domain.Portfolio
 @using Microsoft.AspNetCore.Components.Authorization
-@inject IRentPotential Potential
+@inherits DataComponent
 @* Rent potential: the rents of the running leases against the comparative rent from the rent index (§ 558 BGB), with cap limit and earliest date. *@
 <section id="rent-potential" aria-label="Mieterhöhungspotenzial">
     <h2>Mieterhöhungspotenzial</h2>
@@ -64,7 +64,11 @@
     [CascadingParameter]
     private Task<AuthenticationState> Authentication { get; set; } = default!;
 
-    protected override async Task OnInitializedAsync() => potential = await Potential.GetAsync((await Authentication).User, PropertyId);
+    protected override async Task OnInitializedAsync()
+    {
+        var user = (await Authentication).User;
+        potential = await GetAsync<IRentPotential, RentPotential?>(p => p.GetAsync(user, PropertyId));
+    }
 
     private static string Text(RentPotentialLimit limit) => limit switch
     {

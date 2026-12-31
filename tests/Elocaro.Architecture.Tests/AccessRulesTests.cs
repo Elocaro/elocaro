@@ -28,6 +28,7 @@ public partial class AccessRulesTests
     private static readonly (string Folder, string Policy)[] AreaPolicies =
     [
         ("Pages/Admin/", "Policies."),
+        ("Pages/Admin/Prospects/", "Policies.MasterData"),
         ("Pages/Owner/", "Policies.Owner"),
         ("Pages/Portal/", "Policies.Portal"),
         ("Pages/Service/", "Policies.Service"),
@@ -49,6 +50,20 @@ public partial class AccessRulesTests
             .ToList();
 
         Assert.True(open.Count == 0, "A new anonymous page needs a decision: add it to AnonymousPages with a reason, or protect it.\n" + string.Join("\n", open));
+    }
+
+    [Fact]
+    public void Anonymous_pages_are_static()
+    {
+        // The connection of interactive pages (/_blazor) is closed to anonymous users once an account exists: they would see the
+        // prerendered page, but no button would work. The restore during the initial setup runs before that.
+        var interactive = Pages()
+            .Where(p => Attributes(p).Contains("[AllowAnonymous]", StringComparison.Ordinal) && File.ReadAllText(p).Contains("@rendermode InteractiveServer", StringComparison.Ordinal))
+            .Select(Name)
+            .Where(name => name != "Account/Login/RestoreSetup.razor")
+            .ToList();
+
+        Assert.True(interactive.Count == 0, "An anonymous page has to be static SSR with form posts (docs/ui.md, Prinzipien):\n" + string.Join("\n", interactive));
     }
 
     [Fact]

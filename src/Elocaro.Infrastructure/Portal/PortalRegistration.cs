@@ -12,6 +12,7 @@ internal static class PortalRegistration
     {
         services.AddScoped<ITenantPortal, TenantPortal>();
         services.AddScoped<IContactChangeRequests, ContactChangeRequests>();
+        services.AddScoped<IPersonalDataSource, ContactChangePersonalData>();
         services.AddScoped<ITodoSource, ContactChangeTodos>();
         services.AddScoped<DocumentNotifications>();
         services.AddScoped<IOwnerPortal, OwnerPortal>();

@@ -23,6 +23,7 @@ internal static class LeasesRegistration
         services.AddScoped<ILeaseService, LeaseService>();
         services.AddScoped<IPersonReference, LeasePersonalReferences>();
         services.AddScoped<IPersonalDataSource, LeasePersonalData>();
+        services.AddScoped<IPersonalDataSource, SignaturePersonalData>();
         services.AddScoped<ICpiService, CpiService>();
         services.AddScoped<RentStepApplication>();
         services.AddScoped<ITodoSource, RentModelTodos>();

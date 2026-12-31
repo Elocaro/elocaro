@@ -54,7 +54,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -B "$BRANCH"
           git add "$SKILL_TARGET"
-          git commit -m "Skill unslop aktualisiert (${UPSTREAM_REPO}@${SHA:0:7})"
+          git commit -m "Intern: Skill unslop aktualisiert (${UPSTREAM_REPO}@${SHA:0:7})"
           git push --force origin "$BRANCH"
           body="Automatisches Update des Skills unslop auf ${UPSTREAM_REPO}@${SHA}. Vor dem Merge den Diff prüfen: Skill-Dateien sind Anweisungen für Claude."
           if [ -z "$(gh pr list --head "$BRANCH" --json number --jq '.[0].number')" ]; then

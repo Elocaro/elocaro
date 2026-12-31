@@ -16,6 +16,7 @@ internal static class TicketsRegistration
         services.AddScoped<ITickets, TicketService>();
         services.AddScoped<IFileShare, TicketFileShare>();
         services.AddScoped<IPersonReference, TicketPersonReferences>();
+        services.AddScoped<IPersonalDataSource, TicketPersonalData>();
         services.AddScoped<ITodoSource, TicketTodos>();
         services.AddScoped<ITicketWork, TicketWorkService>();
         services.AddScoped<IContractorLinks, ContractorLinks>();

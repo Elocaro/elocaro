@@ -17,8 +17,8 @@ public static class PrepaymentCalculator
             return 0m;
         }
 
-        var annual = share / tenantDays * Math.Max(periodDays, DaysOfYear);
-        var monthly = annual / 12m * (1m + Math.Max(0m, safetyPercent) / 100m);
+        // One division at the end: a repeating decimal in between would lift an exact amount to the next euro.
+        var monthly = share * Math.Max(periodDays, DaysOfYear) * (100m + Math.Max(0m, safetyPercent)) / (tenantDays * 12m * 100m);
         return Math.Max(0m, Math.Ceiling(monthly));
     }
 

@@ -7,9 +7,11 @@ using Elocaro.Application.People;
 using Elocaro.Application.Privacy;
 using Elocaro.Domain.Common;
 using Elocaro.Domain.People;
+using Elocaro.Infrastructure.Accounts;
 using Elocaro.Infrastructure.Audit;
 using Elocaro.Infrastructure.Persistence;
 using Elocaro.Integration.Tests.Infrastructure;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -300,6 +302,63 @@ public class PeopleTests(PostgresFixture postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Tickets_messages_signatures_and_contact_changes_are_reported_and_anonymized()
+    {
+        var anna = await AnnaAsync();
+        var ben = Validate(await WithAsync(v => v.CreateAsync(new PersonInput { FirstName = "Ben", LastName = "Weber", Email = "ben@example.de" }, null, Ct)));
+        Validate(await WithAsync(v => v.SetUpAccessAsync(anna, Ct)));
+        Validate(await WithAsync(v => v.SetUpAccessAsync(ben, Ct)));
+        Guid ticketId, threadId;
+        await using (var scope = environment.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ElocaroDbContext>();
+            var properties = scope.ServiceProvider.GetRequiredService<Elocaro.Application.Properties.IPropertyService>();
+            var house = Validate(await properties.CreateAsync(new Elocaro.Application.Properties.PropertyInput { Name = "Haus", Street = "Weg 1", PostalCode = "50667", City = "Köln" }, Ct));
+            var unit = Validate(await properties.CreateUnitAsync(house, new Elocaro.Application.Properties.UnitInput { Name = "Wohnung 1" }, Ct));
+            var lease = Validate(await scope.ServiceProvider.GetRequiredService<Elocaro.Application.Leases.ILeaseService>().CreateAsync(
+                new Elocaro.Application.Leases.LeaseCreation { RentalUnitId = unit, Start = Today.AddYears(-12), FixedTermUntil = Today.AddYears(-11), TenantIds = [anna, ben], BaseRent = 500m }, Ct));
+            var accounts = await db.Set<Person>().Where(p => p.Id == anna || p.Id == ben).ToDictionaryAsync(p => p.Id, p => p.UserId, Ct);
+            var now = environment.Clock.GetUtcNow();
+
+            var ticket = new Elocaro.Domain.Tickets.Ticket("Heizung bei Anna Schmidt", "Geheimtext Meldung", Elocaro.Domain.Tickets.TicketCategory.Heating, Elocaro.Domain.Tickets.TicketUrgency.Normal, house, unit, lease, anna, now.AddYears(-11)) { AccessTimes = "Geheimtext Zeiten" };
+            ticket.SetStatus(Elocaro.Domain.Tickets.TicketStatus.Closed, now.AddYears(-11));
+            var thread = new Elocaro.Domain.Notices.MessageThread(lease, "Frage von Anna Schmidt", now);
+            db.AddRange(ticket, thread,
+                new Elocaro.Domain.Tickets.TicketComment(ticket.Id, "Geheimtext Kommentar", false, accounts[anna], "Anna Schmidt"),
+                new Elocaro.Domain.Tickets.TicketComment(ticket.Id, "Kommentar von Ben", false, accounts[ben], "Ben Weber"),
+                new Elocaro.Domain.Notices.Message(thread.Id, "Geheimtext Nachricht", true, accounts[anna], "Anna Schmidt"),
+                new Elocaro.Domain.Notices.Message(thread.Id, "Nachricht von Ben", true, accounts[ben], "Ben Weber"),
+                new Elocaro.Domain.Notices.Message(thread.Id, "Guten Tag Anna Schmidt, erledigt", false, null, "Verwaltung"),
+                new ContactChangeRequest(anna, "geheimtext@example.de", null, null, now),
+                new Elocaro.Domain.Notifications.PushSubscription(accounts[anna]!.Value, "https://push.example/anna", "p", "a", "Geheimtext Browser"));
+            await db.SaveChangesAsync(Ct);
+            (ticketId, threadId) = (ticket.Id, thread.Id);
+        }
+
+        var before = await AccessReportAsync(anna);
+        var report = before.GetRawText();
+        Assert.All(["Geheimtext Meldung", "Geheimtext Zeiten", "Geheimtext Kommentar", "Geheimtext Nachricht", "geheimtext@example.de"], t => Assert.Contains(t, report, StringComparison.Ordinal));
+        Assert.DoesNotContain("Kommentar von Ben", report, StringComparison.Ordinal);
+
+        Validate(await WithPrivacyAsync(d => d.AnonymizeAsync(anna, Ct)));
+
+        await using var check = environment.Services.CreateAsyncScope();
+        var after = check.ServiceProvider.GetRequiredService<ElocaroDbContext>();
+        var anonymized = await after.Set<Elocaro.Domain.Tickets.Ticket>().SingleAsync(t => t.Id == ticketId, Ct);
+        Assert.Equal(("Heizung bei (anonymisiert)", PersonIdentity.Placeholder, null), (anonymized.Title, anonymized.Description, anonymized.AccessTimes));
+        Assert.Equal("Frage von (anonymisiert)", (await after.Set<Elocaro.Domain.Notices.MessageThread>().SingleAsync(t => t.Id == threadId, Ct)).Subject);
+
+        // The co-tenant and the administration keep their texts.
+        Assert.Equal([PersonIdentity.Placeholder, "Kommentar von Ben"], await after.Set<Elocaro.Domain.Tickets.TicketComment>().OrderBy(c => c.Text).Select(c => c.Text).ToListAsync(Ct));
+        Assert.Equal([PersonIdentity.Placeholder, "Guten Tag (anonymisiert), erledigt", "Nachricht von Ben"],
+            (await after.Set<Elocaro.Domain.Notices.Message>().Select(m => m.Text).ToListAsync(Ct)).Order(StringComparer.Ordinal));
+        Assert.DoesNotContain("Anna Schmidt", await after.Set<Elocaro.Domain.Notices.Message>().Select(m => m.AuthorName).ToListAsync(Ct));
+        Assert.False(await after.Set<ContactChangeRequest>().IgnoreQueryFilters().AnyAsync(Ct));
+        Assert.False(await after.Set<Elocaro.Domain.Notifications.PushSubscription>().IgnoreQueryFilters().AnyAsync(Ct));
+        Assert.DoesNotContain(await after.Set<AuditEntry>().Select(a => a.ChangesJson).ToListAsync(Ct), c => c.Contains("eheimtext", StringComparison.Ordinal) || c.Contains("Anna Schmidt", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task Anonymize_is_refused_within_the_retention_period_and_names_the_earliest_day()
     {
         var anna = await AnnaAsync();
@@ -333,6 +392,29 @@ public class PeopleTests(PostgresFixture postgres) : IAsyncLifetime
 
         Validate(await WithAsync(v => v.DeleteAsync(other, Ct)));
         Assert.Equal(0, await UserCountAsync());
+    }
+
+    [Fact]
+    public async Task Deleting_or_anonymizing_a_person_never_removes_an_account_of_the_administration()
+    {
+        await using (var scope = environment.Services.CreateAsyncScope())
+        {
+            var manager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+            foreach (var email in new[] { "chef@example.de", "zweiter@example.de" })
+            {
+                var user = new ApplicationUser { UserName = email, Email = email, DisplayName = email };
+                Assert.True((await manager.CreateAsync(user)).Succeeded);
+                Assert.True((await manager.AddToRoleAsync(user, Roles.Admin)).Succeeded);
+            }
+        }
+
+        var person = Validate(await WithAsync(v => v.CreateAsync(new PersonInput { LastName = "Chef", Email = "chef@example.de" }, null, Ct)));
+        Validate(await WithAsync(v => v.SetUpAccessAsync(person, Ct)));
+
+        Assert.Contains("gehört zur Verwaltung", Assert.Single((await WithPrivacyAsync(d => d.AnonymizeAsync(person, Ct))).Errors), StringComparison.Ordinal);
+        Validate(await WithAsync(v => v.DeleteAsync(person, Ct)));
+
+        Assert.True(await UserExistsAsync("chef@example.de"));
     }
 
     private async Task<int> UserCountAsync()

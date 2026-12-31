@@ -231,6 +231,26 @@ public class DunningTests
     }
 
     [Fact]
+    public void A_disputed_part_bears_no_interest_even_after_a_part_payment()
+    {
+        var due = Today.AddDays(-73);
+        var claim = new DunningClaim(Guid.NewGuid(), ChargeType.Rent, "Miete", due, 1000m, 100m, [new Settlement(due.AddDays(10), 700m)], Disputed: 200m);
+
+        // (800 € x 10 days + 100 € x 63 days) x 7.27 % / 365 = 2.85 €
+        Assert.Equal(2.85m, DefaultInterest.Total(Rules, [claim], Today));
+    }
+
+    [Fact]
+    public void A_claim_in_its_grace_period_at_the_last_letter_starts_with_the_reminder()
+    {
+        var rules = Rules with { GraceDays = 7 };
+        var history = new[] { new DunningHistoryEntry(DunningLevel.Reminder, DunningStatus.Issued, Today.AddDays(-20)) };
+
+        Assert.Equal(DunningLevel.Reminder, DunningPlanner.Plan(rules, Today, [Rent(Today.AddDays(-24), 800m)], history)!.Level);
+        Assert.Equal(DunningLevel.FirstNotice, DunningPlanner.Plan(rules, Today, [Rent(Today.AddDays(-28), 800m)], history)!.Level);
+    }
+
+    [Fact]
     public void A_strongly_negative_base_rate_never_leads_to_a_negative_interest_rate()
     {
         var rules = Rules with { BaseRate = -6m };

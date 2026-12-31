@@ -43,6 +43,7 @@ internal static partial class Mt940Parser
             throw new BankFileErrorException("Die Datei enthält keine MT940-Umsätze (:61:).");
         }
 
+        SingleAccount.Ensure(fields.Where(f => f.Day == "25").Select(f => f.Value));
         return new BankStatement(account, transactions, hints);
     }
 

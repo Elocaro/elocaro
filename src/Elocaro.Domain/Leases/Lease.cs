@@ -519,7 +519,7 @@ public sealed class Lease : Entity
         }
 
         var dates = RentSteps.Select(s => s.From).Append(Start).Order().ToList();
-        if (dates.Any(t => t != from && Math.Abs(MonthsBetween(t, from)) < 12))
+        if (dates.Any(t => t != from && MonthsBetween(t, from) < 12))
         {
             throw new RuleViolationException("Zwischen zwei Staffeln (und ab Mietbeginn) muss die Miete mindestens ein Jahr unverändert bleiben.");
         }
@@ -550,7 +550,7 @@ public sealed class Lease : Entity
         }
 
         var dates = RentSteps.Where(s => s.Id != rentStepId).Select(s => s.From).Append(Start).Order().ToList();
-        if (dates.Any(t => Math.Abs(MonthsBetween(t, from)) < 12))
+        if (dates.Any(t => MonthsBetween(t, from) < 12))
         {
             throw new RuleViolationException("Zwischen zwei Staffeln (und ab Mietbeginn) muss die Miete mindestens ein Jahr unverändert bleiben.");
         }
@@ -621,8 +621,12 @@ public sealed class Lease : Entity
             .Select(b => (DateOnly?)b.Validity.From).Max();
     }
 
-    private static int MonthsBetween(DateOnly from, DateOnly to) =>
-        ((to.Year - from.Year) * 12) + to.Month - from.Month - (to.Day < from.Day ? 1 : 0);
+    /// <summary>Full months between two days, in whichever order they are given.</summary>
+    private static int MonthsBetween(DateOnly one, DateOnly other)
+    {
+        var (from, to) = one <= other ? (one, other) : (other, one);
+        return ((to.Year - from.Year) * 12) + to.Month - from.Month - (to.Day < from.Day ? 1 : 0);
+    }
 
     private void SetEnd(DateOnly end)
     {

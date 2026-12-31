@@ -192,7 +192,7 @@ internal sealed class DirectDebits(
                     : "Es gibt kein gültiges SEPA-Mandat für den Fälligkeitstag, oder es ist abgelaufen: Ein Mandat verfällt 36 Monate nach dem letzten Einzug (Geld → Bank → Lastschrift-Mandate).";
                 var key = $"debit:{leaseId}:{due:yyyy-MM-dd}";
                 result.Add(new Item(
-                    new DebitCandidate(key, leaseId, lease.Tenant, lease.RentalUnit, mandate?.Reference, amount, due, problem, PaymentFiles.Find(inFiles, key, amount)), mandate));
+                    new DebitCandidate(key, leaseId, lease.Tenant, lease.RentalUnit, mandate?.Reference, amount, due, problem, PaymentFiles.FindAnyAmount(inFiles, key)), mandate));
             }
         }
 

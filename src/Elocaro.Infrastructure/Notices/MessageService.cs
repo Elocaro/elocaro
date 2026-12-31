@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Elocaro.Application.Common;
 using Elocaro.Application.Communication;
 using Elocaro.Application.Notices;
+using Elocaro.Application.People;
 using Elocaro.Domain.Common;
 using Elocaro.Domain.Leases;
 using Elocaro.Domain.Notices;
@@ -244,5 +245,54 @@ internal sealed class MessageService(ElocaroDbContext db, IMailSender mail, IOpt
         var messages = (await db.Set<Message>().AsNoTracking().Where(m => ids.Contains(m.ThreadId)).OrderBy(m => m.CreatedAt).ToListAsync(cancellationToken)).ToLookup(m => m.ThreadId);
         var files = (await db.Set<MessageFile>().AsNoTracking().Where(f => ids.Contains(f.ThreadId)).OrderBy(f => f.CreatedAt).ToListAsync(cancellationToken)).ToLookup(f => f.MessageId, f => f.FileId);
         return rows.Select(r => new ThreadView(r, messages[r.Id].Select(m => new MessageView(m.Id, m.AuthorName, m.FromTenant, m.Text, m.CreatedAt, files[m.Id].ToList())).ToList())).ToList();
+    }
+}
+
+/// <summary>Portal messages of a tenant for the GDPR access request and the anonymization.</summary>
+internal sealed class MessagePersonalData(ElocaroDbContext db) : IPersonalDataSource
+{
+    public string Section => "messages";
+
+    public async Task<object?> DataAsync(Guid personId, CancellationToken cancellationToken = default)
+    {
+        // The whole conversation, as the tenant sees it in the portal.
+        var threads = await Threads(personId).AsNoTracking().OrderBy(t => t.CreatedAt).ToListAsync(cancellationToken);
+        if (threads.Count == 0)
+        {
+            return null;
+        }
+
+        var ids = threads.Select(t => t.Id).ToList();
+        var messages = (await db.Set<Message>().IgnoreQueryFilters().AsNoTracking().Where(m => ids.Contains(m.ThreadId)).OrderBy(m => m.CreatedAt).ToListAsync(cancellationToken)).ToLookup(m => m.ThreadId);
+        return threads.Select(t => new { t.LeaseId, t.Subject, Messages = messages[t.Id].Select(m => new { m.AuthorName, m.FromTenant, m.Text, m.CreatedAt }) }).ToList();
+    }
+
+    public async Task<IReadOnlyCollection<Guid>> AnonymizeAsync(PersonIdentity person, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(person);
+        var (userId, names) = (person.UserId, person.Names);
+        var threads = Threads(person.PersonId);
+        var threadIds = threads.Select(t => t.Id);
+        var all = db.Set<Message>().IgnoreQueryFilters().Where(m => threadIds.Contains(m.ThreadId));
+        var ids = await threads.Select(t => t.Id).Concat(all.Select(m => m.Id)).ToListAsync(cancellationToken);
+
+        // By account, and by name: an earlier account of the person may be gone.
+        await all.Where(m => m.FromTenant && ((userId != null && m.AuthorUserId == userId) || names.Contains(m.AuthorName)))
+            .ExecuteUpdateAsync(s => s.SetProperty(m => m.Text, PersonIdentity.Placeholder).SetProperty(m => m.AuthorName, PersonIdentity.Placeholder), cancellationToken);
+
+        // Messages of the administration and of co-tenants stay, without the name. The length limits hold although the placeholder can be longer than the name.
+        foreach (var name in names)
+        {
+            await threads.Where(t => t.Subject.Contains(name)).ExecuteUpdateAsync(s => s.SetProperty(t => t.Subject, t => t.Subject.Replace(name, PersonIdentity.Placeholder).Substring(0, 200)), cancellationToken);
+            await all.Where(m => m.Text.Contains(name)).ExecuteUpdateAsync(s => s.SetProperty(m => m.Text, m => m.Text.Replace(name, PersonIdentity.Placeholder).Substring(0, 4000)), cancellationToken);
+        }
+
+        return ids;
+    }
+
+    private IQueryable<MessageThread> Threads(Guid personId)
+    {
+        var leases = db.Set<Lease>().IgnoreQueryFilters().Where(v => v.Parties.Any(p => p.PersonId == personId && p.Role == PartyRole.Tenant)).Select(v => v.Id);
+        return db.Set<MessageThread>().IgnoreQueryFilters().Where(t => leases.Contains(t.LeaseId));
     }
 }

@@ -13,7 +13,7 @@ backup (nachts) ──▶ postgres + Volume dateien ──▶ restic-Repository 
 |---|---|---|
 | `app` | `ghcr.io/elocaro/elocaro` (chiseled, Non-Root, ohne Shell) | Volume `files` → `/data` (Belege, Fotos, PDFs) |
 | `postgres` | `postgres:18-alpine` | Volume `postgres` (Daten inkl. Anmelde-Schlüssel) |
-| `gotenberg` | `gotenberg/gotenberg:9.9.1` | – |
+| `gotenberg` | `gotenberg/gotenberg:9.16.0` | – |
 | `backup` | `ghcr.io/elocaro/elocaro-backup` (kleine ASP.NET-Core-API `src/Elocaro.Backup` um pg_dump, restic und rclone) | Volumes `backup-status`, `backup-cache`; Repository extern bzw. `deploy/backup-repo` |
 | `ocr` (optional, Profil `ocr`) | `ghcr.io/elocaro/elocaro-ocr` (kleine ASP.NET-Core-API `src/Elocaro.Ocr` um RapidOCR/PP-OCRv5, ca. 300 MB) | – (speichert nichts) |
 | `caddy` | `caddy:2.11-alpine` | Volumes `caddy-data`, `caddy-config` (Zertifikate) |
@@ -38,7 +38,7 @@ git clone https://github.com/Elocaro/elocaro.git && cd elocaro
 ./deploy/install.sh            # fragt Domain, Kontakt-Mail und SMTP ab, erzeugt die Passwörter, schreibt deploy/.env und startet alles
 ```
 
-Das Skript prüft Docker und Compose, schreibt `deploy/.env` (Rechte 600, ein vorhandenes `.env` wird nur mit `--force` ersetzt und als `.env.bak` gesichert), startet den Stack und wartet, bis die Adresse antwortet. Optionen: `--lokal` (Probelauf auf `https://localhost` mit selbst signiertem Zertifikat, ohne Domain), `--nur-env` (nur die Datei schreiben). Alle Fragen lassen sich über Umgebungsvariablen vorab beantworten (`ELOCARO_DOMAIN`, `ACME_EMAIL`, `MAIL_SENDER`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURITY`, `SMTP_USER`, `SMTP_PASSWORD`; mit `ELOCARO_NONINTERACTIVE=1` wird nichts gefragt). Das Sicherungsziel steht danach auf „lokal“; ein externes Ziel richten Sie wie unter [Backup](#backup) beschrieben ein.
+Das Skript prüft Docker und Compose, schreibt `deploy/.env` (Rechte 600, ein vorhandenes `.env` wird nur mit `--force` ersetzt und als `.env.bak` gesichert; die erzeugten Passwörter für Datenbank und Sicherung bleiben dabei gültig), startet den Stack und wartet, bis die Adresse antwortet. Optionen: `--lokal` (Probelauf auf `https://localhost` mit selbst signiertem Zertifikat, ohne Domain), `--nur-env` (nur die Datei schreiben). Alle Fragen lassen sich über Umgebungsvariablen vorab beantworten (`ELOCARO_DOMAIN`, `ACME_EMAIL`, `MAIL_SENDER`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURITY`, `SMTP_USER`, `SMTP_PASSWORD`; mit `ELOCARO_NONINTERACTIVE=1` wird nichts gefragt). Das Sicherungsziel steht danach auf „lokal“; ein externes Ziel richten Sie wie unter [Backup](#backup) beschrieben ein.
 
 **Von Hand:**
 
@@ -129,7 +129,7 @@ Voraussetzung ist ein eigenes Postfach mit IMAP-Zugang (z. B. `belege@ihre-domai
 | `ReceiptInbox__AllowedSenders__0` … | erlaubte Absender: Adresse oder `@domain`; **ohne Eintrag wird nichts abgerufen** |
 | `ReceiptInbox__ProcessedFolder` | Ordner für verarbeitete Mails (Standard `Elocaro-verarbeitet`), leer = nur als gelesen markieren |
 | `ReceiptInbox__MaxAttachmentMegabytes` | Größenlimit je Anhang, Standard 15 |
-| `ReceiptInbox__Extract` | `true` liest die Daten mit der [Belegauslesung](#belegauslesung-optional-ki) aus (nur wenn diese bereit ist; Dokumente verlassen dann ggf. den Server) |
+| `ReceiptInbox__Extract` | `true` liest die Daten mit der [Belegauslesung](#ki-auslesung-optional) aus (nur wenn diese bereit ist; Dokumente verlassen dann ggf. den Server) |
 
 **Sicherheit:** Die Absenderadresse einer Mail lässt sich fälschen. Verwenden Sie eine nicht öffentliche Adresse und ein Postfach, dessen Server SPF/DKIM prüft und Spam aussortiert. Mails anderer Absender, ohne verwertbaren Anhang oder mit zu großen Dateien werden nicht übernommen (nur im Log vermerkt). Eine Virenprüfung führt Elocaro nicht durch; setzen Sie sie am Mailserver ein.
 
@@ -163,7 +163,7 @@ deploy/update.sh 0.2.0     # auf eine bestimmte Version (empfohlen)
 deploy/update.sh latest    # auf die neueste Version
 ```
 
-Das Skript sichert zuerst (`backup backup`), merkt sich die laufenden Images als `elocaro-vorher:app` und `elocaro-vorher:backup`, trägt die Version in `deploy/.env` ein (`ELOCARO_IMAGE`, `ELOCARO_BACKUP_IMAGE`; die alte Datei bleibt als `.env.bak-vor-update`), lädt die Images, startet `app` und `backup` neu und wartet, bis `https://<Domain>/health/live` antwortet. Datenbank-Migrationen laufen beim Start automatisch und nicht zurück: Geht ein Update mit Schemaänderung schief, stellt man die Sicherung von vorhin wieder her (Abschnitt Wiederherstellen). Ohne Schemaänderung genügt es, die beiden `elocaro-vorher:…`-Images in `deploy/.env` einzutragen und `up -d --no-deps app backup` auszuführen.
+Das Skript sichert zuerst (`backup backup`), merkt sich die laufenden Images als `elocaro-vorher:app` und `elocaro-vorher:backup`, trägt die Version in `deploy/.env` ein (`ELOCARO_IMAGE`, `ELOCARO_BACKUP_IMAGE`; die alte Datei bleibt als `.env.bak-vor-update`), lädt die Images, startet `app` und `backup` neu (mit denselben zusätzlichen Compose-Dateien wie bisher, z. B. `docker-compose.traefik.yml`) und wartet, bis `https://<Domain>/health/live` antwortet. Schlägt ein Update fehl, behält ein zweiter Versuch die Rückfallebene des letzten funktionierenden Stands. Datenbank-Migrationen laufen beim Start automatisch und nicht zurück: Geht ein Update mit Schemaänderung schief, stellt man die Sicherung von vorhin wieder her (Abschnitt Wiederherstellen). Ohne Schemaänderung genügt es, die beiden `elocaro-vorher:…`-Images in `deploy/.env` einzutragen und `up -d --no-deps app backup` auszuführen.
 
 **Hinweis in der App:** Unter *Einstellungen → System → Neuigkeiten* sehen Administratoren, welche Version läuft, ob eine neuere veröffentlicht wurde und was sich geändert hat; auf der Übersicht erscheint dann die Aufgabe „Neue Version … verfügbar“. Die Seite nennt den Befehl `deploy/update.sh <Version>`; die App selbst aktualisiert nichts, denn dafür bräuchte sie Zugriff auf Docker und damit auf den ganzen Server. Die Beschreibungen stammen aus den GitHub-Releases (der Release-Workflow erzeugt sie aus den Commit-Betreffs seit dem vorigen Tag). Die App fragt alle 12 Stunden ab ihrem Start bei GitHub nach; mit dem Button *Jetzt prüfen* auf der Seite geht es sofort (höchstens alle 30 Sekunden). Abschalten: `UpdateCheck__Enabled=false`.
 
@@ -178,7 +178,7 @@ Von Hand geht es auch: `ELOCARO_IMAGE` und `ELOCARO_BACKUP_IMAGE` setzen, dann `
 Das Datenformat ist zwischen Major-Versionen nicht kompatibel:
 1. Sichern: `docker compose … run --rm backup backup`.
 2. `docker compose … down`, Volume `elocaro_postgres` umbenennen oder löschen.
-3. Image von `postgres` **und** die Basis in `deploy/backup/Dockerfile` anheben, `up -d postgres`.
+3. Image von `postgres` **und** das Paket `postgresql18-client` in `deploy/backup/Dockerfile` anheben, `up -d postgres`.
 4. `docker compose … run --rm backup restore`, dann `up -d`.
 
 ## Module und Einrichtungsassistent
@@ -326,10 +326,10 @@ Die zusätzliche Compose-Datei bei allen späteren `docker compose`-Aufrufen mit
 
 Der Dienst `backup` (Image `ghcr.io/elocaro/elocaro-backup`, Quelle `src/Elocaro.Backup`, Image `deploy/backup/Dockerfile`) sichert jede Nacht um `BACKUP_TIME` (Standard 02:30):
 
-1. die Datenbank per `pg_dump` (Custom-Format; passt zur PostgreSQL-Version, da das Image auf `postgres:18-alpine` basiert),
+1. die Datenbank per `pg_dump` (Custom-Format; passt zur PostgreSQL-Version, das Image enthält dafür `postgresql18-client`),
 2. das Volume `files` (Belege, Fotos, PDFs),
 
-verschlüsselt und dedupliziert mit [restic](https://restic.net) in ein Repository. Danach werden alte Stände ausgedünnt (7 tägliche, 4 wöchentliche, 12 monatliche; `BACKUP_BEHALTEN_*`) und das Repository geprüft (`restic check`).
+verschlüsselt und dedupliziert mit [restic](https://restic.net) in ein Repository. Danach werden alte Stände ausgedünnt (7 tägliche, 4 wöchentliche, 12 monatliche; `BACKUP_KEEP_*`) und das Repository geprüft (`restic check`).
 
 ### Einrichten
 
@@ -412,7 +412,7 @@ Nach jedem Lauf schreibt der Backup-Dienst eine Statusdatei in das Volume `backu
 
 ## Wiederherstellen
 
-Die Wiederherstellung ersetzt Datenbank **und** Dateiablage vollständig durch den gewählten Stand.
+Die Wiederherstellung ersetzt Datenbank **und** Dateiablage vollständig durch den gewählten Stand. Sie spielt ihn zuerst daneben ein (Datenbank `<Name>_restore`, Ordner `.restore` in der Dateiablage) und tauscht erst dann: Ist die Sicherung beschädigt oder der Speicher voll, bleibt der bisherige Stand erhalten. Dafür braucht sie vorübergehend Platz für beide Stände.
 
 **In der App:** *Datensicherung → Vorhandene Sicherungen → Wiederherstellen*, zur Bestätigung „WIEDERHERSTELLEN“ eingeben. Was seit dem Stand erfasst wurde, geht verloren. Der Backup-Dienst spielt Datenbank und Dateien ein, die App startet danach von selbst neu (die Data-Protection-Schlüssel und alles Zwischengespeicherte kommen aus dem wiederhergestellten Stand), anschließend neu anmelden. Der Neustart setzt `restart: unless-stopped` voraus (Standard in `deploy/docker-compose.yml`).
 

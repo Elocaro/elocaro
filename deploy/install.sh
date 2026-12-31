@@ -4,7 +4,8 @@
 #   ./deploy/install.sh              interactive, with a real domain (Let's Encrypt)
 #   ./deploy/install.sh --lokal      try it out on this machine (https://localhost, self-signed certificate)
 #   ./deploy/install.sh --nur-env    write deploy/.env only, do not start anything
-#   ./deploy/install.sh --force      overwrite an existing deploy/.env (the old file is kept as .env.bak)
+#   ./deploy/install.sh --force      overwrite an existing deploy/.env (the old file is kept as .env.bak,
+#                                    its generated passwords stay valid)
 #
 # Every question can be answered up front through the environment (ELOCARO_DOMAIN, ACME_EMAIL, MAIL_SENDER, SMTP_HOST,
 # SMTP_PORT, SMTP_SECURITY, SMTP_USER, SMTP_PASSWORD); with ELOCARO_NONINTERACTIVE=1 nothing is asked.
@@ -20,7 +21,7 @@ for arg in "$@"; do
     --lokal) LOCAL=1 ;;
     --nur-env) ENV_ONLY=1 ;;
     --force) FORCE=1 ;;
-    -h|--help) sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "Unbekannte Option: $arg (siehe --help)" >&2; exit 2 ;;
   esac
 done
@@ -99,12 +100,26 @@ done
 case "${SMTP_SECURITY}" in StartTls|SslOnConnect|None|Auto) ;; *) fail "SMTP-Verschlüsselung muss StartTls, SslOnConnect, None oder Auto sein." ;; esac
 case "${SMTP_PORT}" in ''|*[!0-9]*) fail "SMTP-Port muss eine Zahl sein." ;; esac
 
-[ -f .env ] && cp .env ".env.bak"
 umask 077
-POSTGRES_PASSWORD=$(secret)
-RESTIC_PASSWORD=$(secret)
-BACKUP_API_TOKEN=$(secret)
-ELOCARO_SETUP_CODE=$(secret)
+if [ -f .env ]; then
+  # Never overwrite an earlier copy: it may hold the only record of a password
+  backup_copy=.env.bak
+  if [ -e "$backup_copy" ]; then backup_copy=".env.bak-$(date +%Y%m%d-%H%M%S)"; fi
+  cp .env "$backup_copy"
+  say "Bisherige Datei gesichert als deploy/$backup_copy. Die erzeugten Passwörter bleiben, alle übrigen eigenen Einträge bitte von dort übernehmen."
+fi
+
+# keep_or_new KEY: the value from the existing .env, otherwise a new one. The database volume and the backup repository
+# were created with the old passwords; new ones would lock both.
+keep_or_new() {
+  local value=""
+  if [ -f .env ]; then value=$(sed -n "s/^$1=//p" .env | tail -n1); fi
+  case "$value" in ''|"''"|'""') secret ;; *) printf '%s' "$value" ;; esac
+}
+POSTGRES_PASSWORD=$(keep_or_new POSTGRES_PASSWORD)
+RESTIC_PASSWORD=$(keep_or_new RESTIC_PASSWORD)
+BACKUP_API_TOKEN=$(keep_or_new BACKUP_API_TOKEN)
+ELOCARO_SETUP_CODE=$(keep_or_new ELOCARO_SETUP_CODE)
 
 cat > .env <<ENVFILE
 # Erzeugt von deploy/install.sh am $(date +%Y-%m-%d). Nicht committen.
