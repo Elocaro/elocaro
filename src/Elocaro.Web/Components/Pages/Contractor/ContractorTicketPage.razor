@@ -1,205 +1,264 @@
 @page "/auftrag/{Token}"
 @layout Elocaro.Web.Components.Layout.ContractorLayout
 @attribute [AllowAnonymous]
-@rendermode InteractiveServer
-@using MudBlazor
 @using Elocaro.Application.Files
 @using Elocaro.Application.Tickets
 @using Elocaro.Domain.Tickets
-@using Elocaro.Web.Components.Controls
 @inject IContractorLinks Links
 @inject IFileStore Files
-@inject Notifier Notify
+@inject Redirector Redirector
 
-<InteractiveShell>
-    <PageTitle>Auftrag – Elocaro</PageTitle>
-    @if (!loaded)
+@* Static on purpose: the visitor has no account, and the connection of interactive pages (/_blazor) is closed to anonymous users. *@
+<PageTitle>Auftrag – Elocaro</PageTitle>
+@if (ticket is null)
+{
+    <PageHeader Title="Link nicht mehr gültig" />
+    <EmptyState Text="Dieser Link ist abgelaufen, wurde widerrufen oder der Auftrag ist abgeschlossen. Bitte wenden Sie sich an die Verwaltung." />
+    @if (postedForm is not null)
     {
-        <p class="loading" role="status">Wird geladen …</p>
+        @* The link ended while the page was open: Blazor answers a post to a form that is not on the page with an empty error page, so accept it and show this text. *@
+        <form method="post" @formname="@postedForm" @onsubmit="() => Redirector.To(PageUrl)" hidden></form>
     }
-    else if (ticket is null)
-    {
-        <PageHeader Title="Link nicht mehr gültig" />
-        <EmptyState Text="Dieser Link ist abgelaufen, wurde widerrufen oder der Auftrag ist abgeschlossen. Bitte wenden Sie sich an die Verwaltung." />
-    }
-    else
-    {
-        <PageHeader Title="@ticket.Title" Subtitle="@($"{ticket.Property}{(ticket.Unit is null ? " (Allgemeinflächen)" : $", {ticket.Unit}")}")" />
-        <ErrorList Errors="errors" />
-        <p>
-            <StatusChip Level="Labels.Level(ticket.Status)">@Labels.From(ticket.Status)</StatusChip>
-            <StatusChip Level="@(ticket.Urgency == TicketUrgency.High ? StatusLevel.Warning : StatusLevel.Neutral)">@Labels.From(ticket.Urgency)</StatusChip>
-            <StatusChip>@Labels.From(ticket.Category)</StatusChip>
-        </p>
-        <dl class="details">
-            @if (ticket.Location is not null)
-            {
-                <dt>Wo genau</dt><dd>@ticket.Location</dd>
-            }
-            @if (ticket.AppointmentOn is { } termin)
-            {
-                <dt>Termin</dt><dd>@Format.Date(termin)</dd>
-            }
-            <dt>Link für</dt><dd>@ticket.Recipient, gültig bis @Format.Timestamp(ticket.ExpiresAt)</dd>
-        </dl>
-        <p class="ticket-description">@ticket.Description</p>
-        <TicketPhotos FileIds="ticket.FileIds" Base="@FileBase" />
+}
+else
+{
+    <PageHeader Title="@ticket.Title" Subtitle="@($"{ticket.Property}{(ticket.Unit is null ? " (Allgemeinflächen)" : $", {ticket.Unit}")}")" />
+    <StatusMessage />
+    <ErrorList Errors="errors" />
+    <p>
+        <StatusChip Level="Labels.Level(ticket.Status)">@Labels.From(ticket.Status)</StatusChip>
+        <StatusChip Level="@(ticket.Urgency == TicketUrgency.High ? StatusLevel.Warning : StatusLevel.Neutral)">@Labels.From(ticket.Urgency)</StatusChip>
+        <StatusChip>@Labels.From(ticket.Category)</StatusChip>
+    </p>
+    <dl class="details">
+        @if (ticket.Location is not null)
+        {
+            <dt>Wo genau</dt><dd>@ticket.Location</dd>
+        }
+        @if (ticket.AppointmentOn is { } termin)
+        {
+            <dt>Termin</dt><dd>@Format.Date(termin)</dd>
+        }
+        <dt>Link für</dt><dd>@ticket.Recipient, gültig bis @Format.Timestamp(ticket.ExpiresAt)</dd>
+    </dl>
+    <p class="ticket-description">@ticket.Description</p>
+    <TicketPhotos FileIds="ticket.FileIds" Base="@FileBase" />
 
-        <div class="form-row">
-            @if (ticket.Status != TicketStatus.InProgress)
-            {
-                <MudButton Variant="Variant.Outlined" OnClick="@(() => gate.RunAsync(() => SetStatusAsync(TicketStatus.InProgress)))" Disabled="@gate.Busy">Arbeit begonnen</MudButton>
-            }
+    <form method="post" @formname="status" @onsubmit="SetStatusAsync" class="form-row">
+        <AntiforgeryToken />
+        @if (ticket.Status != TicketStatus.InProgress)
+        {
+            <button type="submit" name="status" value="@TicketStatus.InProgress" class="button button-outlined">Arbeit begonnen</button>
+        }
 
-            @if (ticket.Status != TicketStatus.Done)
-            {
-                <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="@(() => gate.RunAsync(() => SetStatusAsync(TicketStatus.Done)))" Disabled="@gate.Busy">Erledigt melden</MudButton>
-            }
-        </div>
+        @if (ticket.Status != TicketStatus.Done)
+        {
+            <button type="submit" name="status" value="@TicketStatus.Done" class="button button-primary">Erledigt melden</button>
+        }
+    </form>
 
-        <section>
-            <h2>Verlauf</h2>
-            @if (ticket.Comments.Count == 0)
-            {
-                <EmptyState Compact="true" Text="Noch keine Kommentare." />
-            }
-            else
-            {
-                <ul class="ticket-thread">
-                    @foreach (var comment in ticket.Comments)
-                    {
-                        <li>
-                            <span class="meta">@comment.Author · @Format.Timestamp(comment.At)</span>
-                            <p>@comment.Text</p>
-                            <TicketPhotos FileIds="comment.FileIds" Base="@FileBase" />
-                        </li>
-                    }
-                </ul>
-            }
-        </section>
+    <section>
+        <h2>Verlauf</h2>
+        @if (ticket.Comments.Count == 0)
+        {
+            <EmptyState Compact="true" Text="Noch keine Kommentare." />
+        }
+        else
+        {
+            <ul class="ticket-thread">
+                @foreach (var comment in ticket.Comments)
+                {
+                    <li>
+                        <span class="meta">@comment.Author · @Format.Timestamp(comment.At)</span>
+                        <p>@comment.Text</p>
+                        <TicketPhotos FileIds="comment.FileIds" Base="@FileBase" />
+                    </li>
+                }
+            </ul>
+        }
+    </section>
 
-        <section>
-            <h2>Kommentar oder Fotos „nachher“</h2>
-            <AppTextField @bind-Value="text" Label="Kommentar" Lines="3" />
-            <div class="form-row">
-                <AppFileUpload Text="Fotos hinzufügen" Accept="image/*" Multiple="true" OnSelectedMany="files => photos = files" />
+    <section>
+        <h2>Kommentar oder Fotos „nachher“</h2>
+        <EditForm Model="Comment" FormName="comment" OnValidSubmit="CommentAsync" enctype="multipart/form-data">
+            <DataAnnotationsValidator />
+            <div class="field">
+                <label for="comment-text">Kommentar</label>
+                <InputTextArea id="comment-text" @bind-Value="Comment!.Text" rows="3" maxlength="4000" />
+                <ValidationMessage For="() => Comment!.Text" />
             </div>
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="@(() => gate.RunAsync(CommentAsync))" Disabled="busy">Absenden</MudButton>
-        </section>
+            <div class="field">
+                <label for="comment-photos">Fotos</label>
+                <input type="file" id="comment-photos" name="photos" accept="image/*" multiple aria-describedby="comment-photos-hint"
+                       data-max-bytes="@MaxRequestBytes" data-max-bytes-text="Die Fotos sind zusammen zu groß (höchstens 28 MB). Bitte auf mehrere Kommentare verteilen." />
+                <span class="field-hint" id="comment-photos-hint">Höchstens @Ticket.MaxPhotos Fotos, zusammen bis 28 MB</span>
+            </div>
+            <button type="submit" class="button button-primary">Absenden</button>
+        </EditForm>
+    </section>
 
-        <TicketWorkPanel @key="version" View="ticket.Work" FileBase="@FileBase" Add="AddWorkAsync" OnInvoice="InvoiceAsync" />
-    }
-</InteractiveShell>
+    <TicketWorkPanel View="ticket.Work" FileBase="@FileBase">
+        <WorkForm>
+            <EditForm Model="Work" FormName="work" OnValidSubmit="AddWorkAsync" novalidate>
+                <DataAnnotationsValidator />
+                <div class="form-grid">
+                    <FormField Id="work-day" Label="Datum" Hint="leer = heute" For="() => Work!.WorkedOn">
+                        <InputText id="work-day" type="date" @bind-Value="Work!.WorkedOn" aria-describedby="work-day-hint" />
+                    </FormField>
+                    <FormField Id="work-minutes" Label="Arbeitszeit in Minuten" For="() => Work!.Minutes">
+                        <InputText id="work-minutes" type="number" inputmode="numeric" min="0" max="1440" step="1" @bind-Value="Work!.Minutes" />
+                    </FormField>
+                    <FormField Id="work-material" Label="Material" For="() => Work!.Material">
+                        <InputText id="work-material" @bind-Value="Work!.Material" maxlength="500" />
+                    </FormField>
+                    <FormField Id="work-note" Label="Bemerkung" For="() => Work!.Note">
+                        <InputText id="work-note" @bind-Value="Work!.Note" maxlength="1000" />
+                    </FormField>
+                </div>
+                <button type="submit" class="button button-outlined">Eintragen</button>
+            </EditForm>
+        </WorkForm>
+        <InvoiceForm>
+            <form method="post" enctype="multipart/form-data" @formname="invoice" @onsubmit="InvoiceAsync">
+                <AntiforgeryToken />
+                <div class="field">
+                    <label for="invoice-file">Rechnung</label>
+                    <input type="file" id="invoice-file" name="invoiceFile" accept="application/pdf,image/*" aria-describedby="invoice-file-hint"
+                           data-max-bytes="@MaxFileBytes" data-max-bytes-text="Die Datei ist zu groß (höchstens 25 MB)." />
+                    <span class="field-hint" id="invoice-file-hint">PDF oder Foto, höchstens 25 MB</span>
+                </div>
+                <button type="submit" class="button button-outlined">Rechnung hochladen</button>
+            </form>
+        </InvoiceForm>
+    </TicketWorkPanel>
+}
 
 @code {
-    private readonly ActionGate gate = new();
+    /// <summary>Size limit of one file.</summary>
+    private const long MaxFileBytes = 25L * 1024 * 1024;
+
+    /// <summary>All photos of one comment travel in one request; proxy and web server accept 30 MB (30,000,000 bytes).</summary>
+    private const long MaxRequestBytes = 28L * 1024 * 1024;
 
     private ContractorTicket? ticket;
-    private bool loaded;
-    private bool busy;
-    private int version;
-    private string? text;
-    private IReadOnlyList<FileSelection> photos = [];
     private IReadOnlyList<string>? errors;
+    private string? postedForm;
 
     [Parameter]
     public string Token { get; set; } = "";
 
-    private string FileBase => $"/auftrag/{Token}/datei";
+    [CascadingParameter]
+    private HttpContext Context { get; set; } = default!;
+
+    [SupplyParameterFromForm(FormName = "status", Name = "status")]
+    private string? NewStatus { get; set; }
+
+    [SupplyParameterFromForm(FormName = "comment")]
+    private ContractorCommentForm? Comment { get; set; }
+
+    [SupplyParameterFromForm(FormName = "comment", Name = "photos")]
+    private IReadOnlyList<IFormFile>? Photos { get; set; }
+
+    [SupplyParameterFromForm(FormName = "work")]
+    private ContractorWorkForm? Work { get; set; }
+
+    [SupplyParameterFromForm(FormName = "invoice", Name = "invoiceFile")]
+    private IFormFile? InvoiceFile { get; set; }
+
+    private string PageUrl => $"/auftrag/{Uri.EscapeDataString(Token)}";
+
+    private string FileBase => $"{PageUrl}/datei";
 
     protected override async Task OnInitializedAsync()
     {
+        Comment ??= new();
+        Work ??= new();
         await LoadAsync();
-        loaded = true;
+        if (ticket is null && HttpMethods.IsPost(Context.Request.Method))
+        {
+            postedForm = (await Context.Request.ReadFormAsync(Context.RequestAborted))["_handler"];
+        }
     }
 
     private async Task LoadAsync() => ticket = await Links.GetAsync(Token);
 
-    private async Task SetStatusAsync(TicketStatus status) =>
+    private async Task SetStatusAsync()
+    {
+        if (!Enum.TryParse<TicketStatus>(NewStatus, out var status))
+        {
+            errors = ["Diesen Status dürfen Sie nicht setzen."];
+            return;
+        }
+
         await FinishAsync(await Links.SetStatusAsync(Token, status), $"Der Stand ist jetzt „{Labels.From(status)}“.");
+    }
 
     private async Task CommentAsync()
     {
-        if (string.IsNullOrWhiteSpace(text))
+        if (Photos is { Count: > Ticket.MaxPhotos })
         {
-            errors = ["Bitte einen Kommentar schreiben."];
+            errors = [$"Höchstens {Ticket.MaxPhotos} Fotos je Kommentar."];
             return;
         }
 
-        busy = true;
+        if (await StoreAsync(Photos ?? []) is { } ids)
+        {
+            await FinishAsync(await Links.CommentAsync(Token, Comment!.Text!, ids), "Der Kommentar ist gesendet.");
+        }
+    }
+
+    private async Task AddWorkAsync() => await FinishAsync(await Links.AddWorkAsync(Token, Work!.ToInput()), "Die Arbeit ist eingetragen.");
+
+    private async Task InvoiceAsync()
+    {
+        if (InvoiceFile is null)
+        {
+            errors = ["Bitte eine Datei auswählen."];
+            return;
+        }
+
+        if (await StoreAsync([InvoiceFile]) is [var id])
+        {
+            await FinishAsync(await Links.AddInvoiceAsync(Token, id), "Die Rechnung ist hochgeladen.");
+        }
+    }
+
+    /// <summary>Stores the files, or returns <c>null</c> if one was rejected or the link has ended (it is checked before anything is stored).</summary>
+    private async Task<IReadOnlyList<Guid>?> StoreAsync(IReadOnlyList<IFormFile> files)
+    {
+        if (!await Links.IsValidAsync(Token))
+        {
+            await LoadAsync();
+            return null;
+        }
+
         try
         {
-            // The link is checked before anything is stored.
-            if (!await Links.IsValidAsync(Token))
-            {
-                await LoadAsync();
-                return;
-            }
-
             var ids = new List<Guid>();
-            foreach (var file in photos.Take(Ticket.MaxPhotos))
+            foreach (var file in files)
             {
-                await using var content = file.Open();
-                ids.Add((await Files.SaveAsync(content, file.Name)).Id);
+                await using var content = FileSelection.Limited(file.Length, MaxFileBytes, file.OpenReadStream)();
+                ids.Add((await Files.SaveAsync(content, file.FileName)).Id);
             }
 
-            await FinishAsync(await Links.CommentAsync(Token, text, ids), "Der Kommentar ist gesendet.");
-            if (errors is null)
-            {
-                text = null;
-                photos = [];
-            }
+            return ids;
         }
         catch (FileRejectedException ex)
         {
             errors = [ex.Message];
-        }
-        finally
-        {
-            busy = false;
-        }
-    }
-
-    private async Task<IReadOnlyList<string>?> AddWorkAsync(WorkInput input)
-    {
-        var result = await Links.AddWorkAsync(Token, input);
-        if (!result.Succeeded)
-        {
-            return result.Errors;
-        }
-
-        await FinishAsync(result, "Die Arbeit ist eingetragen.");
-        return null;
-    }
-
-    private async Task InvoiceAsync(IReadOnlyList<FileSelection> files)
-    {
-        if (files.Count == 0 || !await Links.IsValidAsync(Token))
-        {
-            return;
-        }
-
-        try
-        {
-            await using var content = files[0].Open();
-            var stored = await Files.SaveAsync(content, files[0].Name);
-            await FinishAsync(await Links.AddInvoiceAsync(Token, stored.Id), "Die Rechnung ist hochgeladen.");
-        }
-        catch (FileRejectedException ex)
-        {
-            errors = [ex.Message];
+            return null;
         }
     }
 
     private async Task FinishAsync(Elocaro.Application.Common.Result result, string success)
     {
-        errors = result.Succeeded ? null : result.Errors;
         if (result.Succeeded)
         {
-            Notify.Success(success);
-            version++;
+            Redirector.RedirectWithMessage(PageUrl, success, Context);
+            return;
         }
 
+        errors = result.Errors;
         await LoadAsync();
     }
 }

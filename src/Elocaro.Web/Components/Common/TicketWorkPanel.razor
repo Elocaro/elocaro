@@ -4,7 +4,8 @@
 @using Elocaro.Application.Tickets
 @using Elocaro.Web.Components.Controls
 
-@* Working time, material and invoices of a ticket. Without OnAdd it is a read-only list. *@
+@* Working time, material and invoices of a ticket. Without Add and OnInvoice it is a read-only list.
+   The page behind a contractor link is static and brings its own forms (WorkForm, InvoiceForm). *@
 <section>
     <h2>Arbeit und Material</h2>
     @if (View.Work.Count == 0)
@@ -43,6 +44,7 @@
         </div>
         <MudButton Variant="Variant.Outlined" OnClick="@(() => gate.RunAsync(AddAsync))" Disabled="@gate.Busy">Eintragen</MudButton>
     }
+    @WorkForm
 </section>
 
 <section>
@@ -64,9 +66,10 @@
     @if (View.CanAdd && OnInvoice.HasDelegate)
     {
         <div class="form-row">
-            <AppFileUpload Text="Rechnung hochladen" Accept="application/pdf,image/*" OnSelectedMany="files => OnInvoice.InvokeAsync(files)" Multiple="false" />
+            <AppFileUpload Text="Rechnung hochladen" Accept="application/pdf,image/*" OnSelected="file => OnInvoice.InvokeAsync([file])" />
         </div>
     }
+    @InvoiceForm
 </section>
 
 @code {
@@ -90,6 +93,14 @@
 
     [Parameter]
     public EventCallback<IReadOnlyList<FileSelection>> OnInvoice { get; set; }
+
+    /// <summary>Form of a static page below the work entries.</summary>
+    [Parameter]
+    public RenderFragment? WorkForm { get; set; }
+
+    /// <summary>Form of a static page below the invoices.</summary>
+    [Parameter]
+    public RenderFragment? InvoiceForm { get; set; }
 
     private async Task AddAsync()
     {
