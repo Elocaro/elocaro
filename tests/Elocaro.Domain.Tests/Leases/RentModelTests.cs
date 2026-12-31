@@ -72,6 +72,17 @@ public class RentModelTests
     }
 
     [Fact]
+    public void A_rent_step_before_an_existing_one_keeps_the_year_as_well()
+    {
+        var lease = Lease();
+        lease.SetRentModel(RentModel.Graduated);
+        lease.AddRentStep(new DateOnly(2028, 6, 15), 710m);
+
+        Assert.Throws<RuleViolationException>(() => lease.AddRentStep(new DateOnly(2027, 7, 1), 680m)); // eleven and a half months
+        lease.AddRentStep(new DateOnly(2027, 6, 15), 680m);
+    }
+
+    [Fact]
     public void Rent_step_on_January_1_applies_from_January_1()
     {
         var lease = Lease();
