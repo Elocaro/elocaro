@@ -73,7 +73,7 @@ dotnet tool restore                       # lokale Tools (dotnet-ef)
 - `Microsoft.CodeAnalysis.BannedApiAnalyzers` mit `BannedSymbols.txt` (außerhalb der Tests): `DateTime.Now/UtcNow`,
   `DateTimeOffset.Now/UtcNow` und `Thread.Sleep` sind verboten, Zeit kommt über `TimeProvider`.
 - `NuGetAudit` (alle Pakete inkl. transitiver, jede Schwere): bekannte Schwachstellen lassen Restore/Build fehlschlagen; die CI prüft zusätzlich
-  mit `dotnet list package --vulnerable --include-transitive`. Ein anfälliges transitives Paket wird in `Directory.Packages.props` angehoben (siehe `System.Security.Cryptography.Pkcs`).
+  mit `dotnet list package --vulnerable --include-transitive`. Ein anfälliges transitives Paket wird in `Directory.Packages.props` angehoben.
 
 ## Migrationen
 
