@@ -217,6 +217,8 @@ public sealed partial class BackupEngine(IProcessRunner runner, BackupSettings s
     /// <summary>
     /// Replaces database and file storage with the state of a snapshot. Without <paramref name="force"/> the database must not be in
     /// use. With it, open connections are cut (the app itself asks for it and restarts afterwards).
+    /// The snapshot is first unpacked next to the current state (second database, folder in the file storage) and only then swapped in:
+    /// a damaged dump or a full disk leaves everything as it was.
     /// </summary>
     public async Task RestoreAsync(BackupTarget target, string snapshot, bool force, CancellationToken cancellationToken, Action<OperationProgress>? report = null)
     {
@@ -248,6 +250,10 @@ public sealed partial class BackupEngine(IProcessRunner runner, BackupSettings s
             Directory.Delete(settings.RestoreDir, recursive: true);
         }
 
+        var newDatabase = settings.Database + "_restore";
+        var newFiles = Path.Combine(settings.DataPath, ".restore");
+        var databaseCreated = false;
+        var swapped = false;
         try
         {
             Report(report, RestoreSteps, 1);
@@ -261,13 +267,27 @@ public sealed partial class BackupEngine(IProcessRunner runner, BackupSettings s
 
             Report(report, RestoreSteps, 2);
             BackupLog.RestoringDatabase(logger, settings.Database);
-            await RunAsync("psql", ["-d", "postgres", "-v", "ON_ERROR_STOP=1", "-q", "-c", $"DROP DATABASE IF EXISTS \"{settings.Database}\" WITH (FORCE)", "-c", $"CREATE DATABASE \"{settings.Database}\""], null, cancellationToken);
-            await RunAsync("pg_restore", ["--exit-on-error", "--no-owner", $"--dbname={settings.Database}", dump], null, cancellationToken);
+            databaseCreated = true;
+            await RunAsync("psql", ["-d", "postgres", "-v", "ON_ERROR_STOP=1", "-q", "-c", $"DROP DATABASE IF EXISTS \"{newDatabase}\" WITH (FORCE)", "-c", $"CREATE DATABASE \"{newDatabase}\""], null, cancellationToken);
+            await RunAsync("pg_restore", ["--exit-on-error", "--no-owner", $"--dbname={newDatabase}", dump], null, cancellationToken);
 
             Report(report, RestoreSteps, 3);
             BackupLog.ReplacingFiles(logger, settings.DataPath);
-            Directory.CreateDirectory(settings.DataPath);
-            foreach (var entry in new DirectoryInfo(settings.DataPath).EnumerateFileSystemInfos())
+            DeleteDirectory(newFiles);
+            Directory.CreateDirectory(newFiles);
+            var restoredFiles = RestoredPath(settings.RestoreDir, settings.DataPath);
+            if (Directory.Exists(restoredFiles))
+            {
+                await RunAsync("cp", ["-a", restoredFiles + "/.", newFiles + "/"], null, cancellationToken);
+            }
+
+            var owner = settings.AppUid.ToString(CultureInfo.InvariantCulture);
+            await RunAsync("chown", ["-R", $"{owner}:{owner}", settings.DataPath], null, cancellationToken);
+
+            // Everything is unpacked: from here on only renames, not to be interrupted by a cancellation.
+            swapped = true;
+            await RunAsync("psql", ["-d", "postgres", "-v", "ON_ERROR_STOP=1", "-q", "-c", $"DROP DATABASE IF EXISTS \"{settings.Database}\" WITH (FORCE)", "-c", $"ALTER DATABASE \"{newDatabase}\" RENAME TO \"{settings.Database}\""], null, CancellationToken.None);
+            foreach (var entry in new DirectoryInfo(settings.DataPath).EnumerateFileSystemInfos().Where(e => e.Name != ".restore").ToList())
             {
                 if (entry is DirectoryInfo directory)
                 {
@@ -279,21 +299,42 @@ public sealed partial class BackupEngine(IProcessRunner runner, BackupSettings s
                 }
             }
 
-            var restoredFiles = RestoredPath(settings.RestoreDir, settings.DataPath);
-            if (Directory.Exists(restoredFiles))
+            foreach (var entry in new DirectoryInfo(newFiles).EnumerateFileSystemInfos().ToList())
             {
-                await RunAsync("cp", ["-a", restoredFiles + "/.", settings.DataPath + "/"], null, cancellationToken);
+                var destination = Path.Combine(settings.DataPath, entry.Name);
+                if (entry is DirectoryInfo directory)
+                {
+                    directory.MoveTo(destination);
+                }
+                else
+                {
+                    ((FileInfo)entry).MoveTo(destination);
+                }
             }
 
-            var owner = settings.AppUid.ToString(CultureInfo.InvariantCulture);
-            await RunAsync("chown", ["-R", $"{owner}:{owner}", settings.DataPath], null, cancellationToken);
+            DeleteDirectory(newFiles);
+        }
+        catch when (!swapped)
+        {
+            DeleteDirectory(newFiles);
+            if (databaseCreated)
+            {
+                await runner.RunAsync("psql", ["-d", "postgres", "-q", "-c", $"DROP DATABASE IF EXISTS \"{newDatabase}\" WITH (FORCE)"], null, CancellationToken.None);
+            }
+
+            throw;
         }
         finally
         {
-            if (Directory.Exists(settings.RestoreDir))
-            {
-                Directory.Delete(settings.RestoreDir, recursive: true);
-            }
+            DeleteDirectory(settings.RestoreDir);
+        }
+    }
+
+    private static void DeleteDirectory(string path)
+    {
+        if (Directory.Exists(path))
+        {
+            Directory.Delete(path, recursive: true);
         }
     }
 

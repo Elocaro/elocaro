@@ -412,7 +412,7 @@ Nach jedem Lauf schreibt der Backup-Dienst eine Statusdatei in das Volume `backu
 
 ## Wiederherstellen
 
-Die Wiederherstellung ersetzt Datenbank **und** Dateiablage vollständig durch den gewählten Stand.
+Die Wiederherstellung ersetzt Datenbank **und** Dateiablage vollständig durch den gewählten Stand. Sie spielt ihn zuerst daneben ein (Datenbank `<Name>_restore`, Ordner `.restore` in der Dateiablage) und tauscht erst dann: Ist die Sicherung beschädigt oder der Speicher voll, bleibt der bisherige Stand erhalten. Dafür braucht sie vorübergehend Platz für beide Stände.
 
 **In der App:** *Datensicherung → Vorhandene Sicherungen → Wiederherstellen*, zur Bestätigung „WIEDERHERSTELLEN“ eingeben. Was seit dem Stand erfasst wurde, geht verloren. Der Backup-Dienst spielt Datenbank und Dateien ein, die App startet danach von selbst neu (die Data-Protection-Schlüssel und alles Zwischengespeicherte kommen aus dem wiederhergestellten Stand), anschließend neu anmelden. Der Neustart setzt `restart: unless-stopped` voraus (Standard in `deploy/docker-compose.yml`).
 
