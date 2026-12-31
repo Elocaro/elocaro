@@ -61,11 +61,23 @@ public sealed record DunningRules(
 /// <param name="Open">Still unpaid part after allocation of the payments.</param>
 /// <param name="Settlements">Part payments already allocated to the claim; the interest runs on the settled part until the day of payment.</param>
 /// <param name="Disputed">Part withheld because of a disputed rent reduction (not contained in <paramref name="Open"/>); it bears no interest.</param>
-public sealed record DunningClaim(Guid ChargeId, ChargeType Kind, string Text, DateOnly Due, decimal Amount, decimal Open, IReadOnlyList<Settlement>? Settlements = null, decimal Disputed = 0m)
+/// <param name="Reopened">Set if the claim was settled and a returned direct debit opened it again.</param>
+public sealed record DunningClaim(Guid ChargeId, ChargeType Kind, string Text, DateOnly Due, decimal Amount, decimal Open, IReadOnlyList<Settlement>? Settlements = null, decimal Disputed = 0m, Reopening? Reopened = null)
 {
     /// <summary>Only principal claims are dunned; fees and interest are not themselves a reason (no interest on interest).</summary>
     public bool IsPrincipal => Charge.RankOf(Kind) == AllocationRank.PrincipalClaim;
+
+    /// <summary>Whether a letter of this day belongs to the current round of dunning: in arrears then, and not settled and reopened since.</summary>
+    public bool DunnedOn(DateOnly day, int graceDays) => InArrearsOn(day, graceDays) && !(Reopened?.On > day);
+
+    /// <summary>Whether a letter of this day demanded the claim at all; only while it counted as settled it did not.</summary>
+    public bool DemandedOn(DateOnly day, int graceDays) => InArrearsOn(day, graceDays) && !(Reopened is { } r && r.SettledOn < day && day < r.On);
+
+    private bool InArrearsOn(DateOnly day, int graceDays) => day.DayNumber - Due.DayNumber > graceDays;
 }
+
+/// <summary>A claim that counted as settled from <paramref name="SettledOn"/> until a returned direct debit was booked on <paramref name="On"/> (days of the booking, not value dates).</summary>
+public readonly record struct Reopening(DateOnly SettledOn, DateOnly On);
 
 /// <summary>Part of a claim that a payment settled on <paramref name="Date"/>.</summary>
 public readonly record struct Settlement(DateOnly Date, decimal Amount);
@@ -104,11 +116,11 @@ public static class DunningPlanner
         ArgumentNullException.ThrowIfNull(claims);
         ArgumentNullException.ThrowIfNull(history);
 
-        // The second notice is the last level: the claims it demanded are not dunned again, claims that were not in arrears yet run through the levels on their own.
+        // The second notice is the last level: the claims it demanded are not dunned again, claims that were not in arrears yet or were reopened by a returned debit since run through the levels on their own.
         DateOnly? final = history.Where(h => h is { Status: DunningStatus.Issued, Level: DunningLevel.SecondNotice }).Select(h => (DateOnly?)h.Date).Max();
         var arrears = claims
             .Where(c => c.IsPrincipal && c.Open > 0 && today.DayNumber - c.Due.DayNumber > rules.GraceDays)
-            .Where(c => final is not { } day || day.DayNumber - c.Due.DayNumber <= rules.GraceDays)
+            .Where(c => final is not { } day || !c.DunnedOn(day, rules.GraceDays))
             .OrderBy(c => c.Due).ThenBy(c => c.Text, StringComparer.Ordinal)
             .ToList();
         var principal = arrears.Sum(c => c.Open);
@@ -127,7 +139,7 @@ public static class DunningPlanner
 
         // Escalate only if arrears already existed at the last dunning; new arrears start again with the reminder.
         // A claim that was still in its grace period then was not part of that letter.
-        if (last is not null && arrears.Any(c => last.Date.DayNumber - c.Due.DayNumber > rules.GraceDays))
+        if (last is not null && arrears.Any(c => c.DunnedOn(last.Date, rules.GraceDays)))
         {
             var next = last.Level + 1;
             var wait = next == DunningLevel.FirstNotice ? rules.DaysUntilFirstNotice : rules.DaysUntilSecondNotice;
@@ -219,7 +231,7 @@ public static class DefaultInterest
     {
         var total = Total(rules, claims, until);
         return demandedOn is { } day
-            ? Math.Max(0m, total - Total(rules, claims.Where(c => day.DayNumber - c.Due.DayNumber > rules.GraceDays), day))
+            ? Math.Max(0m, total - Total(rules, claims.Where(c => c.DemandedOn(day, rules.GraceDays)), day))
             : total;
     }
 

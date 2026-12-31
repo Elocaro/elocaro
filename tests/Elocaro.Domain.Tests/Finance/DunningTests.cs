@@ -125,6 +125,34 @@ public class DunningTests
     }
 
     [Fact]
+    public void A_claim_reopened_by_a_returned_debit_after_the_second_notice_runs_through_the_levels_again()
+    {
+        var second = new DunningHistoryEntry(DunningLevel.SecondNotice, DunningStatus.Issued, Today.AddDays(-30));
+        var returned = Rent(Today.AddDays(-100), 800m) with { Reopened = new Reopening(Today.AddDays(-95), Today.AddDays(-20)) };
+
+        Assert.Equal((DunningLevel.Reminder, 800m), (DunningPlanner.Plan(Rules, Today, [returned], [second])!.Level, DunningPlanner.Plan(Rules, Today, [returned], [second])!.Principal));
+
+        var reminded = new DunningHistoryEntry(DunningLevel.Reminder, DunningStatus.Issued, Today.AddDays(-14));
+        Assert.Equal(DunningLevel.FirstNotice, DunningPlanner.Plan(Rules, Today, [returned], [second, reminded])!.Level);
+
+        // Returned before the second notice: that letter demanded it.
+        Assert.Null(DunningPlanner.Plan(Rules, Today, [returned with { Reopened = new Reopening(Today.AddDays(-95), Today.AddDays(-40)) }], [second]));
+    }
+
+    [Fact]
+    public void Interest_of_a_reopened_claim_is_new_unless_a_letter_demanded_it_before_it_was_settled()
+    {
+        var letter = Today.AddDays(-30);
+        var returned = Rent(Today.AddDays(-100), 800m) with { Reopened = new Reopening(letter.AddDays(-10), Today.AddDays(-20)) };
+        var total = DefaultInterest.Total(Rules, [returned], Today);
+
+        Assert.Equal(total, DefaultInterest.NotYetDemanded(Rules, [returned], Today, letter));
+
+        var demanded = returned with { Reopened = new Reopening(letter.AddDays(5), Today.AddDays(-20)) };
+        Assert.Equal(total - DefaultInterest.Total(Rules, [demanded], letter), DefaultInterest.NotYetDemanded(Rules, [demanded], Today, letter));
+    }
+
+    [Fact]
     public void Dismissed_proposal_pauses_new_proposals_for_14_days()
     {
         var claims = new[] { Rent(Today.AddDays(-20), 800m) };

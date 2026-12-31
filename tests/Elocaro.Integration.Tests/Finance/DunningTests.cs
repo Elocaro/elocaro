@@ -273,6 +273,33 @@ public class DunningTests(PostgresFixture postgres, GotenbergFixture gotenberg) 
     }
 
     [Fact]
+    public async Task A_debit_returned_after_the_second_notice_is_dunned_again()
+    {
+        // March is paid by direct debit; April runs through all levels.
+        Now(2026, 3, 5);
+        await GenerateChargesAsync();
+        Validate(await WithAsync<ITenantAccounts, Result>(a => a.RecordPaymentAsync(lease, new PaymentInput { Date = new DateOnly(2026, 3, 5), Amount = 770m }, Ct)));
+        foreach (var (month, day, level) in new[] { (4, 20, DunningLevel.Reminder), (5, 4, DunningLevel.FirstNotice), (5, 18, DunningLevel.SecondNotice) })
+        {
+            Now(2026, month, day);
+            await GenerateChargesAsync();
+            Assert.Equal(level, (await IssueAsync(sendByMail: false)).Level);
+        }
+
+        Now(2026, 5, 25);
+        Assert.Empty((await WithAsync(d => d.OverviewAsync(Ct))).Proposals);
+        await using (var scope = environment.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ElocaroDbContext>();
+            db.Add(Payment.ReversalOf(await db.Set<Payment>().SingleAsync(Ct), new DateOnly(2026, 5, 22)));
+            await db.SaveChangesAsync(Ct);
+        }
+
+        var proposal = Assert.Single((await WithAsync(d => d.OverviewAsync(Ct))).Proposals);
+        Assert.Equal((DunningLevel.Reminder, 770m, 3), (proposal.Level, proposal.Principal, proposal.OldestDue.Month));
+    }
+
+    [Fact]
     public async Task Interest_of_new_arrears_is_not_reduced_by_the_interest_of_paid_ones()
     {
         await SaveSettingsAsync(new FinanceSettingsInput { AccountingStart = new DateOnly(2026, 3, 1), ChargeDefaultInterest = true, BaseRate = 2.27m, BaseRateAsOf = new DateOnly(2026, 3, 1) });

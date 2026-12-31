@@ -382,6 +382,7 @@ internal sealed class TenantAccounts(ElocaroDbContext db, TimeProvider clock, ID
         foreach (var lease in leases)
         {
             var result = Allocate(charges[lease.Id].ToList(), payments[lease.Id].ToList(), settings.Allocation);
+            var reopened = LaterReturns.Reopened(charges[lease.Id].ToList(), payments[lease.Id].ToList(), result, settings.Allocation);
             var (rentalUnit, tenant) = descriptions[lease.Id];
 
             // A disputed rent reduction is withheld by the tenant on purpose: that part is neither dunned nor charged interest.
@@ -390,7 +391,8 @@ internal sealed class TenantAccounts(ElocaroDbContext db, TimeProvider clock, ID
             items.AddRange(DisputedAmounts.Apply(due, disputed)
                 .Where(i => i.Open > 0)
                 .Select(i => new OpenItem(i.Charge.Id, lease.Id, rentalUnit, tenant, i.Charge.Kind, i.Charge.Name, i.Charge.Due, i.Charge.Amount, i.Open, today.DayNumber - i.Charge.Due.DayNumber,
-                    [.. result.Shares.Where(a => a.ClaimId == i.Charge.Id).Select(a => new Settlement(a.Date, a.Amount))], i.Disputed)));
+                    [.. result.Shares.Where(a => a.ClaimId == i.Charge.Id).Select(a => new Settlement(a.Date, a.Amount))], i.Disputed,
+                    reopened.TryGetValue(i.Charge.Id, out var again) ? again : null)));
         }
         return items.OrderBy(p => p.Due).ThenBy(p => p.RentalUnit, StringComparer.CurrentCulture).ThenBy(p => RankOrder(charges[p.LeaseId].Single(s => s.Id == p.ChargeId))).ToList();
     }
