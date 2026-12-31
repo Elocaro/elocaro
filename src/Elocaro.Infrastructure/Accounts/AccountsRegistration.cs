@@ -54,6 +54,7 @@ internal static class AccountsRegistration
 
         // Password reset links: 2 hours; invitations use their own provider (7 days).
         services.Configure<DataProtectionTokenProviderOptions>(o => o.TokenLifespan = TimeSpan.FromHours(2));
+        services.AddScoped(sp => (ElocaroSignInManager)sp.GetRequiredService<SignInManager<ApplicationUser>>());
         services.AddScoped<IAccountService, AccountService>();
         services.AddSingleton<ISetupCode, SetupCode>();
         services.AddScoped<IUserManagementService, UserManagement>();

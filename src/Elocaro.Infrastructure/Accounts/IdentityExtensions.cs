@@ -38,7 +38,7 @@ public static class AccountClaims
 }
 
 /// <summary>Blocked accounts may not sign in; successful sign-ins are recorded.</summary>
-internal sealed class ElocaroSignInManager(
+public sealed class ElocaroSignInManager(
     UserManager<ApplicationUser> userManager,
     IHttpContextAccessor contextAccessor,
     IUserClaimsPrincipalFactory<ApplicationUser> claimsFactory,
@@ -54,6 +54,9 @@ internal sealed class ElocaroSignInManager(
         ArgumentNullException.ThrowIfNull(user);
         return !user.Locked && await base.CanSignInAsync(user);
     }
+
+    /// <summary>Sign-in after a redeemed link from an email: like a correct password, it still needs the second factor if the account has one.</summary>
+    public Task<SignInResult> LinkSignInAsync(ApplicationUser user) => SignInOrTwoFactorAsync(user, isPersistent: true);
 
     public override async Task SignInWithClaimsAsync(ApplicationUser user, AuthenticationProperties? authenticationProperties, IEnumerable<Claim> additionalClaims)
     {
