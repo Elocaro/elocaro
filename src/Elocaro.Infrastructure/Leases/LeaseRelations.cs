@@ -121,3 +121,27 @@ internal sealed class LeasePersonalData(ElocaroDbContext db) : IPersonalDataSour
         }).ToList();
     }
 }
+
+/// <summary>Digital signatures of the person (name, email, IP address, browser) for the GDPR access request and the anonymization.</summary>
+internal sealed class SignaturePersonalData(ElocaroDbContext db) : IPersonalDataSource
+{
+    public string Section => "signatures";
+
+    public async Task<object?> DataAsync(Guid personId, CancellationToken cancellationToken = default)
+    {
+        var requests = await db.Set<SignatureRequest>().IgnoreQueryFilters().AsNoTracking().Where(s => s.PersonId == personId).OrderBy(s => s.CreatedAt).ToListAsync(cancellationToken);
+        return requests.Count == 0
+            ? null
+            : requests.Select(s => new { s.ContractId, s.SignerName, s.Email, s.SentAt, s.SignedAt, s.TypedName, s.DocumentHash, s.IpAddress, s.UserAgent, Drawn = s.SignatureFileId != null }).ToList();
+    }
+
+    public async Task<IReadOnlyCollection<Guid>> AnonymizeAsync(PersonIdentity person, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(person);
+        await db.Set<SignatureRequest>().IgnoreQueryFilters().Where(s => s.PersonId == person.PersonId).ExecuteUpdateAsync(
+            s => s.SetProperty(r => r.SignerName, PersonIdentity.Placeholder).SetProperty(r => r.Email, (string?)null).SetProperty(r => r.TypedName, (string?)null)
+                .SetProperty(r => r.IpAddress, (string?)null).SetProperty(r => r.UserAgent, (string?)null),
+            cancellationToken);
+        return []; // not in the change log
+    }
+}

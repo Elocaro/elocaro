@@ -92,3 +92,61 @@ internal sealed class TicketPersonReferences(ElocaroDbContext db) : Elocaro.Appl
             .ToList();
     }
 }
+
+/// <summary>Tickets a person reported or worked on, with their own comments, bookings and ticked routines, for the GDPR access request and the anonymization.</summary>
+internal sealed class TicketPersonalData(ElocaroDbContext db) : Elocaro.Application.People.IPersonalDataSource
+{
+    private const string Placeholder = Elocaro.Application.People.PersonIdentity.Placeholder;
+
+    public string Section => "tickets";
+
+    public async Task<object?> DataAsync(Guid personId, CancellationToken cancellationToken = default)
+    {
+        var userId = await db.Set<Person>().Where(p => p.Id == personId).Select(p => p.UserId).SingleOrDefaultAsync(cancellationToken);
+        var tickets = await db.Set<Ticket>().IgnoreQueryFilters().AsNoTracking().Where(t => t.ReporterId == personId || t.AssigneeId == personId).OrderBy(t => t.ReportedAt).ToListAsync(cancellationToken);
+        var comments = await db.Set<TicketComment>().IgnoreQueryFilters().AsNoTracking().Where(c => userId != null && c.AuthorUserId == userId).OrderBy(c => c.CreatedAt).ToListAsync(cancellationToken);
+        var work = await db.Set<TicketWork>().IgnoreQueryFilters().AsNoTracking().Where(w => userId != null && w.AuthorUserId == userId).OrderBy(w => w.WorkedOn).ToListAsync(cancellationToken);
+        var checks = await db.Set<CareCheck>().IgnoreQueryFilters().AsNoTracking().Where(c => userId != null && c.UserId == userId).OrderBy(c => c.DoneOn).ToListAsync(cancellationToken);
+        if (tickets.Count + comments.Count + work.Count + checks.Count == 0)
+        {
+            return null;
+        }
+
+        return new
+        {
+            Reported = tickets.Where(t => t.ReporterId == personId).Select(t => new { t.Id, t.Title, t.Description, t.Location, t.AccessTimes, t.ReportedAt, Status = t.Status.ToString(), t.AppointmentOn, t.ClosedAt }),
+            Assigned = tickets.Where(t => t.AssigneeId == personId).Select(t => new { t.Id, t.Title, Status = t.Status.ToString(), t.AppointmentOn, t.ClosedAt }),
+            Comments = comments.Select(c => new { c.TicketId, c.AuthorName, c.Text, c.CreatedAt }),
+            Work = work.Select(w => new { w.TicketId, w.AuthorName, w.WorkedOn, w.Minutes, w.Material, w.Note }),
+            RoutineChecks = checks.Select(c => new { c.RoutineId, c.DoneBy, c.DoneOn, c.Note }),
+        };
+    }
+
+    public async Task<IReadOnlyCollection<Guid>> AnonymizeAsync(Elocaro.Application.People.PersonIdentity person, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(person);
+        var (personId, userId, names) = (person.PersonId, person.UserId, person.Names);
+        var reported = db.Set<Ticket>().IgnoreQueryFilters().Where(t => t.ReporterId == personId);
+        var own = db.Set<Ticket>().IgnoreQueryFilters().Where(t => t.ReporterId == personId || t.AssigneeId == personId).Select(t => t.Id);
+
+        // By account, and by name on the own tickets: an earlier account of the person may be gone.
+        var comments = db.Set<TicketComment>().IgnoreQueryFilters().Where(c => (userId != null && c.AuthorUserId == userId) || (names.Contains(c.AuthorName) && own.Contains(c.TicketId)));
+        var work = db.Set<TicketWork>().IgnoreQueryFilters().Where(w => (userId != null && w.AuthorUserId == userId) || (names.Contains(w.AuthorName) && own.Contains(w.TicketId)));
+        var invoices = db.Set<TicketInvoice>().IgnoreQueryFilters().Where(i => names.Contains(i.UploadedBy) && own.Contains(i.TicketId));
+        var checks = db.Set<CareCheck>().IgnoreQueryFilters().Where(c => userId != null && c.UserId == userId);
+        var ids = await reported.Select(t => t.Id).Concat(comments.Select(c => c.Id)).Concat(work.Select(w => w.Id)).Concat(invoices.Select(i => i.Id)).Concat(checks.Select(c => c.Id)).ToListAsync(cancellationToken);
+
+        // The title stays (costs per unit), without the name; the length limit of the column holds although the placeholder can be longer than the name.
+        foreach (var name in names)
+        {
+            await reported.Where(t => t.Title.Contains(name)).ExecuteUpdateAsync(s => s.SetProperty(t => t.Title, t => t.Title.Replace(name, Placeholder).Substring(0, 200)), cancellationToken);
+        }
+
+        await reported.ExecuteUpdateAsync(s => s.SetProperty(t => t.Description, Placeholder).SetProperty(t => t.AccessTimes, (string?)null), cancellationToken);
+        await comments.ExecuteUpdateAsync(s => s.SetProperty(c => c.Text, Placeholder).SetProperty(c => c.AuthorName, Placeholder), cancellationToken);
+        await work.ExecuteUpdateAsync(s => s.SetProperty(w => w.AuthorName, Placeholder), cancellationToken);
+        await invoices.ExecuteUpdateAsync(s => s.SetProperty(i => i.UploadedBy, Placeholder), cancellationToken);
+        await checks.ExecuteUpdateAsync(s => s.SetProperty(c => c.DoneBy, Placeholder), cancellationToken);
+        return ids;
+    }
+}

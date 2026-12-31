@@ -128,7 +128,7 @@ zu kennen. Jedes Modul liefert seine Implementierung und registriert sie in sein
 | `ITodoSource` | Hinweise für „Was ist zu tun?“ | Dashboard |
 | `IDeadlineSource` | Termine aus Verträgen, Zählern, Darlehen … | Fristenkalender |
 | `IPersonReference` | In welcher Rolle eine Person vorkommt; verhindert Löschen | Personen |
-| `IPersonalDataSource` | Daten zu einer Person für die DSGVO-Auskunft | Datenschutz |
+| `IPersonalDataSource` | Daten zu einer Person für die DSGVO-Auskunft, Entfernen beim Anonymisieren | Datenschutz |
 | `IFileShare` | Gibt eine Datei für andere Rollen frei | Dateiablage |
 | `IOptionUsageSource` | Zählt, ob eine abschaltbare Option noch verwendet wird | Modulschalter |
 | `IModuleDataSource` | Zählt die Datensätze eines Moduls (Rückfrage beim Abschalten) | Modulschalter |

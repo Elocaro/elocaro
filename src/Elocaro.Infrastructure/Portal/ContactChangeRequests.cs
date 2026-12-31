@@ -66,3 +66,25 @@ internal sealed class ContactChangeTodos(ElocaroDbContext db) : ITodoSource
             null)).ToList();
     }
 }
+
+/// <summary>Requested contact changes for the GDPR access request; they only consist of contact data, so the anonymization deletes them.</summary>
+internal sealed class ContactChangePersonalData(ElocaroDbContext db) : IPersonalDataSource
+{
+    public string Section => "contactChangeRequests";
+
+    public async Task<object?> DataAsync(Guid personId, CancellationToken cancellationToken = default)
+    {
+        var requests = await Requests(personId).AsNoTracking().OrderBy(a => a.RequestedAt).ToListAsync(cancellationToken);
+        return requests.Count == 0 ? null : requests;
+    }
+
+    public async Task<IReadOnlyCollection<Guid>> AnonymizeAsync(PersonIdentity person, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(person);
+        var ids = await Requests(person.PersonId).Select(a => a.Id).ToListAsync(cancellationToken);
+        await Requests(person.PersonId).ExecuteDeleteAsync(cancellationToken);
+        return ids;
+    }
+
+    private IQueryable<ContactChangeRequest> Requests(Guid personId) => db.Set<ContactChangeRequest>().IgnoreQueryFilters().Where(a => a.PersonId == personId);
+}
