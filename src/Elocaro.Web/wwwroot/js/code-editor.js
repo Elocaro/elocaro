@@ -153,8 +153,12 @@ export function init(root, dotNet, initialText) {
         if (area.value !== sent) { sent = area.value; dotNet.invokeMethodAsync('OnText', area.value); }
     };
 
-    area.value = initialText ?? '';
+    // Text typed before this script was loaded stays and is handed to the page; it must not be replaced by the initial text.
+    const lineEnds = (text) => text.replace(/\r\n?/g, '\n');
+    const typedEarly = lineEnds(area.value) !== lineEnds(area.defaultValue);
+    if (!typedEarly) { area.value = initialText ?? ''; }
     render();
+    if (typedEarly) { flush(); }
     area.addEventListener('input', () => { render(); clearTimeout(timer); timer = setTimeout(flush, 450); });
     area.addEventListener('scroll', () => { pre.scrollTop = area.scrollTop; pre.scrollLeft = area.scrollLeft; });
     area.addEventListener('blur', flush);

@@ -48,6 +48,35 @@ public class TemplatesBrowserTests(PostgresFixture postgres) : BrowserTestBasis(
     }
 
     [Fact]
+    public async Task Text_typed_before_the_editor_script_is_loaded_is_kept_and_saved()
+    {
+        var page = await SignedInAsAdminAsync();
+        var release = new TaskCompletionSource();
+        await page.RouteAsync("**/js/code-editor*", async route =>
+        {
+            await release.Task;
+            await route.ContinueAsync();
+        });
+        await GotoInteractiveAsync(page, "/verwaltung/einstellungen/vorlagen/neu");
+
+        await WithScreenshotOnFailureAsync(page, async () =>
+        {
+            await page.GetByLabel("Name", new() { Exact = false }).First.FillAsync("Früh getippt");
+            await page.GetByLabel("Betreff").FillAsync("Gerüst");
+            var body = page.Locator("#template-body textarea").First;
+            await body.FillAsync("<p>Guten Tag,</p>");
+
+            release.SetResult();
+
+            await Assertions.Expect(page.Locator(".code-highlight .tok-tag").First).ToHaveTextAsync("<p");
+            await Assertions.Expect(body).ToHaveValueAsync("<p>Guten Tag,</p>");
+            await Assertions.Expect(page.FrameLocator("iframe.template-preview").Locator("p")).ToHaveTextAsync("Guten Tag,", new() { Timeout = 10000 });
+            await page.GetByRole(AriaRole.Button, new() { Name = "Speichern" }).ClickAsync();
+            await Assertions.Expect(page.Locator("h1")).ToHaveTextAsync("Früh getippt", new() { Timeout = 10000 });
+        });
+    }
+
+    [Fact]
     public async Task Editor_highlights_syntax_formats_with_the_toolbar_and_updates_the_live_preview()
     {
         var page = await SignedInAsAdminAsync(mobile: false);
