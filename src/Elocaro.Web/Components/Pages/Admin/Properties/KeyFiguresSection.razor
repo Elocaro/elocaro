@@ -1,7 +1,7 @@
 @using Elocaro.Application.Portfolio
 @using Elocaro.Domain.Portfolio
 @using Microsoft.AspNetCore.Components.Authorization
-@inject IPropertyKeyFigures KeyFigures
+@inherits DataComponent
 @inject TimeProvider Clock
 @* Key figures of the property for one year, calculated from the books (Anlage V, loans, acquisition, leases), with the way they are calculated. *@
 <section id="key-figures" aria-label="Kennzahlen">
@@ -77,7 +77,6 @@
                 Umlagefähige Kosten (Betriebskosten, Grundsteuer, Versicherung) zählen nicht zur Nettomiete. Erhaltungsaufwand steht wie in der Anlage V im Jahr der Verteilung.
             </p>
         </details>
-        @* Only now: both read through the same context of the request, so they must not load at the same time. *@
         <RentPotentialSection PropertyId="PropertyId" />
     }
 </section>
@@ -118,19 +117,24 @@
         await LoadAsync();
     }
 
-    private async Task LoadAsync() => figures = await KeyFigures.GetAsync((await Authentication).User, PropertyId, year);
+    private async Task LoadAsync() => figures = await FiguresAsync(year);
 
-    /// <summary>On request only: the years are calculated one after the other and share the context of the circuit with the rest of the page.</summary>
+    private async Task<PropertyKeyFigures?> FiguresAsync(int of)
+    {
+        var user = (await Authentication).User;
+        return await GetAsync<IPropertyKeyFigures, PropertyKeyFigures?>(k => k.GetAsync(user, PropertyId, of));
+    }
+
+    /// <summary>On request only: the years are calculated one after the other.</summary>
     private async Task ShowHistoryAsync()
     {
         loadingHistory = true;
         try
         {
-            var user = (await Authentication).User;
             var rows = new List<PropertyKeyFigures>();
             foreach (var y in years.Reverse())
             {
-                if (await KeyFigures.GetAsync(user, PropertyId, y) is { } row)
+                if (await FiguresAsync(y) is { } row)
                 {
                     rows.Add(row);
                 }

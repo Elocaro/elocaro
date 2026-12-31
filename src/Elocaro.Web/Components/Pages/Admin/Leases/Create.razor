@@ -5,13 +5,14 @@
 @using Elocaro.Application.Finance
 @using Elocaro.Application.Leases
 @using Elocaro.Application.Prospects
+@using Elocaro.Domain.Prospects
 @inject ILeaseService Admin
 @inject ITenantAccounts Accounts
 @inject IModuleState State
 @inject IPersonService People
 @inject NavigationManager Navigation
 @inject IDialogService Dialogs
-@inject IExposes Exposes
+@inherits DataComponent
 
 <InteractiveShell>
 <PageHeader Title="Vertrag anlegen" Subtitle="Mietobjekt, Laufzeit, Mieter und Miete festlegen. Alles Weitere (Kündigung, Dokumente) ergänzen Sie danach im Vertrag." Back="/verwaltung/vertraege" BackText="Alle Verträge" />
@@ -147,10 +148,11 @@
     }
 
     // Only a rent above the limit is pointed out (also when the previous rent may allow it); without the data for the check nothing is said, so as not to nag everybody.
+    // In its own scope: "Vertrag anlegen" can be clicked while the check still runs.
     private async Task CheckRentBrakeAsync()
     {
         rentBrake = null;
-        if (form.RentalUnitId is { } unit && form.BaseRent is > 0m && await Exposes.CheckLettingAsync(unit, form.BaseRent.Value) is { Limit: not null } check && form.BaseRent > check.Limit)
+        if (form.RentalUnitId is { } unit && form.BaseRent is > 0m && await GetAsync<IExposes, NewLetCheck?>(e => e.CheckLettingAsync(unit, form.BaseRent.Value)) is { Limit: not null } check && form.BaseRent > check.Limit)
         {
             rentBrake = check.Hints[0];
         }
