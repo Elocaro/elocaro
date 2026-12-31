@@ -315,4 +315,24 @@ public class HeatingRulesTests
             }
         }
     }
+
+    [Fact]
+    public void Section_35a_labor_costs_of_a_heating_receipt_are_split_like_its_costs()
+    {
+        var maintenance = HeatCost(101, "betrkv-04", 400m, HeatingCostKind.Maintenance) with { Section35a = Section35a.TradesmanService, LaborCosts = 200m };
+        var fuel = HeatCost(102, "betrkv-04", 600m, HeatingCostKind.Fuel);
+        var input = Input(
+            [Unit(1, "Wohnung 1", 60m), Unit(2, "Wohnung 2", 40m)],
+            [Lease(11, "A", 1, D(2024, 1, 1)), Lease(12, "B", 2, D(2024, 1, 1))],
+            [maintenance, fuel],
+            [],
+            Totals((1, MeterType.Heat, 6000m), (2, MeterType.Heat, 4000m)));
+
+        var result = Run(input, Plain);
+
+        // 60 % of consumption and area → 600 € of 1,000 €, so 120 € of the 200 € labor.
+        Assert.Equal((600m, 120m), (HeatingLine(result, 11, HeatingCostCalculator.HeatKey).Share, HeatingLine(result, 11, HeatingCostCalculator.HeatKey).TradesmanLabor));
+        Assert.Equal((120m, 80m), (result.Tenants.Single(t => t.LeaseId == Id(11)).TradesmanLabor, result.Tenants.Single(t => t.LeaseId == Id(12)).TradesmanLabor));
+        Assert.All(result.Tenants, t => Assert.Equal(0m, t.HouseholdLabor));
+    }
 }
