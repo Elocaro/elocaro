@@ -158,11 +158,9 @@ internal sealed class Privacy(
         }
 
         var accountId = person.UserId;
-        if (accountId is { } lastAdminCheck && await userManager.FindByIdAsync(lastAdminCheck.ToString()) is { } account
-            && await userManager.IsInRoleAsync(account, Roles.Admin)
-            && !(await userManager.GetUsersInRoleAsync(Roles.Admin)).Any(a => a.Id != account.Id && !a.Locked))
+        if (accountId is { } linked && await userManager.FindByIdAsync(linked.ToString()) is { } account && await StaffAccounts.IsStaffAsync(userManager, account))
         {
-            return Result.Failed("Das Benutzerkonto der Person ist das des letzten aktiven Administrators und kann nicht gelöscht werden.");
+            return Result.Failed("Das Benutzerkonto der Person gehört zur Verwaltung und kann hier nicht gelöscht werden. Bitte zuerst unter Einstellungen → Benutzer eine andere Rolle vergeben.");
         }
 
         // Read before the person loses the address.

@@ -246,10 +246,10 @@ internal sealed class PersonService(
         // The sign-in account (e-mail, display name) goes with the person; its sessions end with it.
         var userId = await db.Set<Person>().AsNoTracking().Where(p => p.Id == id).Select(p => p.UserId).SingleOrDefaultAsync(cancellationToken);
         var account = userId is { } uid ? await userManager.FindByIdAsync(uid.ToString()) : null;
-        if (account is not null && await userManager.IsInRoleAsync(account, Roles.Admin)
-            && !(await userManager.GetUsersInRoleAsync(Roles.Admin)).Any(a => a.Id != account.Id && !a.Locked))
+        if (account is not null && await StaffAccounts.IsStaffAsync(userManager, account))
         {
-            return Result.Failed("Das Benutzerkonto der Person ist das des letzten aktiven Administrators und kann nicht gelöscht werden.");
+            // Accounts of the administration are managed under "Benutzer" with its own rules; here only the person goes.
+            account = null;
         }
 
         var result = await WithPersonAsync(id, person => db.Remove(person), cancellationToken);

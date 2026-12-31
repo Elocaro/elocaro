@@ -7,9 +7,11 @@ using Elocaro.Application.People;
 using Elocaro.Application.Privacy;
 using Elocaro.Domain.Common;
 using Elocaro.Domain.People;
+using Elocaro.Infrastructure.Accounts;
 using Elocaro.Infrastructure.Audit;
 using Elocaro.Infrastructure.Persistence;
 using Elocaro.Integration.Tests.Infrastructure;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -333,6 +335,29 @@ public class PeopleTests(PostgresFixture postgres) : IAsyncLifetime
 
         Validate(await WithAsync(v => v.DeleteAsync(other, Ct)));
         Assert.Equal(0, await UserCountAsync());
+    }
+
+    [Fact]
+    public async Task Deleting_or_anonymizing_a_person_never_removes_an_account_of_the_administration()
+    {
+        await using (var scope = environment.Services.CreateAsyncScope())
+        {
+            var manager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+            foreach (var email in new[] { "chef@example.de", "zweiter@example.de" })
+            {
+                var user = new ApplicationUser { UserName = email, Email = email, DisplayName = email };
+                Assert.True((await manager.CreateAsync(user)).Succeeded);
+                Assert.True((await manager.AddToRoleAsync(user, Roles.Admin)).Succeeded);
+            }
+        }
+
+        var person = Validate(await WithAsync(v => v.CreateAsync(new PersonInput { LastName = "Chef", Email = "chef@example.de" }, null, Ct)));
+        Validate(await WithAsync(v => v.SetUpAccessAsync(person, Ct)));
+
+        Assert.Contains("gehört zur Verwaltung", Assert.Single((await WithPrivacyAsync(d => d.AnonymizeAsync(person, Ct))).Errors), StringComparison.Ordinal);
+        Validate(await WithAsync(v => v.DeleteAsync(person, Ct)));
+
+        Assert.True(await UserExistsAsync("chef@example.de"));
     }
 
     private async Task<int> UserCountAsync()
