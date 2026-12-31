@@ -28,6 +28,7 @@ public partial class AccessRulesTests
     private static readonly (string Folder, string Policy)[] AreaPolicies =
     [
         ("Pages/Admin/", "Policies."),
+        ("Pages/Admin/Prospects/", "Policies.MasterData"),
         ("Pages/Owner/", "Policies.Owner"),
         ("Pages/Portal/", "Policies.Portal"),
         ("Pages/Service/", "Policies.Service"),
