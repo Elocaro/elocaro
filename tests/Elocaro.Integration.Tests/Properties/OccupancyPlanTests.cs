@@ -3,7 +3,10 @@ using Elocaro.Application.Leases;
 using Elocaro.Application.People;
 using Elocaro.Application.Properties;
 using Elocaro.Domain.Common;
+using Elocaro.Domain.Leases;
+using Elocaro.Infrastructure.Persistence;
 using Elocaro.Integration.Tests.Infrastructure;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Elocaro.Integration.Tests.Properties;
@@ -90,6 +93,53 @@ public class OccupancyPlanTests(PostgresFixture postgres) : IAsyncLifetime
         Validate(await WithAsync<ILeaseService, Result>(s => s.RemoveRoomAsync(lease, room2, Ct)));
         var details = (await WithAsync<ILeaseService, LeaseDetails?>(s => s.GetAsync(lease, Ct)))!;
         Assert.Equal(["Zimmer 1"], details.Rooms!.Select(r => r.Name));
+    }
+
+    [Fact]
+    public async Task The_database_stops_two_users_who_let_the_same_further_room_at_the_same_time()
+    {
+        var house = Validate(await WithAsync<IPropertyService, Result>(s => s.CreateAsync(new PropertyInput { Name = "Lindenweg 3", Street = "Lindenweg 3", PostalCode = "50667", City = "Köln" }, Ct)));
+        var wg = Validate(await WithAsync<IPropertyService, Result>(s => s.CreateUnitAsync(house, new UnitInput { Name = "WG" }, Ct)));
+        var rooms = new List<Guid>();
+        foreach (var name in new[] { "Zimmer 1", "Zimmer 2", "Zimmer 3" })
+        {
+            rooms.Add(Validate(await WithAsync<IPropertyService, Result>(s => s.CreateRoomAsync(wg, new RoomInput { Name = name }, Ct))));
+        }
+
+        var anna = Validate(await WithAsync<IPersonService, Result>(s => s.CreateAsync(new PersonInput { FirstName = "Anna", LastName = "Schmidt" }, null, Ct)));
+        var first = Validate(await WithAsync<ILeaseService, Result>(s => s.CreateAsync(new LeaseCreation { RentalUnitId = rooms[0], Start = new DateOnly(2026, 1, 1), TenantIds = [anna], BaseRent = 500m }, Ct)));
+        var second = Validate(await WithAsync<ILeaseService, Result>(s => s.CreateAsync(new LeaseCreation { RentalUnitId = rooms[1], Start = new DateOnly(2026, 1, 1), TenantIds = [anna], BaseRent = 500m }, Ct)));
+
+        // Past the check of the service, as when both have checked before either has saved.
+        await using var one = environment.Services.CreateAsyncScope();
+        await using var two = environment.Services.CreateAsyncScope();
+        var db1 = one.ServiceProvider.GetRequiredService<ElocaroDbContext>();
+        var db2 = two.ServiceProvider.GetRequiredService<ElocaroDbContext>();
+        await using var transaction = await db1.Database.BeginTransactionAsync(Ct);
+        (await db1.Set<Lease>().Include(l => l.ExtraRooms).SingleAsync(l => l.Id == first, Ct)).AddRoom(rooms[2]);
+        await db1.SaveChangesAsync(Ct);
+        await db1.Database.ExecuteSqlRawAsync("SET CONSTRAINTS ALL IMMEDIATE", Ct); // checked and locked, not committed yet
+        (await db2.Set<Lease>().Include(l => l.ExtraRooms).SingleAsync(l => l.Id == second, Ct)).AddRoom(rooms[2]);
+        var waiting = db2.SaveChangesAsync(Ct);
+        await Task.Delay(300, Ct);
+        Assert.False(waiting.IsCompleted);
+        await transaction.CommitAsync(Ct);
+
+        var errors = await Assert.ThrowsAnyAsync<Exception>(() => waiting);
+        Assert.True(DatabaseErrors.IsOverlap(errors), errors.ToString());
+
+        // As first room of a new lease, and by a longer term of an older one.
+        await using var three = environment.Services.CreateAsyncScope();
+        var db3 = three.ServiceProvider.GetRequiredService<ElocaroDbContext>();
+        db3.Add(new Lease(rooms[2], wg, rooms[2], new DateOnly(2026, 6, 1), null));
+        Assert.True(DatabaseErrors.IsOverlap(await Assert.ThrowsAnyAsync<Exception>(() => db3.SaveChangesAsync(Ct))));
+
+        db3.ChangeTracker.Clear();
+        var earlier = new Lease(rooms[2], wg, rooms[2], new DateOnly(2025, 1, 1), new DateOnly(2025, 12, 31));
+        db3.Add(earlier);
+        await db3.SaveChangesAsync(Ct);
+        earlier.CorrectTerm(new DateOnly(2025, 1, 1), new DateOnly(2026, 1, 31));
+        Assert.True(DatabaseErrors.IsOverlap(await Assert.ThrowsAnyAsync<Exception>(() => db3.SaveChangesAsync(Ct))));
     }
 
     [Fact]
